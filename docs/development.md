@@ -155,6 +155,36 @@ pre-commit run --all-files
 
 ---
 
+## Mutation testing
+
+Coverage shows which code the tests run; mutation testing shows whether they would notice
+if that code were wrong. It makes small changes to the source (`<` → `<=`, `&&` → `||`,
+`+` → `-`, deleted statements, …) and reruns the tests. Each change is a *mutant*. A mutant
+is **killed** when a test fails and **survives** when every test still passes, which marks
+an assertion that's missing.
+
+```bash
+make mutation-api       # Go, gremlins: about an hour, report in api/mutation/gremlins.json
+make mutation-frontend  # TS + Svelte, Stryker: report in frontend/reports/mutation/index.html
+make mutation           # both
+```
+
+These are slow, so they're not part of `make test`, pre-commit or CI.
+
+- **Go** ([gremlins](https://gremlins.dev), config `api/.gremlins.yaml`): every mutation operator
+  is on and the whole suite runs per mutant (`integration: true`), because the handler
+  tests are what exercise most of `db/`. `TEST_DB_ISOLATE=1` gives each test process its own
+  throwaway Postgres database, so mutants run in parallel. The target clears Go's test cache
+  first. Otherwise gremlins times a cached run and reports every mutant as timed out. Don't
+  add `--test-cpu`. gremlins v0.6.0 passes it to `go test` in a form that fails, so every
+  mutant gets reported as killed.
+- **Frontend** ([StrykerJS](https://stryker-mutator.io), config `frontend/stryker.config.mjs`):
+  mutates `src/**/*.ts` and `*.svelte`. It can't mutate `.astro` files, and `Toast.svelte` is
+  excluded because Stryker can't parse its `{{ }}` props. To try a single file, run
+  `./node_modules/.bin/stryker run --mutate src/lib/portfolio.ts`. `npx` swallows the `--mutate` flag.
+
+---
+
 ## Useful commands
 
 ```bash

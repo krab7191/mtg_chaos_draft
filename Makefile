@@ -5,10 +5,11 @@ DATABASE_URL      ?= postgres://mtg:mtg@localhost:5432/mtg_chaos_draft
 DATABASE_TEST_URL ?= postgres://mtg:mtg@localhost:5432/mtg_chaos_draft_test
 HIVEMIND := $(HOME)/go/bin/hivemind
 AIR      := $(HOME)/go/bin/air
+GREMLINS := $(shell command -v gremlins 2>/dev/null || echo $(HOME)/go/bin/gremlins)
 
 COVERAGE_THRESHOLD := 93
 
-.PHONY: dev db db-test api frontend check install test test-api test-frontend
+.PHONY: dev db db-test api frontend check install test test-api test-frontend mutation mutation-api mutation-frontend
 
 dev: ## Start everything for local development (requires hivemind)
 	$(HIVEMIND)
@@ -33,6 +34,7 @@ install: ## Install all dev dependencies and git hooks
 	go install honnef.co/go/tools/cmd/staticcheck@latest
 	go install github.com/golangci/golangci-lint/cmd/golangci-lint@latest
 	go install golang.org/x/vuln/cmd/govulncheck@latest
+	go install github.com/go-gremlins/gremlins/cmd/gremlins@v0.6.0
 	pre-commit install
 
 check: ## Run pre-commit checks (fmt, vet, astro check) and tests
@@ -55,3 +57,23 @@ test-frontend: ## Run frontend tests with coverage
 	cd frontend && npm test
 
 test: test-api test-frontend ## Run all tests with coverage thresholds
+
+# ── Mutation testing (slow; not part of `make test` or CI) ────────────────────
+# Each test process gets its own throwaway database (TEST_DB_ISOLATE), so mutants
+# run in parallel. The test cache is cleared first: gremlins times each mutant
+# against the coverage run, and a cached run would make every mutant time out.
+# Never pass --test-cpu: gremlins v0.6.0 sends it as one "-cpu N" argument, go test
+# rejects it, and every mutant is reported KILLED.
+mutation-api: ## Mutation-test the Go API with gremlins (report: api/mutation/gremlins.json)
+	@mkdir -p api/mutation
+	@cd api && go clean -testcache && TEST_DB_ISOLATE=1 DATABASE_URL=$(DATABASE_TEST_URL) \
+		$(GREMLINS) unleash --workers 6 --timeout-coefficient 5 -o mutation/gremlins.json . ; \
+		status=$$?; \
+		echo "SELECT format('DROP DATABASE %I WITH (FORCE)', datname) FROM pg_database WHERE starts_with(datname, 'mtg_chaos_draft_test_iso_') \\gexec" \
+			| docker compose exec -T postgres psql -q -U mtg -d postgres >/dev/null; \
+		exit $$status
+
+mutation-frontend: ## Mutation-test the frontend with Stryker (report: frontend/reports/mutation/)
+	cd frontend && npm run test:mutation
+
+mutation: mutation-api mutation-frontend ## Run all mutation tests

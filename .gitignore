@@ -53,3 +53,8 @@ frontend/.vitest/
 
 # Dependencies and tool caches, anywhere in the repo
 node_modules/
+
+# Mutation testing reports and sandboxes
+api/mutation/
+frontend/reports/
+frontend/.stryker-tmp/

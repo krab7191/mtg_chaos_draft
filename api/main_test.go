@@ -21,8 +21,7 @@ import (
 )
 
 func TestMain(m *testing.M) {
-	testhelper.Setup()
-	os.Exit(m.Run())
+	os.Exit(testhelper.Run(m))
 }
 
 // ── loadViewerEmails ──────────────────────────────────────────────────────────

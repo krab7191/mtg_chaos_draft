@@ -1,0 +1,26 @@
+// Mutation testing for the frontend (https://stryker-mutator.io). Run via
+// `make mutation-frontend` / `npm run test:mutation`. Slow; not part of `make test`.
+/** @type {import('@stryker-mutator/api/core').PartialStrykerOptions} */
+export default {
+  testRunner: 'vitest',
+  vitest: { configFile: 'vitest.config.ts' },
+  // .astro files can't be mutated; their logic is covered through the .ts/.svelte they use.
+  mutate: [
+    'src/**/*.ts',
+    'src/**/*.svelte',
+    '!src/**/*.test.ts',
+    '!src/tests/**',
+    '!src/**/*.d.ts',
+    // Pure svelte-sonner config; Stryker's Svelte instrumenter can't parse its {{ }} props.
+    '!src/components/Toast.svelte',
+  ],
+  reporters: ['clear-text', 'progress', 'html', 'json'],
+  htmlReporter: { fileName: 'reports/mutation/index.html' },
+  jsonReporter: { fileName: 'reports/mutation/mutation.json' },
+  // break = regression floor at the 2026-11-24 baseline (72.40%). Raise it as survivors
+  // get killed; never lower it.
+  thresholds: { high: 85, low: 70, break: 72 },
+  concurrency: 6,
+  tempDirName: '.stryker-tmp',
+  cleanTempDir: 'always',
+};

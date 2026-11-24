@@ -1,0 +1,25 @@
+# Mutation testing config for gremlins (https://gremlins.dev). Run via `make mutation-api`.
+unleash:
+  # Run the whole suite per mutant: handler tests are what exercise most of db/.
+  integration: true
+  coverpkg: ./...
+  # Regression floors at the 2026-11-24 baseline (83.27% efficacy, 94.39% mutant coverage).
+  # Raise them as survivors get killed; never lower them.
+  threshold:
+    efficacy: 83
+    mutant-coverage: 94
+  exclude-files:
+    - "^testhelper/"
+    - "^cmd/"
+mutants:
+  arithmetic-base: { enabled: true }
+  conditionals-boundary: { enabled: true }
+  conditionals-negation: { enabled: true }
+  increment-decrement: { enabled: true }
+  invert-negatives: { enabled: true }
+  invert-assignments: { enabled: true }
+  invert-bitwise: { enabled: true }
+  invert-bwassign: { enabled: true }
+  invert-logical: { enabled: true }
+  invert-loopctrl: { enabled: true }
+  remove-self-assignments: { enabled: true }
