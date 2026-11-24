@@ -19,6 +19,7 @@
 
   function onInput(e: Event) {
     query = (e.currentTarget as HTMLInputElement).value;
+    // Stryker disable next-line ConditionalExpression: clearTimeout(null) does nothing
     if (timer) clearTimeout(timer);
     const q = query.trim();
     if (q.length < 2) { results = []; searching = false; return; }

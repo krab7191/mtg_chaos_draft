@@ -18,7 +18,7 @@
     <PackRow
       {pack}
       odds={packOdds[String(pack.id)] ?? 0}
-      multiplier={multipliers[String(pack.id)] ?? 1}
+      multiplier={multipliers[String(pack.id)] ?? 0}
       {onMultChange}
     />
   {/each}

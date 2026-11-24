@@ -209,3 +209,21 @@ func TestRealCatalog_SleevedSearchableButNotTracked(t *testing.T) {
 		}
 	}
 }
+
+// MTGStocks lists Mystery Booster: Commander Edition and Mystery Booster 2
+// without a date; missingReleaseDates fills them in so Trends can place them.
+func TestRealCatalog_MissingReleaseDates(t *testing.T) {
+	c, _ := loadRealCatalog(t)
+	want := map[int]string{13300: "2026-08-03", 13301: "2026-08-03", 7822: "2024-08-02", 7824: "2024-08-02"}
+	for _, p := range append(c.products, c.boxes...) {
+		if d, ok := want[p.MTGStocksID]; ok {
+			if p.ReleasedAt != d {
+				t.Errorf("%s %s: released %q, want %q", p.SetName, p.ProductType, p.ReleasedAt, d)
+			}
+			delete(want, p.MTGStocksID)
+		}
+	}
+	if len(want) != 0 {
+		t.Errorf("products missing from the catalog: %v", want)
+	}
+}

@@ -1,3 +1,8 @@
+# `pre-commit install` sets up both hook types: everything runs on commit,
+# except mutation testing, which runs on push (it takes a few minutes).
+default_install_hook_types: [pre-commit, pre-push]
+default_stages: [pre-commit]
+
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
@@ -72,3 +77,10 @@ repos:
         language: system
         always_run: true
         pass_filenames: false
+      - id: mutation
+        name: mutation tests (lines changed since the remote)
+        entry: bash -c 'scripts/mutation-changed.sh "${PRE_COMMIT_FROM_REF:-origin/main}"'
+        language: system
+        always_run: true
+        pass_filenames: false
+        stages: [pre-push]

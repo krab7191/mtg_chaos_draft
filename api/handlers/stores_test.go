@@ -7,9 +7,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -314,9 +316,11 @@ func TestRefreshStoreOffers_CardKingdom(t *testing.T) {
 	pool := testhelper.Pool(t)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(`{"meta":{"base_url":"https://ck.example/"},"data":[
-			{"url":"mtg-sealed/another","name":"Another Set Booster Pack","price_retail":"2.49","qty_retail":12},
 			{"url":"mtg-sealed/test-box","name":"Test Set Booster Box","price_retail":"99.99","qty_retail":1},
-			{"url":"mtg-sealed/test-free","name":"Test Set Draft Booster Pack","price_retail":"0","qty_retail":1}]}`))
+			{"url":"mtg-sealed/test-free","name":"Test Set Draft Booster Pack","price_retail":"0","qty_retail":1},
+			{"url":"mtg-sealed/test-garbled","name":"Test Set Draft Booster Pack","price_retail":"n/a","qty_retail":1},
+			{"url":"mtg-sealed/another","name":"Another Set Booster Pack","price_retail":"2.49","qty_retail":12},
+			{"url":"mtg-sealed/test-sold-out","name":"Test Set Collector Booster Pack","price_retail":"9.99","qty_retail":0}]}`))
 	}))
 	t.Cleanup(srv.Close)
 	orig := cardKingdomURL
@@ -325,8 +329,17 @@ func TestRefreshStoreOffers_CardKingdom(t *testing.T) {
 
 	withMockClient(200, fakeSetsJSON, func() { RefreshMarketplaces(ctx, pool) })
 	offers, _ := db.ListStoreOffers(ctx, pool)
-	if len(offers) != 1 || offers[0].Store != "Card Kingdom" || offers[0].URL != "https://ck.example/mtg-sealed/another" || !offers[0].Available {
-		t.Fatalf("offers: %+v", offers) // the box and the $0 listing are skipped
+	// The box and the $0 and unpriced listings are skipped; a sold-out pack is
+	// listed as unavailable.
+	byURL := map[string]db.Offer{}
+	for _, o := range offers {
+		byURL[strings.TrimPrefix(o.URL, "https://ck.example/mtg-sealed/")] = o
+	}
+	if len(offers) != 2 || byURL["another"].Store != "Card Kingdom" || !byURL["another"].Available {
+		t.Fatalf("offers: %+v", offers)
+	}
+	if o, ok := byURL["test-sold-out"]; !ok || o.Available {
+		t.Errorf("sold-out pack: want listed, unavailable: %+v", o)
 	}
 	rr := httptest.NewRecorder()
 	withMockClient(200, fakeSetsJSON, func() {
@@ -574,5 +587,126 @@ func TestActiveStores(t *testing.T) {
 	cardKingdomURL, cardTraderToken, shopifyStores = "", "", nil
 	if got := activeStores(); len(got) != 0 {
 		t.Errorf("none: %v", got)
+	}
+}
+
+// Each reason a listing is left out, on its own, and the limits that still
+// show: released today, exactly 2× market, exactly 3× contents (a premium).
+func TestOffersWithMarket_Filters(t *testing.T) {
+	resetContents(t)
+	contentsMu.Lock()
+	contentsValue = map[int]float64{1: 2}
+	contentsMu.Unlock()
+	today := time.Now().UTC().Format(time.DateOnly)
+	ten, zero := 10.0, 0.0
+	products := []SearchResult{
+		{MTGStocksID: 1, SetName: "Alpha", ProductType: "Booster Pack", ReleasedAt: "2010-01-01", MarketPrice: &ten},
+		{MTGStocksID: 2, SetName: "Bravo", ProductType: "Booster Pack", ReleasedAt: "2010-01-01"},
+		{MTGStocksID: 3, SetName: "Charlie", ProductType: "Booster Pack", ReleasedAt: "2010-01-01", MarketPrice: &zero},
+		{MTGStocksID: 4, SetName: "Delta", ProductType: "Booster Pack", ReleasedAt: "2010-01-01", MarketPrice: &ten, NoSales: true},
+		{MTGStocksID: 5, SetName: "Echo", ProductType: "Booster Pack", ReleasedAt: "2010-01-01", MarketPrice: &ten, PriceDoubt: "box"},
+		{MTGStocksID: 6, SetName: "Foxtrot", ProductType: "Booster Pack", ReleasedAt: today, MarketPrice: &ten},
+	}
+	offer := func(url string, id int, title string, price float64) db.Offer {
+		return db.Offer{Store: "S", URL: url, MTGStocksID: id, Title: title, Price: price, Available: true}
+	}
+	got := offersWithMarket([]db.Offer{
+		offer("unknown product", 99, "Alpha Booster Pack", 5),
+		offer("no market price", 2, "Bravo Booster Pack", 5),
+		offer("zero market price", 3, "Charlie Booster Pack", 5),
+		offer("no recent sales", 4, "Delta Booster Pack", 5),
+		offer("doubtful price", 5, "Echo Booster Pack", 5),
+		offer("title is another pack", 1, "Foxtrot Booster Pack", 5),
+		offer("released today", 6, "Foxtrot Booster Pack", 9),
+		offer("twice market", 1, "Alpha Booster Pack", 20),
+		offer("over twice market", 1, "Alpha Booster Pack", 20.01),
+		offer("3x contents", 1, "Alpha Booster Pack", 6),
+		offer("under 3x contents", 1, "Alpha Booster Pack", 5.99),
+	}, products)
+	shown := map[string]Deal{}
+	for _, d := range got {
+		shown[d.URL] = d
+	}
+	for _, url := range []string{"released today", "twice market", "3x contents", "under 3x contents"} {
+		if _, ok := shown[url]; !ok {
+			t.Errorf("%s: should be shown", url)
+		}
+	}
+	if len(shown) != 4 {
+		t.Errorf("only those 4 should show, got %v", slices.Collect(maps.Keys(shown)))
+	}
+	if !shown["3x contents"].Premium || shown["under 3x contents"].Premium || shown["released today"].Premium {
+		t.Errorf("premium starts at 3× contents: %+v / %+v", shown["3x contents"], shown["under 3x contents"])
+	}
+}
+
+// A product with several deals keeps its cheapest.
+func TestBestDeals_CheapestPerProduct(t *testing.T) {
+	ten := 10.0
+	products := []SearchResult{{MTGStocksID: 1, SetName: "Alpha", ProductType: "Booster Pack", ReleasedAt: "2010-01-01", MarketPrice: &ten}}
+	var offers []db.Offer
+	for _, p := range []float64{8, 6, 7, 6.5} {
+		offers = append(offers, db.Offer{Store: "S", URL: fmt.Sprint(p), MTGStocksID: 1, Title: "Alpha Booster Pack", Price: p, Available: true})
+	}
+	if best := bestDeals(offers, products); best[1] == nil || best[1].Price != 6 {
+		t.Errorf("want the $6 listing, got %+v", best[1])
+	}
+}
+
+// Shopify variants: unmatched products, unpriced and $0 variants are skipped;
+// a product with several variants links each one.
+func TestShopifyOffers(t *testing.T) {
+	c, _ := parseCatalog([]byte(fakeSetsJSON))
+	idx := newPackIndex(c.products)
+	var products []shopifyProduct
+	if err := json.Unmarshal([]byte(`[
+		{"title":"Playmat","handle":"mat","variants":[{"id":1,"price":"20","available":true}]},
+		{"title":"Test Set Draft Booster Pack","handle":"free","variants":[{"id":2,"price":"0","available":true}]},
+		{"title":"Test Set Draft Booster Pack","handle":"garbled","variants":[{"id":3,"price":"call us","available":true}]},
+		{"title":"Another Set Booster Pack","handle":"ans","variants":[
+			{"id":4,"title":"English","price":"2.50","available":true},
+			{"id":5,"title":"Japanese","price":"3.50","available":false}]},
+		{"title":"Test Set","handle":"tst","variants":[
+			{"id":6,"title":"Booster Box","price":"90","available":true},
+			{"id":7,"title":"Draft Booster Pack","price":"sold out","available":true},
+			{"id":8,"title":"Draft Booster Pack","price":"4.25","available":true}]}
+	]`), &products); err != nil {
+		t.Fatal(err)
+	}
+	got := shopifyOffers(shopifyStore{Name: "S", Domain: "s.example"}, products, idx)
+	// A variant that isn't a pack or has no price doesn't hide the product's
+	// later variants.
+	if len(got) != 3 || got[0].Price != 2.5 || !strings.HasSuffix(got[0].URL, "/products/ans?variant=4") ||
+		got[1].Language != "ja" || got[1].Available || !strings.HasSuffix(got[2].URL, "/products/tst?variant=8") {
+		t.Errorf("offers: %+v", got)
+	}
+}
+
+// Pack index edges: Jumpstart is never a pack; a whitespace-only alternate
+// name doesn't match everything; a short name two sets share is ambiguous;
+// a title naming two sets is rejected.
+func TestPackIndex_Edges(t *testing.T) {
+	idx := newPackIndex([]SearchResult{
+		{MTGStocksID: 1, SetName: "Jumpstart 2022", ProductType: "Booster Pack"},
+		{MTGStocksID: 2, SetName: "Edition", ProductType: "Booster Pack"},
+		{MTGStocksID: 3, SetName: "Foo: Bar", ProductType: "Booster Pack"},
+		{MTGStocksID: 4, SetName: "Foo: Baz", ProductType: "Booster Pack"},
+		{MTGStocksID: 5, SetName: "Bravo", ProductType: "Booster Pack"},
+		{MTGStocksID: 6, SetName: "Alpha", ProductType: "Booster Pack"},
+		{MTGStocksID: 7, SetName: "Solo: Subtitle", ProductType: "Booster Pack"},
+	})
+	for title, want := range map[string]int{
+		"Jumpstart 2022 Booster Pack": 0,
+		"Mystery Thing Booster Pack":  0,
+		"Foo Booster Pack":            0, // two sets are "Foo: ..."
+		"Foo: Baz Booster Pack":       4,
+		"Solo Booster Pack":           7, // unique short name
+		"Alpha Bravo Booster Pack":    0,
+		"Edition Booster Pack":        2,
+	} {
+		p, ok := idx.match(title)
+		if got := map[bool]int{true: p.MTGStocksID}[ok]; got != want {
+			t.Errorf("%q: want %d, got %d", title, want, got)
+		}
 	}
 }

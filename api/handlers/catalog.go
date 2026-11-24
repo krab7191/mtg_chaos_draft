@@ -152,11 +152,24 @@ func saveCatalog(raw []byte, c *catalog) {
 	}
 }
 
+// missingReleaseDates fills in release dates MTGStocks leaves out, by set
+// code. Without one a product can't be placed in Trends' year window or get
+// its new-set and floor signals.
+var missingReleaseDates = map[string]string{
+	"MBC": "2026-08-03", // Mystery Booster: Commander Edition
+	"MB2": "2024-08-02", // Mystery Booster 2
+}
+
 // parseCatalog turns a raw MTGStocks /sealed response into a catalog.
 func parseCatalog(raw []byte) (*catalog, error) {
 	var sets []msSet
 	if err := json.Unmarshal(raw, &sets); err != nil {
 		return nil, fmt.Errorf("mtgstocks decode: %w", err)
+	}
+	for i := range sets {
+		if sets[i].Date == "" {
+			sets[i].Date = missingReleaseDates[sets[i].Abbreviation]
+		}
 	}
 
 	c := &catalog{prices: make(map[int]float64), listingOnly: make(map[int]bool)}
@@ -261,7 +274,7 @@ func flagPriceDoubts(c *catalog) {
 	for bi := range c.boxes {
 		box := &c.boxes[bi]
 		pi, ok := packs[strings.ToLower(box.SetCode)+"|"+packKind(box.ProductType)]
-		if !ok || box.MarketPrice == nil || c.products[pi].MarketPrice == nil || box.PacksPerBox <= 0 {
+		if !ok || box.MarketPrice == nil || c.products[pi].MarketPrice == nil { // deriveBoxType: 2+ packs
 			continue
 		}
 		pack := &c.products[pi]

@@ -4,7 +4,7 @@
   import { getJSON } from '../../lib/api';
   import { send } from '../../lib/send';
   import { toast } from '../../lib/toast.svelte';
-  import { money, pct, age, alertText, evText, contentsTone, type TrendRow, type PricePoint } from '../../lib/trends';
+  import { money, pct, age, alertText, evText, contentsTone, vsUsualText, type TrendRow, type PricePoint } from '../../lib/trends';
   import { searchLinks } from '../../lib/deals';
   import { withinMax } from '../../lib/filters.svelte';
   import { watched, seedWatched, markWatched } from '../../lib/watches.svelte';
@@ -70,13 +70,7 @@
     }
   }
 
-  /** "18% under usual", "5% over usual", or null without a usual price. */
-  function vsUsual(r: TrendRow): string | null {
-    const v = r.trend?.vsUsual;
-    if (v == null) return null;
-    const n = Math.round(Math.abs(v) * 100);
-    return n === 0 ? 'at usual' : `${n}% ${v < 0 ? 'under' : 'over'} usual`;
-  }
+  const vsUsual = (r: TrendRow) => vsUsualText(r.trend?.vsUsual);
 </script>
 
 <section class="cheapest" aria-labelledby="cheapest-title">

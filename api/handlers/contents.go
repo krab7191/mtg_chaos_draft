@@ -118,33 +118,26 @@ func breakdown(b mjBooster, topN int) (value, cards float64, slots []Slot, top [
 		foil bool
 	}
 	pulls := map[key]*Pull{}
-	for _, v := range b.Boosters {
-		vw := v.Weight / b.BoostersTotalWeight
-		for sheet, count := range v.Contents {
-			sh, ok := b.Sheets[sheet]
-			if !ok || sh.TotalWeight <= 0 {
-				continue
-			}
-			slotCount[sheet] += vw * float64(count)
-			cards += vw * float64(count)
-			for uuid, w := range sh.Cards {
-				chance := vw * float64(count) * w / sh.TotalWeight
-				price := priceOf(uuid, sh.Foil)
-				slotVal[sheet] += chance * price
-				value += chance * price
-				k := key{uuid, sh.Foil}
-				if pulls[k] == nil {
-					name := contentsNames[uuid]
-					if name == "" {
-						name = "Unnamed card"
-					}
-					pulls[k] = &Pull{Name: name, Foil: sh.Foil, Price: price}
+	eachSheet(b, func(sheet string, sh mjSheet, n float64) {
+		slotCount[sheet] += n
+		cards += n
+		for uuid, w := range sh.Cards {
+			chance := n * w / sh.TotalWeight
+			price := priceOf(uuid, sh.Foil)
+			slotVal[sheet] += chance * price
+			value += chance * price
+			k := key{uuid, sh.Foil}
+			if pulls[k] == nil {
+				name := contentsNames[uuid]
+				if name == "" {
+					name = "Unnamed card"
 				}
-				pulls[k].Chance += chance
-				pulls[k].Value += chance * price
+				pulls[k] = &Pull{Name: name, Foil: sh.Foil, Price: price}
 			}
+			pulls[k].Chance += chance
+			pulls[k].Value += chance * price
 		}
-	}
+	})
 	for sheet, c := range slotCount {
 		slots = append(slots, Slot{Name: slotName(sheet), Count: c, Value: slotVal[sheet]})
 	}

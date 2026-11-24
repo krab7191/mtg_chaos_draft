@@ -158,6 +158,37 @@ func TestPurchaseHandler_Create_Invalid(t *testing.T) {
 	}
 }
 
+// The limits themselves are allowed: a $0 purchase (a gift) and fees that
+// are the whole total.
+func TestPurchaseHandler_Create_Limits(t *testing.T) {
+	pool := testhelper.Pool(t)
+	testhelper.Truncate(t, pool, "collection_packs")
+	pack := addTestPack(t, 62010, "OTJ", "Outlaws of Thunder Junction", "Play Booster", 2)
+	h := handlers.NewPurchaseHandler(pool)
+	for name, tc := range map[string]struct {
+		body map[string]any
+		want int
+	}{
+		"zero total":          {map[string]any{"paidTotal": 0}, http.StatusCreated},
+		"zero per pack":       {map[string]any{"paidPrice": 0}, http.StatusCreated},
+		"zero fees":           {map[string]any{"paidTotal": 10, "fees": 0}, http.StatusCreated},
+		"fees are the total":  {map[string]any{"paidTotal": 10, "fees": 10}, http.StatusCreated},
+		"fees over the total": {map[string]any{"paidTotal": 10, "fees": 10.01}, http.StatusBadRequest},
+		"negative per pack":   {map[string]any{"paidPrice": -0.01}, http.StatusBadRequest},
+		"negative total":      {map[string]any{"paidTotal": -0.01}, http.StatusBadRequest},
+	} {
+		t.Run(name, func(t *testing.T) {
+			body := map[string]any{"packId": pack.ID, "quantity": 2}
+			for k, v := range tc.body {
+				body[k] = v
+			}
+			if rr := postJSON(t, h.Create, "/api/purchases", body); rr.Code != tc.want {
+				t.Errorf("want %d, got %d — %s", tc.want, rr.Code, rr.Body)
+			}
+		})
+	}
+}
+
 func TestPurchaseHandler_Create_UnknownPack(t *testing.T) {
 	h := handlers.NewPurchaseHandler(testhelper.Pool(t))
 	rr := postJSON(t, h.Create, "/api/purchases", map[string]any{"packId": 999999, "quantity": 1, "paidPrice": 1})

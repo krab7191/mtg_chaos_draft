@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 )
@@ -221,4 +222,35 @@ func TestSearch_ProxyError(t *testing.T) {
 			t.Errorf("want 502, got %d", rr.Code)
 		}
 	})
+}
+
+// Two characters are enough to search; under five match as a substring,
+// newest set first; five and more match fuzzily.
+func TestSearch_QueryLengths(t *testing.T) {
+	resetProductsCache()
+	search := func(q string) []string {
+		var results []SearchResult
+		withMockClient(200, fakeSetsJSON, func() {
+			rr := httptest.NewRecorder()
+			Search(rr, httptest.NewRequest(http.MethodGet, "/api/search?q="+q, nil))
+			_ = json.NewDecoder(rr.Body).Decode(&results)
+		})
+		var sets []string
+		for _, r := range results {
+			sets = append(sets, r.SetName)
+		}
+		return sets
+	}
+	if got := search("Dr"); strings.Join(got, ",") != "Test Set,Another Set" {
+		t.Errorf("2 characters, newest first: %v", got)
+	}
+	if got := search("tstdr"); len(got) == 0 || got[0] != "Test Set" {
+		t.Errorf("5 characters match fuzzily: %v", got)
+	}
+}
+
+func TestIsSingleBoosterName_DashPrefix(t *testing.T) {
+	if !isSingleBoosterName(" - play booster") {
+		t.Error(`a leading " - " is dropped like any "<Set> - " prefix`)
+	}
 }

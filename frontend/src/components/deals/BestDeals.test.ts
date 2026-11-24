@@ -161,3 +161,52 @@ describe('BestDeals keeps prices fresh', () => {
     await waitFor(() => expect(liveCalls()).toBe(3));
   });
 });
+
+describe('BestDeals, details', () => {
+  const resp: BestDealsResponse = {
+    candidates: [cand(1), cand(2), cand(3), cand(4, { language: 'ja' }), cand(5)],
+    shipping: { 'Card Kingdom': 7, CardTrader: 5, TCGplayer: 4 }, asOf: '2026-11-19',
+  };
+  const text = (el: Element | null | undefined) => el?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+
+  it('says it is loading, then checking live, then numbers the picks', async () => {
+    let answer!: (v: unknown) => void;
+    const fetchMock = vi.fn(async (url: string): Promise<unknown> => (url.startsWith('/api/best-deals/live')
+      ? new Promise(r => { answer = r; })
+      : { ok: true, status: 200, json: async (): Promise<unknown> => resp }));
+    vi.stubGlobal('fetch', fetchMock);
+    const { container } = render(BestDeals, {});
+    expect(text(container)).toContain('Loading the best deals…');
+    await waitFor(() => expect(text(container)).toContain('Checking store prices live…'));
+    expect(container.querySelector('.picks')?.classList.contains('stale')).toBe(true);
+    await act(() => answer({ ok: true, status: 200, json: async () => ({ offers: echo(resp) }) }));
+    await waitFor(() => expect(container.querySelector('.picks')?.classList.contains('stale')).toBe(false));
+    expect(Array.from(container.querySelectorAll('.pick__rank')).map(text)).toEqual(['1', '2', '3']);
+    expect(text(container.querySelector('.pick__buy'))).toBe('$10.00 at Card Kingdom (about $12.33 with shipping)');
+    expect(Array.from(container.querySelectorAll('.runners li')).map(text)).toEqual([
+      'Set 4 Booster Pack (Japanese) — $10.00 at Card Kingdom, $2.11 of cards per $1',
+      'Set 5 Booster Pack — $10.00 at Card Kingdom, $2.03 of cards per $1',
+    ]);
+  });
+
+  it('has no runners-up with three picks or fewer, and treats a failed live check as failed', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const three = { ...resp, candidates: resp.candidates.slice(0, 3) };
+    const { container } = mount(three, null);
+    await waitFor(() => expect(text(container)).toContain("Couldn't reach the stores just now"));
+    expect(container.querySelector('.more')).toBeNull();
+  });
+
+  it('waits the full 2 minutes before trying again, and stops its clock when closed', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const clear = vi.spyOn(globalThis, 'clearInterval');
+    const { container, fetchMock, unmount } = mount(resp, null);
+    const liveCalls = () => fetchMock.mock.calls.filter(c => String(c[0]).startsWith('/api/best-deals/live')).length;
+    await waitFor(() => expect(text(container)).toContain("Couldn't reach the stores just now"));
+    await act(async () => { await vi.advanceTimersByTimeAsync(61_000); });
+    expect(liveCalls()).toBe(1);
+    unmount();
+    expect(clear).toHaveBeenCalled();
+    vi.useRealTimers();
+  });
+});

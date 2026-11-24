@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { nextSort, sortLabel as sortLabelOf } from '../../lib/sort';
   import { untrack } from 'svelte';
   import CollectionCard from './CollectionCard.svelte';
   import { computeSortedSets, type Pack } from '../../lib/collection';
@@ -21,22 +22,15 @@
 
   // ── Sort ───────────────────────────────────────────────────
   function onSortClick(key: typeof sortKey) {
-    if (sortKey === key) {
-      sortDir = sortDir === 'asc' ? 'desc' : 'asc';
-    } else {
-      sortKey = key;
-      sortDir = key === 'name' ? 'asc' : 'desc';  // name asc, price/qty desc by default
-    }
+    ({ key: sortKey, dir: sortDir } = nextSort({ key: sortKey, dir: sortDir }, key, 'name'));
   }
 
-  function sortLabel(key: typeof sortKey, label: string) {
-    if (sortKey !== key) return label;
-    return label + (sortDir === 'asc' ? ' ↑' : ' ↓');
-  }
+  const sortLabel = (key: typeof sortKey, label: string) => sortLabelOf({ key: sortKey, dir: sortDir }, key, label);
 
   // ── Qty update ─────────────────────────────────────────────
   async function onQtyChange(id: number, delta: number) {
     const pack = packs.find(p => p.id === id);
+    // Stryker disable next-line ConditionalExpression: rows come from packs, so it's always found
     if (!pack) return;
     const prev = pack.quantity;
     const next = Math.max(0, prev + delta);

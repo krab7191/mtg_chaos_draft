@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  portfolio, activity, sortHoldings, nextHoldingSort, parseHoldingSort,
+  portfolio, activity, sortHoldings, nextHoldingSort, parseHoldingSort, money, signed, tone, packsLabel,
   type Disposal, type StockPack, type Position,
 } from './portfolio';
 import type { Purchase } from './purchases';
@@ -230,5 +230,82 @@ describe('sorting holdings', () => {
     for (const bad of [null, '', 'not json', '{"key":"value","dir":"asc"}', '{"key":"gain","dir":"up"}', '7']) {
       expect(parseHoldingSort(bad)).toBeNull();
     }
+  });
+
+  it('counts every same-day buy before packs leave, and same-day events in id order', () => {
+    const pf = portfolio(
+      [buy({ id: 5, quantity: 2, totalPrice: 8, purchasedOn: '2026-11-01' }), buy({ id: 6, quantity: 1, totalPrice: 4, purchasedOn: '2026-11-01' })],
+      [out({ id: 2, quantity: 2, disposedOn: '2026-11-01' }), out({ id: 1, quantity: 2, disposedOn: '2026-11-01' })],
+      [stock(0)],
+    );
+    expect(pf.results.get(1)).toMatchObject({ basisPacks: 2, unknownPacks: 0 });
+    expect(pf.results.get(2)).toMatchObject({ basisPacks: 1, unknownPacks: 1 });
+  });
+
+  it('adds up a position\'s purchase fees, a missing fee as none', () => {
+    const pf = portfolio([buy({ id: 1, fees: 1.5 }), buy({ id: 2, fees: undefined })], [], [stock(20)]);
+    expect(pf.positions[0].purchaseFees).toBe(1.5);
+  });
+
+  it('keeps a sold-out position at zero, never NaN', () => {
+    const pf = portfolio([buy({ purchasedOn: '2026-10-01' })], [out({ quantity: 10, proceeds: 60 })], [stock(0)]);
+    expect(pf.positions[0]).toMatchObject({ cost: 0, avgCost: 0, openedCost: 0, opened: 0, realized: 20 });
+    // Packs leaving with nothing logged before them: no cost, not NaN.
+    const early = portfolio([], [out({ disposedOn: '2026-01-01' })], []);
+    expect(early.results.get(1)).toMatchObject({ basisPacks: 0, cost: 0, gain: null });
+  });
+
+  it('leaves exactly zero cost when every logged pack was opened', () => {
+    const pf = portfolio([buy({ quantity: 3, totalPrice: 0.1 })], [], [stock(0)]);
+    expect(pf.positions[0].cost).toBe(0);
+    expect(pf.positions[0].openedCost).toBeCloseTo(0.1);
+  });
+
+  it('works out the unrealized return on what is held', () => {
+    const pf = portfolio([buy({ quantity: 10, totalPrice: 40 })], [], [stock(10, { marketPrice: 5 })]);
+    expect(pf.positions[0].unrealized).toBeCloseTo(10);
+    expect(pf.positions[0].unrealizedPct).toBeCloseTo(0.25);
+  });
+
+  it('orders unvalued positions by cost, then sold-out ones by realized gain', () => {
+    const pf = portfolio(
+      [
+        buy({ id: 1, packId: 1, quantity: 2, totalPrice: 8, currentPrice: null }),
+        buy({ id: 2, packId: 2, quantity: 1, totalPrice: 20, currentPrice: null }),
+        buy({ id: 3, packId: 3, quantity: 1, totalPrice: 5 }),
+        buy({ id: 4, packId: 4, quantity: 1, totalPrice: 5 }),
+      ],
+      [out({ id: 1, packId: 3, quantity: 1, proceeds: 10 }), out({ id: 2, packId: 4, quantity: 1, proceeds: 14 })],
+      [stock(2, { id: 1, marketPrice: null }), stock(1, { id: 2, marketPrice: null })],
+    );
+    expect(pf.positions.map(p => p.packId)).toEqual([2, 1, 4, 3]);
+  });
+
+  it('lists the same day\'s packs leaving above its buys, newest id first', () => {
+    const rows = activity(
+      [buy({ id: 3, purchasedOn: '2026-11-01' }), buy({ id: 9, purchasedOn: '2026-10-01' })],
+      [out({ id: 2, kind: 'sale', draftId: null, disposedOn: '2026-11-01' }), out({ id: 4, kind: 'sale', draftId: null, disposedOn: '2026-11-01' })],
+    );
+    expect(rows.map(r => r.key)).toEqual(['s4', 's2', 'b3', 'b9']);
+  });
+
+  it('puts packs without a value last, either way', () => {
+    const p = (packId: number, costed: number, avgCost: number) => ({ ...portfolio([], [], []).positions[0], packId, costed, avgCost } as unknown as Position);
+    const list = [p(1, 0, 0), p(2, 1, 5), p(3, 0, 0), p(4, 1, 3)];
+    expect(sortHoldings(list, { key: 'avgCost', dir: 'desc' }).map(x => x.packId)).toEqual([2, 4, 1, 3]);
+    expect(sortHoldings(list, { key: 'avgCost', dir: 'asc' }).map(x => x.packId)).toEqual([4, 2, 1, 3]);
+  });
+});
+
+describe('finance formatting', () => {
+  it('words money, gains and pack counts', () => {
+    expect([money(4.5), money(0), money(null), money(undefined)]).toEqual(['$4.50', '$0.00', '—', '—']);
+    expect([signed(1.5), signed(0), signed(-1.5)]).toEqual(['+$1.50', '+$0.00', '−$1.50']);
+    expect([packsLabel(0), packsLabel(1), packsLabel(2)]).toEqual(['0 packs', '1 pack', '2 packs']);
+  });
+
+  it('reads anything within half a cent of zero as even', () => {
+    expect([0.0051, 0.005, 0, -0.005, -0.0051, null, undefined].map(tone))
+      .toEqual(['good', 'fair', 'fair', 'fair', 'bad', 'none', 'none']);
   });
 });

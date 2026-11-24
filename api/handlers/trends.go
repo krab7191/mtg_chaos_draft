@@ -493,15 +493,10 @@ func newLow(since []db.PricePoint) (bool, float64) {
 	avg := make([]float64, len(since)) // trailing 7-day medians
 	for i := range since {
 		var week []float64
-		for j := max(0, i-6); j <= i; j++ {
-			week = append(week, since[j].Price)
+		for _, p := range since[max(0, i-6) : i+1] {
+			week = append(week, p.Price)
 		}
-		sort.Float64s(week)
-		if n := len(week); n%2 == 1 {
-			avg[i] = week[n/2]
-		} else {
-			avg[i] = (week[n/2-1] + week[n/2]) / 2
-		}
+		avg[i] = median(week)
 	}
 	cutoff := since[len(since)-1].Day.AddDate(0, 0, -newLowGap)
 	prev := math.Inf(1)
@@ -584,13 +579,16 @@ func (h *TrendsHandler) List(w http.ResponseWriter, r *http.Request) {
 
 	// Products released in the window, plus every watched product: an older
 	// one alerts the phone too, so it must show (and alert) here as well.
+	// Undated products always show: MTGStocks leaves a few sets without a
+	// date (e.g. Mystery Booster: Commander Edition), and hiding them would
+	// leave them off the page for good.
 	var picked []SearchResult
 	from := cutoff // history from the earliest release shown, plus preorders
 	all := trackedProducts(c)
 	for _, p := range all {
 		rel, err := time.Parse("2006-01-02", p.ReleasedAt)
 		_, watched := watches[p.MTGStocksID]
-		if !watched && (err != nil || rel.Before(cutoff)) {
+		if !watched && err == nil && rel.Before(cutoff) {
 			continue
 		}
 		if err == nil && rel.Before(from) {

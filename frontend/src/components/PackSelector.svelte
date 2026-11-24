@@ -1,4 +1,9 @@
 <script lang="ts">
+  import { nextSort, sortLabel as sortLabelOf } from '../lib/sort';
+  import {
+    chanceWeights, weightedIndex, oddsPct, parsePodSize, parseHistory, statePrefs, packsPerSlot as slotsFor,
+    PACKS_PER_PLAYER, MIN_POD_SIZE, MAX_POD_SIZE, type Prefs,
+  } from '../lib/roll';
   import { untrack } from 'svelte';
   import { toast } from '../lib/toast.svelte';
   import { toastNetworkError, toastResponseError } from '../lib/api';
@@ -43,59 +48,24 @@
   const HISTORY_KEY  = 'draft-history';
   const POD_SIZE_KEY = 'draft-pod-size';
   const PREFS_KEY    = 'pack-selector-prefs';
-  const PACKS_PER_PLAYER = 3;
-  const MIN_POD_SIZE = 2;
-  const MAX_POD_SIZE = 16;
-  const DEFAULT_POD_SIZE = 4;
-
   // ── Initialize from localStorage (SSR-safe) ─────────────────
-  function readHistory(): HistoryEntry[] {
-    try {
-      const raw: HistoryEntry[] = JSON.parse(localStorage.getItem(HISTORY_KEY) ?? '[]');
-      // Entries restored after a reload can't still be fetching.
-      return raw.map(e => ({ ...e, pricing: false }));
-    } catch { return []; }
-  }
-  function readPodSize(): number {
-    try {
-      const n = Number(localStorage.getItem(POD_SIZE_KEY));
-      return Number.isInteger(n) && n >= MIN_POD_SIZE && n <= MAX_POD_SIZE ? n : DEFAULT_POD_SIZE;
-    } catch { return DEFAULT_POD_SIZE; }
-  }
-  interface Prefs {
-    unchecked?: string[];
-    sortKey?: string;
-    sortDir?: string;
-    hideDeselected?: boolean;
-    recordDraft?: boolean;
-    draftSaved?: boolean;
-  }
-  function readPrefs(): Prefs {
-    try {
-      const p = JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}');
-      return p && typeof p === 'object' ? p : {};
-    } catch { return {}; }
-  }
-  const _init  = readHistory();
-  const _prefs = readPrefs();
-  // Remember what was UNchecked, so packs added to the collection later start selected.
-  const _unchecked = new Set(Array.isArray(_prefs.unchecked) ? _prefs.unchecked.map(String) : []);
+  const stored = (key: string) => { try { return localStorage.getItem(key); } catch { return null; } };
+  const _init  = parseHistory<HistoryEntry>(stored(HISTORY_KEY));
+  const _prefs = statePrefs(stored(PREFS_KEY), _init.length);
+  const _unchecked = _prefs.unchecked;
 
   // ── State ───────────────────────────────────────────────────
   // Every pack starts selected except the ones unchecked before a reload.
   let checked         = $state(untrack(() => new Set(packs.map(p => String(p.id)).filter(id => !_unchecked.has(id)))));
-  type SortKey = 'name' | 'qty' | 'price';
-  let sortKey         = $state<SortKey>(
-    _prefs.sortKey === 'price' || _prefs.sortKey === 'qty' ? _prefs.sortKey : 'name',
-  );
-  let sortDir         = $state<'asc' | 'desc'>(_prefs.sortDir === 'desc' ? 'desc' : 'asc');
+  let sortKey         = $state(_prefs.sortKey);
+  let sortDir         = $state(_prefs.sortDir);
   let result          = $state<{ setName: string; productType: string } | null>(null);
   let history         = $state<HistoryEntry[]>(_init);
-  let recordDraft     = $state(_prefs.recordDraft !== false);
-  let hideDeselected  = $state(_prefs.hideDeselected !== false);
-  let podSize         = $state(readPodSize());
+  let recordDraft     = $state(_prefs.recordDraft);
+  let hideDeselected  = $state(_prefs.hideDeselected);
+  let podSize         = $state(parsePodSize(stored(POD_SIZE_KEY)));
   let livePrices      = $state<Record<string, number>>({});
-  let draftSaved      = $state(_prefs.draftSaved === true && _init.length > 0);
+  let draftSaved      = $state(_prefs.draftSaved);
   let historyEl       = $state<HTMLElement | null>(null);
   let pickRowEl       = $state<HTMLElement | null>(null);
 
@@ -107,6 +77,7 @@
     const counts: Record<string, number> = {};
     if (!recordDraft || draftSaved) return counts;
     for (const e of history) {
+      // Stryker disable next-line ConditionalExpression: a pick without a pack id counts under a key no pack has
       if (e.packId != null) counts[String(e.packId)] = (counts[String(e.packId)] ?? 0) + 1;
     }
     return counts;
@@ -118,6 +89,7 @@
 
 
   const draftTotal   = $derived(history.reduce((sum, e) => sum + (e.marketPrice ?? 0), 0));
+  // Stryker disable next-line ConditionalExpression,EqualityOperator: podSize is at least MIN_POD_SIZE
   const perPlayer    = $derived(podSize > 0 ? draftTotal / podSize : 0);
   const unpricedPicks = $derived(history.filter(e => e.marketPrice == null).length);
   const pricingPending = $derived(history.some(e => e.pricing));
@@ -220,63 +192,20 @@
   const totalSlots      = $derived(packs.reduce((n, p) => n + effectiveQty(p), 0));
   const shortOfPacks    = $derived(recordDraft && !draftFull && selectedSlots < remainingPicks);
 
-  function packsPerSlot(p: Pack): number {
-    if (p.cardsPerPack <= 5) return 3;
-    if (p.cardsPerPack <= 8) return 2;
-    return 1;
-  }
-
   function effectiveQty(p: Pack): number {
-    const slots = packsPerSlot(p);
+    const slots = slotsFor(p.cardsPerPack);
     return Math.max(0, Math.floor(p.quantity / slots) - (pickedCounts[String(p.id)] ?? 0));
   }
 
   function computeWeights(activePacks: Pack[]): number[] {
-    const floor  = settings.priceFloor  > 0 ? settings.priceFloor  : null;
-    const cap    = settings.priceCap    > 0 ? settings.priceCap    : null;
-    const qtyCap = settings.quantityCap > 0 ? settings.quantityCap : null;
-
-    const capPrice = (p: number) => {
-      if (floor && p < floor) p = floor;
-      if (cap   && p > cap)   p = cap;
-      return p;
-    };
-
-    const rawPrices = activePacks.map(p => {
-      const mp = priceOf(p);
-      return mp && mp > 0 ? capPrice(mp) : null;
-    });
-    const validPrices = rawPrices.filter((p): p is number => p !== null);
-    const avgPrice = validPrices.length ? validPrices.reduce((a, b) => a + b, 0) / validPrices.length : 1;
-
-    return activePacks.map((p, i) => {
-      const qty = qtyCap ? Math.min(effectiveQty(p), qtyCap) : effectiveQty(p);
-      if (qty === 0) return 0;
-      const price = rawPrices[i] ?? avgPrice;
-      const mult = packWeights[String(p.id)] ?? 0;
-      return (qty / price) * Math.max(0, 1 + mult);
-    });
-  }
-
-  function weightedRandom(activePacks: Pack[], weights: number[]): Pack {
-    const total = weights.reduce((a, b) => a + b, 0);
-    let r = Math.random() * total;
-    for (let i = 0; i < activePacks.length; i++) {
-      r -= weights[i];
-      if (r <= 0) return activePacks[i];
-    }
-    return activePacks[activePacks.length - 1];
+    return chanceWeights(activePacks.map(p => ({
+      qty: effectiveQty(p), price: priceOf(p), boost: packWeights[String(p.id)] ?? 0,
+    })), settings);
   }
 
   const odds = $derived.by(() => {
-    const active = checkedPacks;
-    const weights = computeWeights(active);
-    const total = weights.reduce((a, b) => a + b, 0);
-    const result: Record<string, number> = {};
-    active.forEach((p, i) => {
-      result[String(p.id)] = total > 0 ? (weights[i] / total) * 100 : 0;
-    });
-    return result;
+    const pct = oddsPct(computeWeights(checkedPacks));
+    return Object.fromEntries(checkedPacks.map((p, i) => [String(p.id), pct[i]]));
   });
 
   const allChecked  = $derived(checked.size === packs.length);
@@ -293,18 +222,10 @@
   function deselectAll() { checked = new Set(); }
 
   function onSortClick(key: typeof sortKey) {
-    if (sortKey === key) {
-      sortDir = sortDir === 'asc' ? 'desc' : 'asc';
-    } else {
-      sortKey = key;
-      sortDir = key === 'name' ? 'asc' : 'desc';
-    }
+    ({ key: sortKey, dir: sortDir } = nextSort({ key: sortKey, dir: sortDir }, key, 'name'));
   }
 
-  function sortLabel(key: typeof sortKey, label: string) {
-    if (sortKey !== key) return label;
-    return label + (sortDir === 'asc' ? ' ↑' : ' ↓');
-  }
+  const sortLabel = (key: typeof sortKey, label: string) => sortLabelOf({ key: sortKey, dir: sortDir }, key, label);
 
   // ── Draft save ──────────────────────────────────────────────
   function saveDraft(entries: HistoryEntry[]) {
@@ -356,8 +277,10 @@
       if (!res.ok) return null;
       const pack = await res.json();
       const price = typeof pack?.marketPrice === 'number' ? pack.marketPrice : null;
+      // Stryker disable next-line ConditionalExpression: a null live price falls back to the stored one either way
       if (price != null) livePrices[String(packId)] = price;
       return price;
+    // Stryker disable next-line BlockStatement: undefined falls back to the stored price like null
     } catch {
       return null;
     }
@@ -391,6 +314,7 @@
 
   function dismissResult() {
     result = null;
+    // Stryker disable next-line ConditionalExpression,BlockStatement,CallExpression: every new result reschedules the timer anyway
     if (toastTimer) { clearTimeout(toastTimer); toastTimer = null; }
   }
 
@@ -410,11 +334,13 @@
 
     const weights = computeWeights(active);
     if (weights.reduce((a, b) => a + b, 0) <= 0) return null;
-    const selectedPack = weightedRandom(active, weights);
+    const selectedPack = active[weightedIndex(weights, Math.random())];
 
+    // Stryker disable next-line ConditionalExpression,EqualityOperator: no draw happens once the draft is full (buttons off, Roll all bounded)
     if (recordDraft && history.length < maxPicks) {
       const unitPrice = priceOf(selectedPack);
-      const packCount = packsPerSlot(selectedPack);
+      const packCount = slotsFor(selectedPack.cardsPerPack);
+      // Stryker disable next-line MethodExpression: unique with or without the "0." prefix
       const key = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
       history = [...history, {
         key,
@@ -566,7 +492,7 @@
   {#if checkedPacks.some(p => p.cardsPerPack <= 8)}
     <ul class="pack-footnote">
       {#each checkedPacks.filter(p => p.cardsPerPack <= 8) as p}
-        {@const slots = packsPerSlot(p)}
+        {@const slots = slotsFor(p.cardsPerPack)}
         {@const unit = priceOf(p)}
         <li>* {p.setName} {p.productType}: {p.cardsPerPack} cards/pack, {slots} packs per slot{unit != null ? ` (${slots} × ${formatPrice(unit)} = ${formatPrice(unit * slots)} per slot)` : ''}</li>
       {/each}

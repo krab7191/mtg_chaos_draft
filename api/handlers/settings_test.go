@@ -105,3 +105,21 @@ func TestSettingsHandler_Update_NilPackWeightsDefaultsToEmpty(t *testing.T) {
 		t.Error("pack weights should default to empty map, not nil")
 	}
 }
+
+func TestSettingsHandler_Update_KeepsPackWeights(t *testing.T) {
+	pool := testhelper.Pool(t)
+	testhelper.Truncate(t, pool, "pack_weight_overrides", "collection_packs")
+	pack := addTestPack(t, 64001, "BLB", "Bloomburrow", "Play Booster", 3)
+	h := newSettingsHandler(t)
+
+	// Sensitivities back at their defaults: the settings row outlives the test.
+	body, _ := json.Marshal(map[string]any{"priceSensitivity": 0.5, "scarcitySensitivity": 0.5,
+		"packWeights": map[string]float64{itoa(pack.ID): 2.5}})
+	rr := httptest.NewRecorder()
+	h.Update(rr, httptest.NewRequest(http.MethodPut, "/api/settings", bytes.NewReader(body)))
+	var s db.WeightSettings
+	_ = json.NewDecoder(rr.Body).Decode(&s)
+	if rr.Code != http.StatusOK || s.PackWeights[pack.ID] != 2.5 {
+		t.Errorf("want pack %d weighted 2.5, got %d %+v", pack.ID, rr.Code, s.PackWeights)
+	}
+}

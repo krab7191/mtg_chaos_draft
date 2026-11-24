@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { packsPerSlot } from '../../lib/roll';
+
   interface Pack {
     id: number;
     productType: string;
@@ -15,8 +17,7 @@
   } = $props();
 
   const fmt = (n: number) => n > 0 ? `+${n.toFixed(1)}` : n.toFixed(1);
-  const cpp = $derived(pack.cardsPerPack ?? 15);
-  const slots = $derived(cpp <= 5 ? 3 : cpp <= 8 ? 2 : 1);
+  const slots = $derived(packsPerSlot(pack.cardsPerPack ?? 15));
   const effectiveSlots = $derived(Math.floor(pack.quantity / slots));
 </script>
 

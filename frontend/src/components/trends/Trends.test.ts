@@ -157,6 +157,14 @@ describe('Trends page', () => {
     expect(container.querySelector('.years')?.textContent).toContain('all years');
   });
 
+  it('shows a product MTGStocks lists without a release date', async () => {
+    const undated = row(7, { setName: 'Mystery Booster: Commander Edition', releasedAt: '', trend: trend({ released: null }) });
+    const { container } = await mount([row(1), undated]);
+    const sub = container.querySelector('#trend-7 .sub')!;
+    expect(sub.textContent).toBe('release date unknown');
+    expect(container.querySelector('#trend-1 .sub')?.textContent).toMatch(/^2026-01-01 · /);
+  });
+
   it('a watched floor alerts, and clicking it opens that row on the right tab', async () => {
     const scroll = vi.fn();
     Element.prototype.scrollIntoView = scroll;

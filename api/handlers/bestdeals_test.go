@@ -3,11 +3,13 @@ package handlers
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"math"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"mtg-chaos-draft/db"
 	"mtg-chaos-draft/testhelper"
@@ -63,6 +65,59 @@ func TestBestDeals(t *testing.T) {
 	}
 	if b.Shipping["CardTrader"] != 5 || b.Timing["regular"][SignalClimbing] == 0 {
 		t.Errorf("defaults: %+v %+v", b.Shipping, b.Timing)
+	}
+}
+
+// Ranked by contents per dollar times the timing factor: pack 4 ($4 of
+// contents at $3, stable ×1.021) edges out pack 1 at TCGplayer ($6 at $4.50).
+func TestBestDeals_RankedWithTiming(t *testing.T) {
+	ctx := trendsDB(t)
+	pool := testhelper.Pool(t)
+	resetContents(t)
+	contentsMu.Lock()
+	contentsValue = map[int]float64{1: 6, 4: 4}
+	contentsMu.Unlock()
+	_ = db.StoreHistory(ctx, pool, 4, series("2023-06-01", repeat(3, 215)...)) // flat to 2024-01-01: stable
+	_ = db.ReplaceStoreOffers(ctx, pool, "CardTrader", []db.Offer{
+		{URL: "ct-1", MTGStocksID: 1, Title: "Test Set Draft Booster · Italian · ships from IT", Price: 3, Available: true, Language: "it"},
+	})
+	_, b := getBest(t, newTestTrendsHandler(t))
+	var order []string
+	for _, c := range b.Candidates {
+		order = append(order, fmt.Sprintf("%s %d", c.Store, c.MTGStocksID))
+	}
+	if strings.Join(order, ", ") != "CardTrader 1, TCGplayer 4, TCGplayer 1" {
+		t.Errorf("order: %v", order)
+	}
+	if b.Candidates[1].Signal != SignalStable || b.Candidates[1].Timing != timingFor("Draft Booster", SignalStable) {
+		t.Errorf("pack 4 timing: %+v", b.Candidates[1])
+	}
+}
+
+// Only released, priced single packs with a contents value: released today
+// counts; boxes, unpriced and future packs don't.
+func TestBestDeals_Candidates(t *testing.T) {
+	trendsDB(t)
+	resetContents(t)
+	contentsMu.Lock()
+	contentsValue = map[int]float64{1: 9, 2: 9, 3: 9, 4: 9, 5: 9}
+	contentsMu.Unlock()
+	const sets = `[
+	  {"name": "Today Set", "abbreviation": "TDY", "date": "2024-01-01", "products": [
+	    {"id": 1, "name": "Draft Booster Pack", "type": "draft_booster", "latestPrice": {"average": 5, "market": 5}},
+	    {"id": 2, "name": "Booster Display", "type": "boosterbox", "latestPrice": {"average": 90, "market": 90}},
+	    {"id": 3, "name": "Collector Booster Pack", "type": "collector_booster", "latestPrice": null}]},
+	  {"name": "Next Set", "abbreviation": "NXT", "date": "2024-01-02", "products": [
+	    {"id": 4, "name": "Draft Booster Pack", "type": "draft_booster", "latestPrice": {"average": 5, "market": 5}}]}
+	]`
+	rr := httptest.NewRecorder()
+	withMockClient(200, sets, func() {
+		newTestTrendsHandler(t).BestDeals(rr, httptest.NewRequest(http.MethodGet, "/api/best-deals", nil))
+	})
+	var b bestResp
+	_ = json.Unmarshal(rr.Body.Bytes(), &b)
+	if len(b.Candidates) != 1 || b.Candidates[0].MTGStocksID != 1 {
+		t.Errorf("want only today's priced pack: %+v", b.Candidates)
 	}
 }
 
@@ -192,6 +247,19 @@ func TestAlertLanguages_DealAlertsFollowThem(t *testing.T) {
 	if rr := call(http.MethodPut, `nope`); rr.Code != http.StatusBadRequest {
 		t.Errorf("bad body: %d", rr.Code)
 	}
+	many := func(n int) string {
+		langs := make([]string, n)
+		for i := range langs {
+			langs[i] = fmt.Sprintf("%q", fmt.Sprint("l", i))
+		}
+		return `{"languages":[` + strings.Join(langs, ",") + `]}`
+	}
+	if rr := call(http.MethodPut, many(20)); rr.Code != http.StatusNoContent {
+		t.Errorf("20 languages (the most): %d", rr.Code)
+	}
+	if rr := call(http.MethodPut, many(21)); rr.Code != http.StatusBadRequest {
+		t.Errorf("21 languages: %d", rr.Code)
+	}
 	if _, err := alertLanguages(ctx, closedPool(t)); err == nil {
 		t.Error("db down: want an error")
 	}
@@ -229,6 +297,20 @@ func TestLiveCardKingdom(t *testing.T) {
 	}
 	if got, _ := liveCardKingdom(context.Background(), idx, []int{1}); len(got) != 0 || n != 1 {
 		t.Errorf("cached (one request), other pack: %+v, %d requests", got, n)
+	}
+	// Re-read once ctLiveCache has passed, not before.
+	now := time.Now()
+	origClock := ctLiveClock
+	t.Cleanup(func() { ctLiveClock = origClock })
+	ckLiveMu.Lock()
+	ckLiveAt = now
+	ckLiveMu.Unlock()
+	ctLiveClock = func() time.Time { return now.Add(ctLiveCache - time.Second) }
+	_, _ = liveCardKingdom(context.Background(), idx, []int{4})
+	ctLiveClock = func() time.Time { return now.Add(ctLiveCache) }
+	_, _ = liveCardKingdom(context.Background(), idx, []int{4})
+	if n != 2 {
+		t.Errorf("want one re-read at exactly ctLiveCache: %d requests", n)
 	}
 	cardKingdomURL = ""
 	if got, err := liveCardKingdom(context.Background(), idx, []int{4}); err != nil || len(got) != 0 {

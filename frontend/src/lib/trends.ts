@@ -136,9 +136,11 @@ export const money = (n: number | null | undefined) => (n == null ? '—' : `$${
 
 /** Signed percent, e.g. +12% or −8%; '—' when unknown. */
 export function pct(f: number | null | undefined, digits = 0): string {
+  // Stryker disable next-line ConditionalExpression,LogicalOperator: Number.isFinite(null) is false too
   if (f == null || !Number.isFinite(f)) return '—';
   const v = (f * 100).toFixed(digits);
   if (Number(v) === 0) return '0%';
+  // Stryker disable next-line EqualityOperator: f is never 0 here (returned '0%' above)
   return `${f > 0 ? '+' : '−'}${v.replace('-', '')}%`;
 }
 
@@ -230,6 +232,7 @@ export function watchFeedback(r: TrendRow): { msg: string; alerting: boolean } {
 export function evText(r: TrendRow): { value: string; change: string | null } | null {
   if (!r.ev) return null;
   const c = r.ev.change;
+  // Stryker disable next-line EqualityOperator: c is never 0 past '→ flat'
   const change = c == null ? null : Math.round(c * 100) === 0 ? '→ flat' : `${c > 0 ? '↑' : '↓'}${Math.abs(Math.round(c * 100))}%`;
   return { value: money(r.ev.value), change };
 }
@@ -242,7 +245,7 @@ export function evText(r: TrendRow): { value: string; change: string | null } | 
 export type ValueTone = 'great' | 'good' | 'even' | 'high' | 'higher' | 'highest';
 
 export function valueTone(price: number | null | undefined, contents: number | null | undefined): ValueTone | null {
-  if (price == null || !contents || contents <= 0) return null;
+  if (price == null || contents == null || contents <= 0) return null;
   const r = price / contents;
   if (r < 0.8) return 'great';
   if (r < 0.99) return 'good';
@@ -281,4 +284,45 @@ export function groupBySet(rows: TrendRow[]): { setName: string; rows: TrendRow[
     setName,
     rows: [...list].sort((a, b) => rank(a) - rank(b) || a.productType.localeCompare(b.productType)),
   }));
+}
+
+/** A drop alert typed as a percent: blank clears it (null), 1–99 sets it
+ *  (as a fraction), anything else is ignored (undefined). */
+export function dropAlertFrom(value: string): number | null | undefined {
+  if (value.trim() === '') return null;
+  const n = Number(value);
+  return n > 0 && n < 100 ? n / 100 : undefined;
+}
+
+/** A floor rule's product kind, for people. */
+export const ruleKindName = (k: string) => (k === 'collector' ? 'Collector packs & boxes' : 'Regular packs & boxes');
+
+const pct0 = (f: number) => `${Math.round(f * 100)}%`;
+
+/** A backtest's results as table rows (label, value). */
+export function backtestRows(m: BTMetrics): [string, string][] {
+  return [
+    ['Alerts within 5% of the eventual low', pct0(m.hit5 ?? 0)],
+    ['Alerts within 10% of the eventual low', pct0(m.hit10 ?? 0)],
+    ['Bought above the eventual low (median)', pct0(m.median)],
+    ['Bought above the eventual low (average)', pct0(m.mean)],
+    ['Fired on', `${pct0(m.coverage)} of products`],
+    ['Price fell another 10%+ afterwards', pct0(m.falseRate)],
+  ];
+}
+
+/** The toast after watching or unwatching every row shown. */
+export function watchAllMessage(watch: boolean, count: number, alerting: number): { msg: string; type: 'success' | 'info' } {
+  if (!watch) return { msg: `Stopped watching ${count}`, type: 'info' };
+  return alerting
+    ? { msg: `Watching ${count} · ${alerting} already alerting (see the top of the page)`, type: 'success' }
+    : { msg: `Watching ${count} · none alerting right now`, type: 'info' };
+}
+
+/** "18% under usual", "5% over usual", "at usual", or null without a usual price. */
+export function vsUsualText(v: number | null | undefined): string | null {
+  if (v == null) return null;
+  const n = Math.round(Math.abs(v) * 100);
+  // Stryker disable next-line EqualityOperator: v is never 0 once n isn't
+  return n === 0 ? 'at usual' : `${n}% ${v < 0 ? 'under' : 'over'} usual`;
 }

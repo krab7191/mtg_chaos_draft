@@ -27,6 +27,7 @@ describe('errorReason', () => {
   it('ignores HTML pages, overlong bodies and empty ones', async () => {
     expect(await errorReason(res(502, '<html>Bad Gateway</html>'))).toContain('unreachable');
     expect(await errorReason(res(500, 'x'.repeat(201)))).toContain('(500)');
+    expect(await errorReason(res(500, 'y'.repeat(200)))).toBe('y'.repeat(200)); // 200 still fits
     expect(await errorReason(res(500, '   '))).toContain('(500)');
     expect(await errorReason({ status: 404 } as Response)).toContain("couldn't be found");
   });

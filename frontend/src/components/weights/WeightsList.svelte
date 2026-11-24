@@ -1,8 +1,10 @@
 <script lang="ts">
+  import { nextSort, sortLabel as sortLabelOf } from '../../lib/sort';
   import { untrack } from 'svelte';
   import SetCard from './SetCard.svelte';
   import { toast } from '../../lib/toast.svelte';
   import { send } from '../../lib/send';
+  import { chanceWeights, oddsPct, packsPerSlot, positiveOrZero } from '../../lib/roll';
 
   let { packs, settings }: {
     packs: any[];
@@ -35,8 +37,8 @@
   let debounceTimer: ReturnType<typeof setTimeout> | null = null;
 
   // ── Helpers ────────────────────────────────────────────────
-  function toNum(v: string)    { const n = parseFloat(v); return isNaN(n) || n <= 0 ? 0 : n; }
-  function toInt(v: string)    { const n = parseInt(v);   return isNaN(n) || n <= 0 ? 0 : n; }
+  const toNum = positiveOrZero;
+  const toInt = (v: string) => positiveOrZero(String(parseInt(v)));
   function updateMult(id: string, value: number) {
     if (sortKey === 'weight' && frozenOrder === null) {
       frozenOrder = sortedSets.map(([id]) => id);
@@ -47,7 +49,7 @@
     saveSettings();
   }
 
-  // ── Odds computation ───────────────────────────────────────
+  // ── Odds: the same weighting the pack selector draws with ─────
   function computeOdds(
     allPacks: any[],
     floor: number,
@@ -55,40 +57,12 @@
     qtyCap: number,
     mults: Record<string, number>,
   ): Record<string, number> {
-    const capPrice = (p: number) => {
-      if (floor > 0 && p < floor) p = floor;
-      if (cap   > 0 && p > cap)   p = cap;
-      return p;
-    };
-    const capQty = (q: number) => qtyCap > 0 && q > qtyCap ? qtyCap : q;
-
-    const rawPrices = allPacks.map(p => {
-      const price = p.marketPrice;
-      return price && price > 0 ? capPrice(price) : null;
-    });
-    const validPrices = rawPrices.filter((p): p is number => p !== null);
-    const avgPrice = validPrices.length
-      ? validPrices.reduce((a, b) => a + b, 0) / validPrices.length
-      : 1;
-
-    // weight = qty / price: more copies and cheaper both increase odds.
-    // For non-standard pack sizes, quantity is adjusted to effective draft slots.
-    const weights = allPacks.map((p, i) => {
-      const cpp = p.cardsPerPack ?? 15;
-      const slots = cpp <= 5 ? 3 : cpp <= 8 ? 2 : 1;
-      const qty = capQty(Math.floor(p.quantity / slots));
-      if (qty === 0) return 0;
-      const price = rawPrices[i] ?? avgPrice;
-      const mult = mults[String(p.id)] ?? 0;
-      return (qty / price) * Math.max(0, 1 + mult);
-    });
-
-    const total = weights.reduce((a, b) => a + b, 0);
-    const result: Record<string, number> = {};
-    allPacks.forEach((p, i) => {
-      result[String(p.id)] = total > 0 ? (weights[i] / total) * 100 : 0;
-    });
-    return result;
+    const pct = oddsPct(chanceWeights(allPacks.map(p => ({
+      qty: Math.floor(p.quantity / packsPerSlot(p.cardsPerPack ?? 15)),
+      price: p.marketPrice ?? null,
+      boost: mults[String(p.id)] ?? 0,
+    })), { priceFloor: floor, priceCap: cap, quantityCap: qtyCap }));
+    return Object.fromEntries(allPacks.map((p, i) => [String(p.id), pct[i]]));
   }
 
   // ── Sorted sets computation ────────────────────────────────
@@ -137,18 +111,10 @@
 
   // ── Sort ───────────────────────────────────────────────────
   function onSortClick(key: typeof sortKey) {
-    if (sortKey === key) {
-      sortDir = sortDir === 'asc' ? 'desc' : 'asc';
-    } else {
-      sortKey = key;
-      sortDir = key === 'name' ? 'asc' : 'desc';
-    }
+    ({ key: sortKey, dir: sortDir } = nextSort({ key: sortKey, dir: sortDir }, key, 'name'));
   }
 
-  function sortLabel(key: typeof sortKey, label: string) {
-    if (sortKey !== key) return label;
-    return label + (sortDir === 'asc' ? ' ↑' : ' ↓');
-  }
+  const sortLabel = (key: typeof sortKey, label: string) => sortLabelOf({ key: sortKey, dir: sortDir }, key, label);
 
   // ── Save ───────────────────────────────────────────────────
   async function saveSettings(showSuccess = false) {

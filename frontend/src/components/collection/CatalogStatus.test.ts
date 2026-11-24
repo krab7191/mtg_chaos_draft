@@ -90,3 +90,49 @@ describe('CatalogStatus', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('CatalogStatus, details', () => {
+  it('says why the status could not be checked', async () => {
+    const err = vi.spyOn(toast, 'error').mockImplementation(() => 0);
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 500, text: async () => 'down' }));
+    render(CatalogStatus, { props: { isAdmin: true } });
+    await waitFor(() => expect(err).toHaveBeenCalledWith("Couldn't check the price catalog: down"));
+  });
+
+  it('calls a live catalog stale only after 3 hours', async () => {
+    const fresh = await mount({ available: true, fetchedAt: ago(3 * 3_600_000 - 60_000), source: 'live', products: 9 });
+    expect([fresh.text().trim(), fresh.container.querySelector('.catalog--warn')]).toEqual(['Prices live from MTGStocks, updated 3 h ago.', null]);
+  });
+
+  it('asks the admin to upload when there is no catalog', async () => {
+    const { text } = await mount({ available: false, fetchedAt: null, source: '', products: 0 });
+    expect(text().trim()).toBe("No MTGStocks price catalog — search won't work until you upload one.");
+  });
+
+  it('uploads as JSON, says so while it does, and clears the picked file', async () => {
+    const { container, fetchMock } = await mount({ available: false, fetchedAt: null, source: '', products: 0 });
+    const success = vi.spyOn(toast, 'success');
+    let answer!: (v: unknown) => void;
+    fetchMock.mockImplementationOnce(() => new Promise(r => { answer = r; }));
+    const input = container.querySelector('input[type=file]') as HTMLInputElement;
+    Object.defineProperty(input, 'files', { value: [new File(['[]'], 's.json')], configurable: true });
+    let value = 'C:\\fakepath\\s.json';
+    Object.defineProperty(input, 'value', { get: () => value, set: v => { value = v; }, configurable: true });
+    await act(() => fireEvent.change(input));
+    const label = container.querySelector('.catalog__upload')!;
+    expect([label.textContent?.trim(), input.disabled]).toEqual(['Uploading…', true]);
+    expect(fetchMock.mock.lastCall![1].headers).toEqual({ 'Content-Type': 'application/json' });
+    await act(() => answer(json({ available: true, fetchedAt: ago(0), source: 'upload', products: 42 })));
+    await waitFor(() => expect(success).toHaveBeenCalledWith('Catalog updated: 42 products, collection prices refreshed'));
+    expect(value).toBe('');
+  });
+
+  it('does nothing when the picker returns no file list', async () => {
+    const { container, fetchMock } = await mount({ available: false, fetchedAt: null, source: '', products: 0 });
+    const input = container.querySelector('input[type=file]') as HTMLInputElement;
+    Object.defineProperty(input, 'files', { value: null, configurable: true });
+    await act(() => fireEvent.change(input));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(container.querySelector('.catalog__upload')?.textContent?.trim()).toBe('Upload snapshot');
+  });
+});

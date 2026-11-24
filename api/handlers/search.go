@@ -188,9 +188,7 @@ func CheapestPacks(w http.ResponseWriter, r *http.Request) {
 	sort.Slice(priced, func(i, j int) bool {
 		return *priced[i].MarketPrice < *priced[j].MarketPrice
 	})
-	if len(priced) > 10 {
-		priced = priced[:10]
-	}
+	priced = priced[:min(len(priced), 10)]
 	for i := range priced {
 		priced[i].TCGURL = tcgLink(priced[i].MTGStocksID)
 	}
@@ -247,9 +245,7 @@ func Search(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	if len(results) > 30 {
-		results = results[:30]
-	}
+	results = results[:min(len(results), 30)]
 	if results == nil {
 		results = []SearchResult{}
 	}

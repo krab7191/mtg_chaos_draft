@@ -99,6 +99,27 @@ func TestDraftHandler_Create_PodSizeOutOfRange(t *testing.T) {
 	}
 }
 
+func TestDraftHandler_Create_PodSizeLimits(t *testing.T) {
+	testhelper.Truncate(t, testhelper.Pool(t), "drafts")
+	h := newDraftHandler(t)
+	for _, tc := range []struct{ pod, want int }{
+		{handlers.MinPodSize, http.StatusCreated},
+		{handlers.MaxPodSize, http.StatusCreated},
+		{handlers.MaxPodSize + 1, http.StatusBadRequest},
+	} {
+		var picks []map[string]any
+		for len(picks) < tc.pod*handlers.PacksPerPlayer {
+			picks = append(picks, make12Picks()...)
+		}
+		body, _ := json.Marshal(map[string]any{"podSize": tc.pod, "picks": picks[:tc.pod*handlers.PacksPerPlayer]})
+		rr := httptest.NewRecorder()
+		h.Create(rr, httptest.NewRequest(http.MethodPost, "/api/drafts", bytes.NewReader(body)))
+		if rr.Code != tc.want {
+			t.Errorf("pod of %d: want %d, got %d — %s", tc.pod, tc.want, rr.Code, rr.Body)
+		}
+	}
+}
+
 func TestDraftHandler_Create_BadJSON(t *testing.T) {
 	h := newDraftHandler(t)
 	req := httptest.NewRequest(http.MethodPost, "/api/drafts", bytes.NewReader([]byte("bad")))

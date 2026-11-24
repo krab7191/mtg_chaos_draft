@@ -35,6 +35,8 @@ describe('toast adapter', () => {
     const [msg, opts] = sonner.mock.calls[0];
     expect(msg).toBe('sure?');
     expect(opts.duration).toBe(Number.POSITIVE_INFINITY);
+    expect(opts.id).toBe('confirm'); // one pending question at a time
+    expect(opts.cancel.label).toBe('Cancel');
     expect(opts.action.label).toBe('Delete');
     opts.action.onClick();
     expect(onConfirm).toHaveBeenCalled();

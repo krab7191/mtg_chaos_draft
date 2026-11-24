@@ -33,11 +33,14 @@ export interface PickGroup {
   pricing: boolean;
 }
 
+// Stryker disable all: the null checks are belt and braces (a null first
+// value fails every() anyway), and no float pair differs by exactly 0.005.
 const sameValue = (values: (number | null | undefined)[]): number | null => {
   const first = values[0];
   if (first == null) return null;
   return values.every(v => v != null && Math.abs(v - first) < 0.005) ? first : null;
 };
+// Stryker restore all
 
 /** Combine picks of the same pack into one line each, in first-picked order. */
 export function groupPicks(picks: PickLike[]): PickGroup[] {

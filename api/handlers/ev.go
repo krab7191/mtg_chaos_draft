@@ -330,23 +330,30 @@ func weeklyDays(fileDay string, weeks int) []string {
 // other finish when a printing has only one. Unpriced cards count as $0.
 func packEV(b mjBooster, price func(uuid string, foil bool) (float64, bool)) float64 {
 	total := 0.0
+	eachSheet(b, func(_ string, sh mjSheet, cards float64) {
+		for uuid, w := range sh.Cards {
+			p, ok := price(uuid, sh.Foil)
+			if !ok {
+				p, _ = price(uuid, !sh.Foil)
+			}
+			total += cards * w / sh.TotalWeight * p
+		}
+	})
+	return total
+}
+
+// eachSheet calls fn for every sheet a pack draws from, with how many of its
+// cards an average pack holds (over the booster variants' weights). Missing
+// or weightless sheets are skipped.
+func eachSheet(b mjBooster, fn func(name string, sh mjSheet, cards float64)) {
 	for _, v := range b.Boosters {
 		vw := v.Weight / b.BoostersTotalWeight
-		for sheetName, count := range v.Contents {
-			sh, ok := b.Sheets[sheetName]
-			if !ok || sh.TotalWeight <= 0 {
-				continue
-			}
-			for uuid, w := range sh.Cards {
-				p, ok := price(uuid, sh.Foil)
-				if !ok {
-					p, _ = price(uuid, !sh.Foil)
-				}
-				total += vw * float64(count) * w / sh.TotalWeight * p
+		for name, count := range v.Contents {
+			if sh, ok := b.Sheets[name]; ok && sh.TotalWeight > 0 {
+				fn(name, sh, vw*float64(count))
 			}
 		}
 	}
-	return total
 }
 
 // evForDays computes every pack's EV on each target day.

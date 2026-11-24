@@ -6,10 +6,12 @@ DATABASE_TEST_URL ?= postgres://mtg:mtg@localhost:5432/mtg_chaos_draft_test
 HIVEMIND := $(HOME)/go/bin/hivemind
 AIR      := $(HOME)/go/bin/air
 GREMLINS := $(shell command -v gremlins 2>/dev/null || echo $(HOME)/go/bin/gremlins)
+MUTATION_WORKERS ?= 6
+MUTATION_ARGS    ?=
 
 COVERAGE_THRESHOLD := 93
 
-.PHONY: dev db db-test api frontend check install test test-api test-frontend mutation mutation-api mutation-frontend
+.PHONY: dev db db-test api frontend check install test test-api test-frontend mutation mutation-api mutation-frontend mutation-changed
 
 dev: ## Start everything for local development (requires hivemind)
 	$(HIVEMIND)
@@ -67,13 +69,16 @@ test: test-api test-frontend ## Run all tests with coverage thresholds
 mutation-api: ## Mutation-test the Go API with gremlins (report: api/mutation/gremlins.json)
 	@mkdir -p api/mutation
 	@cd api && go clean -testcache && TEST_DB_ISOLATE=1 DATABASE_URL=$(DATABASE_TEST_URL) \
-		$(GREMLINS) unleash --workers 6 --timeout-coefficient 5 -o mutation/gremlins.json . ; \
+		$(GREMLINS) unleash --workers $(MUTATION_WORKERS) --timeout-coefficient 5 --output-statuses lctkv $(MUTATION_ARGS) -o mutation/gremlins.json . ; \
 		status=$$?; \
 		echo "SELECT format('DROP DATABASE %I WITH (FORCE)', datname) FROM pg_database WHERE starts_with(datname, 'mtg_chaos_draft_test_iso_') \\gexec" \
-			| docker compose exec -T postgres psql -q -U mtg -d postgres >/dev/null; \
+			| docker compose exec -T postgres psql -q -U mtg -d postgres >/dev/null 2>&1 || true; \
 		exit $$status
 
 mutation-frontend: ## Mutation-test the frontend with Stryker (report: frontend/reports/mutation/)
 	cd frontend && npm run test:mutation
 
 mutation: mutation-api mutation-frontend ## Run all mutation tests
+
+mutation-changed: ## Mutation-test only lines changed since BASE (default origin/main)
+	scripts/mutation-changed.sh $(or $(BASE),origin/main)

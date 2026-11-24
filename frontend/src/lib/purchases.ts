@@ -30,6 +30,7 @@ export function packCost(p: Pick<Purchase, 'totalPrice' | 'fees'>): number {
  * Null when the market price isn't known.
  */
 export function discount(paid: number, market: number | null | undefined): number | null {
+  // Stryker disable next-line ConditionalExpression,LogicalOperator: null <= 0 is true too
   if (market == null || market <= 0) return null;
   return (market - paid) / market;
 }
@@ -48,6 +49,7 @@ export function formatDiscount(d: number | null): string {
   if (d == null) return '—';
   const pct = Math.round(Math.abs(d) * 100);
   if (pct === 0) return 'at market';
+  // Stryker disable next-line EqualityOperator: d is never 0 once pct isn't
   return `${pct}% ${d > 0 ? 'under' : 'over'}`;
 }
 
@@ -68,11 +70,6 @@ export type PriceMode = 'total' | 'each';
 /** The API fields for a price typed in the given mode. */
 export function priceFields(mode: PriceMode, value: number): { paidTotal: number } | { paidPrice: number } {
   return mode === 'total' ? { paidTotal: value } : { paidPrice: value };
-}
-
-/** Newest purchase date first; newer entries first within a day. */
-export function byNewest(a: Purchase, b: Purchase): number {
-  return b.purchasedOn.localeCompare(a.purchasedOn) || b.id - a.id;
 }
 
 /** Today's date in the viewer's timezone, as YYYY-MM-DD. */

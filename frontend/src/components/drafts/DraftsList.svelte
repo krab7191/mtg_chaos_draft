@@ -55,7 +55,7 @@
   }
 
   function podSizeOf(d: Draft): number {
-    return d.podSize && d.podSize > 0 ? d.podSize : 4;
+    return d.podSize || 4; // older drafts were saved without one; the API keeps it 2–16
   }
 
   async function approve(draftId: number) {
@@ -107,7 +107,7 @@
                 <span class="pick-item__type">{g.productType}</span>
               </span>
               <span class="pick-item__price">
-                {#if g.qty > 1 && g.each != null}{g.qty}× {formatPrice(g.each)} = {/if}{formatPrice(g.total)}
+                {#if g.qty > 1 && g.each != null}{`${g.qty}× ${formatPrice(g.each)} = `}{/if}{formatPrice(g.total)}
               </span>
             </li>
           {/each}

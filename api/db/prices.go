@@ -22,12 +22,11 @@ func RecordPrices(ctx context.Context, pool *pgxpool.Pool, day time.Time, prices
 	}
 	batch := &pgx.Batch{}
 	for id, price := range prices {
-		if price <= 0 {
-			continue
+		if price > 0 {
+			batch.Queue(`
+				INSERT INTO price_history (mtgstocks_id, day, price) VALUES ($1, $2, $3)
+				ON CONFLICT (mtgstocks_id, day) DO UPDATE SET price = EXCLUDED.price`, id, day, price)
 		}
-		batch.Queue(`
-			INSERT INTO price_history (mtgstocks_id, day, price) VALUES ($1, $2, $3)
-			ON CONFLICT (mtgstocks_id, day) DO UPDATE SET price = EXCLUDED.price`, id, day, price)
 	}
 	return pool.SendBatch(ctx, batch).Close()
 }

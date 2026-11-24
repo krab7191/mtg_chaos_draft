@@ -4,6 +4,7 @@
   // snaps to the nearest day.
   import type { PricePoint } from '../../lib/trends';
   import { money } from '../../lib/trends';
+  import { DAY, rangesFor, defaultRange, inRange, priceRange, priceTicks, timeTicks, thinTicks, nearestIndex, keyStep, type Range } from '../../lib/chart';
 
   let { points, released = null, low = null, lowLabel = 'low', perPackDivisor = 1, title }: {
     points: PricePoint[];
@@ -24,76 +25,28 @@
   const M = { top: 12, right: 12, bottom: 24, left: 52 };
   const iw = $derived(W - M.left - M.right), ih = $derived(H - M.top - M.bottom);
 
-  const DAY = 86_400_000;
   const all = $derived(points.map(p => ({ t: new Date(p.day).getTime(), v: p.price })));
   const spanDays = $derived(all.length > 1 ? (all[all.length - 1].t - all[0].t) / DAY : 0);
 
   // Visible range: the past year by default (everything, for younger
-  // products), with shorter and longer views a click away. Only ranges
-  // shorter than the history are offered, plus "All".
-  type Range = '3m' | '6m' | '1y' | '3y' | 'all';
-  const RANGES: { id: Range; label: string; days: number }[] = [
-    { id: '3m', label: '3M', days: 91 },
-    { id: '6m', label: '6M', days: 182 },
-    { id: '1y', label: '1Y', days: 365 },
-    { id: '3y', label: '3Y', days: 1095 },
-    { id: 'all', label: 'All', days: Infinity },
-  ];
+  // products), with shorter and longer views a click away.
   let picked = $state<Range | null>(null);
-  const ranges = $derived(RANGES.filter(r => r.days < spanDays || r.id === 'all'));
-  const range = $derived<Range>(picked ?? (spanDays > 365 ? '1y' : 'all'));
-  const data = $derived.by(() => {
-    const days = RANGES.find(r => r.id === range)!.days;
-    if (!all.length || !Number.isFinite(days)) return all;
-    const cutoff = all[all.length - 1].t - days * DAY;
-    return all.filter(p => p.t >= cutoff);
-  });
+  const ranges = $derived(rangesFor(spanDays));
+  const range = $derived<Range>(picked ?? defaultRange(spanDays));
+  const data = $derived(inRange(all, range));
   function pickRange(r: Range) { picked = r; hover = null; }
 
   const scale = $derived.by(() => {
     if (data.length < 2) return null;
     const t0 = data[0].t, t1 = data[data.length - 1].t;
-    let lo = Math.min(...data.map(d => d.v)), hi = Math.max(...data.map(d => d.v));
-    const pad = (hi - lo) * 0.08 || hi * 0.1 || 1;
-    lo = Math.max(0, lo - pad); hi += pad;
+    const { lo, hi } = priceRange(data.map(d => d.v));
     const x = (t: number) => M.left + ((t - t0) / (t1 - t0 || 1)) * iw;
     const y = (v: number) => M.top + (1 - (v - lo) / (hi - lo)) * ih;
-    // ~4 round price ticks.
-    const step = niceStep((hi - lo) / 4);
-    const ticks: number[] = [];
-    for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) ticks.push(v);
-    // Time ticks: monthly for short histories, quarterly up to ~3 years,
-    // then yearly. Months start on calendar quarters (Jan, Apr, Jul, Oct).
-    const spanDays = (t1 - t0) / 86_400_000;
-    const months = spanDays <= 200 ? 1 : spanDays <= 1100 ? 3 : 12;
-    const xticks: { t: number; label: string }[] = [];
-    const d = new Date(t0);
-    d.setUTCDate(1);
-    d.setUTCMonth(Math.floor(d.getUTCMonth() / months) * months);
-    for (; d.getTime() <= t1; d.setUTCMonth(d.getUTCMonth() + months)) {
-      if (d.getTime() >= t0) {
-        xticks.push({
-          t: d.getTime(),
-          label: months === 12
-            ? String(d.getUTCFullYear())
-            : d.toLocaleDateString(undefined, { month: 'short', year: '2-digit', timeZone: 'UTC' }),
-        });
-      }
-    }
-    // Keep month labels at least ~64px apart on narrow charts.
-    const every = Math.max(1, Math.ceil((xticks.length * 64) / iw));
-    const shownTicks = xticks.filter((_, i) => i % every === 0);
+    const { ticks, label: tickLabel } = priceTicks(lo, hi);
+    const xticks = thinTicks(timeTicks(t0, t1), iw);
     const path = data.map((p, i) => `${i ? 'L' : 'M'}${x(p.t).toFixed(1)},${y(p.v).toFixed(1)}`).join('');
-    // Whole dollars once ticks are a dollar or more apart.
-    const tickLabel = (v: number) => `$${step >= 1 ? v.toFixed(0) : v.toFixed(2)}`;
-    return { x, y, ticks, xticks: shownTicks, path, t0, t1, tickLabel, lo, hi };
+    return { x, y, ticks, xticks, path, t0, t1, tickLabel, lo, hi };
   });
-
-  function niceStep(raw: number): number {
-    const mag = 10 ** Math.floor(Math.log10(raw || 1));
-    const n = raw / mag;
-    return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * mag;
-  }
 
   let hover = $state<number | null>(null);
 
@@ -102,23 +55,14 @@
     const svg = (e.currentTarget as SVGElement).closest('svg')!;
     const rect = svg.getBoundingClientRect();
     const px = ((e.clientX - rect.left) / rect.width) * W;
-    const t = scale.t0 + ((px - M.left) / iw) * (scale.t1 - scale.t0);
-    // Nearest day by binary search.
-    let lo = 0, hi = data.length - 1;
-    while (lo < hi) {
-      const mid = (lo + hi) >> 1;
-      if (data[mid].t < t) lo = mid + 1; else hi = mid;
-    }
-    if (lo > 0 && Math.abs(data[lo - 1].t - t) < Math.abs(data[lo].t - t)) lo--;
-    hover = lo;
+    hover = nearestIndex(data.map(d => d.t), scale.t0 + ((px - M.left) / iw) * (scale.t1 - scale.t0));
   }
 
   function onKey(e: KeyboardEvent) {
     if (!data.length) return;
-    const step = e.shiftKey ? 30 : 1;
-    if (e.key === 'ArrowLeft') hover = Math.max(0, (hover ?? data.length - 1) - step);
-    else if (e.key === 'ArrowRight') hover = Math.min(data.length - 1, (hover ?? 0) + step);
-    else return;
+    const next = keyStep(hover, e.key, e.shiftKey, data.length);
+    if (next == null) return;
+    hover = next;
     e.preventDefault();
   }
 

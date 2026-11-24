@@ -284,3 +284,95 @@ func TestAlertTextForNewLow(t *testing.T) {
 		t.Errorf("line: %q", line)
 	}
 }
+
+// Each alert's wording, for a box (per-pack price too). A deal message needs a
+// deal; another alert on a pack that also has a deal keeps its own wording.
+func TestAlertMessages(t *testing.T) {
+	p := SearchResult{SetName: "Bloomburrow", ProductType: "Play Booster Box", PacksPerBox: 36}
+	usual, vs, drop := 150.0, -0.28, 0.3
+	tr := &Trend{Current: 108, Low: 100, DropFromRelease: 0.4, Usual: &usual, VsUsual: &vs}
+	deal := &Deal{Offer: db.Offer{Store: "S", Price: 90, URL: "u"}, Discount: 0.2, MarketPrice: 112.5}
+	a := watchedAlert{product: p, trend: tr, watch: db.Watch{DropAlert: &drop}, deal: deal}
+	noDeal := a
+	noDeal.deal = nil
+	for _, tc := range []struct {
+		a                 watchedAlert
+		reason            string
+		title, body, line string
+	}{
+		{a, AlertDrop, "Price drop: Bloomburrow Play Booster Box",
+			"$108.00 ($3.00/pack), -40% since release (your alert: -30%). Low since release $100.00.",
+			"↓ Bloomburrow Play Booster Box: $108.00, -40% since release (alert -30%)"},
+		{a, AlertDip, "Below usual: Bloomburrow Play Booster Box",
+			"$108.00 ($3.00/pack), 28% under its usual $150.00 (6-month median).",
+			"▽ Bloomburrow Play Booster Box: $108.00, 28% under its usual $150.00"},
+		{a, AlertFloor, "Possible floor: Bloomburrow Play Booster Box",
+			"$108.00 ($3.00/pack), -40% since release. Steady near its low ($100.00) for 14 days.",
+			"◆ Bloomburrow Play Booster Box: possible floor at $108.00, -40% since release"},
+		{a, AlertDeal, "Deal: Bloomburrow Play Booster Box",
+			"$90.00 at S, 20% under TCG market ($112.50). u",
+			"$ Bloomburrow Play Booster Box: $90.00 at S, 20% under market"},
+		{noDeal, AlertDeal, "Possible floor: Bloomburrow Play Booster Box",
+			"$108.00 ($3.00/pack), -40% since release. Steady near its low ($100.00) for 14 days.",
+			"◆ Bloomburrow Play Booster Box: possible floor at $108.00, -40% since release"},
+	} {
+		title, body := alertMessage(tc.a, tc.reason)
+		if title != tc.title || body != tc.body {
+			t.Errorf("%s: %q / %q", tc.reason, title, body)
+		}
+		if line := alertLine(tc.a, tc.reason); line != tc.line {
+			t.Errorf("%s line: %q", tc.reason, line)
+		}
+	}
+	noAlert := a
+	noAlert.watch.DropAlert = nil
+	if title, _ := alertMessage(noAlert, AlertDrop); !strings.HasPrefix(title, "Possible floor") {
+		t.Errorf("drop reason without a drop alert: %q", title)
+	}
+}
+
+// Any status from 300 up is a failed send.
+func TestSendNotification_Status(t *testing.T) {
+	ntfy := newFakeNtfy(t)
+	ntfy.status = http.StatusMultipleChoices
+	if err := sendNotification(context.Background(), "t", "m"); err == nil {
+		t.Error("300: want an error")
+	}
+	ntfy.status = http.StatusNoContent
+	if err := sendNotification(context.Background(), "t", "m"); err != nil {
+		t.Errorf("204: %v", err)
+	}
+}
+
+// Every watched product's alerts are remembered, not just the first one's.
+func TestNotifyAlerts_RemembersEveryProduct(t *testing.T) {
+	ctx := trendsDB(t)
+	pool := testhelper.Pool(t)
+	newFakeNtfy(t)
+	seedFloor(t, ctx, 6)
+	hist, _ := db.PriceHistory(ctx, pool, []int{1}, time.Time{})
+	prices := make([]float64, len(hist[1]))
+	for i, p := range hist[1] {
+		prices[i] = p.Price
+	}
+	_ = db.StoreHistory(ctx, pool, 4, series("2023-01-01", prices...))
+	_ = db.SetWatch(ctx, pool, db.Watch{MTGStocksID: 1})
+	_ = db.SetWatch(ctx, pool, db.Watch{MTGStocksID: 4})
+	withMockClient(200, fakeSetsJSON, func() {
+		if n, err := NotifyAlerts(ctx, pool); n != 1 || err != nil {
+			t.Fatalf("%d %v", n, err)
+		}
+	})
+	w, _ := db.ListWatches(ctx, pool)
+	if len(w[1].Notified) == 0 || len(w[4].Notified) == 0 {
+		t.Errorf("both should be remembered: %v / %v", w[1].Notified, w[4].Notified)
+	}
+	// Re-watching both marks both seen again.
+	_ = db.SetNotified(ctx, pool, 1, []string{})
+	_ = db.SetNotified(ctx, pool, 4, []string{})
+	withMockClient(200, fakeSetsJSON, func() { markAlertsSeen(ctx, pool, []int{1, 4}) })
+	w, _ = db.ListWatches(ctx, pool)
+	if len(w[1].Notified) == 0 || len(w[4].Notified) == 0 {
+		t.Errorf("both should be marked seen: %v / %v", w[1].Notified, w[4].Notified)
+	}
+}

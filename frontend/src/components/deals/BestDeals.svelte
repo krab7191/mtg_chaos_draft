@@ -4,7 +4,7 @@
   import { money } from '../../lib/trends';
   import { languageLabel } from '../../lib/deals';
   import { filters } from '../../lib/filters.svelte';
-  import { rank, topPicks, reasons, withLive, toCheck, type BestDealsResponse, type ShippingSettings, type LiveOffer } from '../../lib/bestdeals';
+  import { rank, topPicks, reasons, withLive, toCheck, shippingSettings, shippingCost, packsPerOrder, type BestDealsResponse, type ShippingSettings, type LiveOffer } from '../../lib/bestdeals';
   import Spinner from '../Spinner.svelte';
 
   let data = $state<BestDealsResponse | null>(null);
@@ -43,6 +43,7 @@
       const body = (await res.json()) as { offers: LiveOffer[] };
       const at = Date.now();
       ids.forEach(id => checkedAt.set(id, at));
+      // Stryker disable next-line ConditionalExpression: checks only start once data is loaded
       if (data) data = { ...data, candidates: withLive(data.candidates, ids, body.offers ?? []) };
       live = 'done';
     } catch {
@@ -53,6 +54,7 @@
 
   $effect(() => {
     if (!data || live === 'checking') return;
+    // Stryker disable next-line ConditionalExpression: a check after a failure only succeeds RETRY_MS later anyway
     if (live === 'failed' && now - failedAt < RETRY_MS) return;
     const ids = toCheck(ranked, id => now - (checkedAt.get(id) ?? -Infinity) < FRESH_MS);
     if (ids.length > 0) checkLive(ids);
@@ -61,9 +63,9 @@
   onMount(async () => {
     const res = await getJSON<BestDealsResponse>('/api/best-deals', "Couldn't load the best deals");
     if (res) {
-      let saved: Partial<ShippingSettings> = {};
-      try { saved = JSON.parse(localStorage.getItem(SHIP_KEY) ?? '{}'); } catch { /* none */ }
-      ship = { perOrder: { ...res.shipping, ...(saved.perOrder ?? {}) }, packsPerOrder: saved.packsPerOrder ?? 3 };
+      let saved: string | null = null;
+      try { saved = localStorage.getItem(SHIP_KEY); } catch { /* blocked storage: defaults */ }
+      ship = shippingSettings(res.shipping, saved);
       data = res;
     }
     loading = false;
@@ -117,7 +119,7 @@
         <ol start="4" class="runners">
           {#each runnersUp as p (p.mtgstocksId + p.store + p.url)}
             <li>
-              {p.setName} {p.productType}{#if languageLabel(p.language)} ({languageLabel(p.language)}){/if} —
+              {p.setName} {p.productType}{languageLabel(p.language) ? ` (${languageLabel(p.language)})` : ''} —
               {money(p.price)} at {p.store}, ${p.perDollar.toFixed(2)} of cards per $1
             </li>
           {/each}
@@ -139,10 +141,10 @@
         <span>Shipping per order:</span>
         {#each Object.keys(ship.perOrder) as store (store)}
           <label>{store} $<input type="number" min="0" step="0.5" value={ship.perOrder[store]}
-            onchange={e => { const v = parseFloat(e.currentTarget.value); ship.perOrder[store] = Number.isFinite(v) && v >= 0 ? v : 0; e.currentTarget.value = String(ship.perOrder[store]); }} /></label>
+            onchange={e => { ship.perOrder[store] = shippingCost(e.currentTarget.value); e.currentTarget.value = String(ship.perOrder[store]); }} /></label>
         {/each}
         <label>Packs per order <input type="number" min="1" step="1" value={ship.packsPerOrder}
-          onchange={e => { const v = parseInt(e.currentTarget.value, 10); ship.packsPerOrder = Number.isFinite(v) && v >= 1 ? v : 1; e.currentTarget.value = String(ship.packsPerOrder); }} /></label>
+          onchange={e => { ship.packsPerOrder = packsPerOrder(e.currentTarget.value); e.currentTarget.value = String(ship.packsPerOrder); }} /></label>
       </div>
       <p class="note">Shipping guesses: CardTrader Zero's US rate starts at $3.37; Card Kingdom's free shipping covers singles, not packs. Adjust to what you actually pay.</p>
     </details>

@@ -43,6 +43,11 @@ describe('groupPicks', () => {
     expect(none.total).toBeNull();
   });
 
+  it('keeps two packs with the same name apart (e.g. two languages)', () => {
+    const groups = groupPicks([pick(1, 'Renaissance'), pick(2, 'Renaissance'), pick(1, 'Renaissance')]);
+    expect(groups.map(g => [g.setName, g.slots])).toEqual([['Renaissance', 2], ['Renaissance', 1]]);
+  });
+
   it('groups picks without a pack id by name and type', () => {
     const groups = groupPicks([
       pick(null, 'Old', { productType: 'Booster' }),

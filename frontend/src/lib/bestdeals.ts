@@ -55,9 +55,9 @@ export const UNKNOWN_SHIPPING = 8;
 /** Scores candidates that pass the filters, best first. */
 export function rank(candidates: Candidate[], filters: OfferFilters, ship: ShippingSettings): Ranked[] {
   // Reuse the store-listing filters (language, max price); "above market" is
-  // about listings, not picks, so it doesn't apply here.
+  // about listings, not picks: a discount of 1 always passes it.
   const asOffers = candidates.map(c => ({ ...c, discount: 1, available: true }) as unknown as StoreOffer);
-  const keep = new Set(applyFilters(asOffers, { ...filters, showOver: true }));
+  const keep = new Set(applyFilters(asOffers, filters));
   const perPack = (store: string) => (ship.perOrder[store] ?? UNKNOWN_SHIPPING) / Math.max(1, ship.packsPerOrder);
   return candidates
     .filter((_, i) => keep.has(asOffers[i]))
@@ -78,8 +78,8 @@ export const LIVE_STORES = ['CardTrader', 'Card Kingdom'];
 /** Swaps the live stores' candidates of the checked packs for their live listings. */
 export function withLive(candidates: Candidate[], checked: number[], live: LiveOffer[]): Candidate[] {
   const done = new Set(checked);
-  const base = new Map<number, Candidate>();
-  for (const c of candidates) if (!base.has(c.mtgstocksId)) base.set(c.mtgstocksId, c);
+  // Any candidate of a pack will do: the fields that differ are replaced below.
+  const base = new Map(candidates.map(c => [c.mtgstocksId, c]));
   const kept = candidates.filter(c => !(LIVE_STORES.includes(c.store) && done.has(c.mtgstocksId)));
   const fresh = live.flatMap(o => {
     const b = base.get(o.mtgstocksId);
@@ -119,14 +119,39 @@ const pctText = (f: number) => `${Math.round(Math.abs(f) * 100 + 1e-9)}%`;
 export function reasons(r: Ranked): string[] {
   const out = [`$${r.perDollar.toFixed(2)} of cards per $1: contents $${r.contents.toFixed(2)} for $${r.delivered.toFixed(2)} delivered`];
   const under = 1 - r.price / r.market;
-  if (r.store !== 'TCGplayer' && under >= 0.01) out.push(`${pctText(under)} under TCGplayer's market price ($${r.market.toFixed(2)})`);
+  // (TCGplayer's own candidate is at market: 0% under.)
+  // Stryker disable next-line EqualityOperator: no float price lands exactly 1% under
+  if (under >= 0.01) out.push(`${pctText(under)} under TCGplayer's market price ($${r.market.toFixed(2)})`);
   const move = r.timing - 1;
   if (r.signal === 'climbing') out.push(`↗ Climbing: packs like this were up ~${pctText(move)} 3 months later, so waiting rarely pays`);
   else if (r.signal === 'new') out.push(`New set: usually ~${pctText(move)} cheaper 3 months on, so it gets marked down a little`);
   else if (r.signal === 'floor') out.push('◆ Possible floor: near its low');
   else if (r.signal) out.push(`Price ${r.signal}: typical 3-month change for that is ${move >= 0 ? '+' : '−'}${pctText(move)}`);
-  if (r.evChange != null && Math.abs(r.evChange) >= 0.01) {
-    out.push(`Contents ${r.evChange > 0 ? '↑' : '↓'}${pctText(r.evChange)} over 2 weeks`);
+  const ev = r.evChange ?? 0;
+  if (Math.abs(ev) >= 0.01) {
+    // Stryker disable next-line EqualityOperator: ev is never 0 here
+    out.push(`Contents ${ev > 0 ? '↑' : '↓'}${pctText(ev)} over 2 weeks`);
   }
   return out;
+}
+
+/** Shipping settings: the server's defaults per store, with what this browser
+ *  saved on top (unreadable or missing: defaults, 3 packs an order). */
+export function shippingSettings(defaults: Record<string, number>, savedRaw: string | null): ShippingSettings {
+  let saved: Partial<ShippingSettings> = {};
+  // Stryker disable next-line StringLiteral: JSON.parse('') throws, also giving the defaults
+  try { saved = JSON.parse(savedRaw ?? '{}') ?? {}; } catch { /* unreadable: defaults */ }
+  return { perOrder: { ...defaults, ...(saved.perOrder ?? {}) }, packsPerOrder: saved.packsPerOrder ?? 3 };
+}
+
+/** A typed shipping cost: $0 or more, else $0. */
+export function shippingCost(value: string): number {
+  const v = parseFloat(value);
+  return Number.isFinite(v) && v >= 0 ? v : 0;
+}
+
+/** A typed packs-per-order: a whole number of 1 or more, else 1. */
+export function packsPerOrder(value: string): number {
+  const v = parseInt(value, 10);
+  return Number.isFinite(v) && v >= 1 ? v : 1;
 }

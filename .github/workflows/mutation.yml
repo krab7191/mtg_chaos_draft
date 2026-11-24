@@ -1,0 +1,80 @@
+name: Mutation (full)
+
+# Every mutant in the codebase, weekly. Pushes only test the lines they change
+# (the `mutation` job in deploy.yml); this catches drift and keeps the
+# thresholds in api/.gremlins.yaml and frontend/stryker.config.mjs honest.
+on:
+  schedule:
+    - cron: '0 7 * * 1' # Mondays 07:00 UTC
+  workflow_dispatch:
+
+concurrency:
+  group: mutation-full
+  cancel-in-progress: true
+
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: mtg_chaos_draft_test
+          POSTGRES_USER: mtg
+          POSTGRES_PASSWORD: mtg
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: api/go.mod
+          cache-dependency-path: api/go.sum
+
+      - name: Install gremlins
+        run: go install github.com/go-gremlins/gremlins/cmd/gremlins@v0.6.0
+
+      - name: Mutation-test the Go API
+        env:
+          DATABASE_TEST_URL: postgres://mtg:mtg@localhost:5432/mtg_chaos_draft_test?sslmode=disable
+          MUTATION_WORKERS: 4
+        run: make mutation-api
+
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: mutation-api
+          path: api/mutation/
+
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend deps
+        run: cd frontend && npm ci
+
+      - name: Mutation-test the frontend
+        run: make mutation-frontend
+
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: mutation-frontend
+          path: frontend/reports/mutation/

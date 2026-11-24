@@ -297,7 +297,7 @@ func newPackIndex(products []SearchResult) *packIndex {
 				strings.Replace(name, " universes beyond ", " ", 1), // "Universes Beyond: Fallout" → "Fallout"
 				parenthetical.ReplaceAllString(name, " "),           // "Magic 2010 (M10)" → "Magic 2010"
 			} {
-				if alt != name && strings.TrimSpace(alt) != "" && !slices.Contains(sp.keys, alt) {
+				if strings.TrimSpace(alt) != "" && !slices.Contains(sp.keys, alt) {
 					sp.keys = append(sp.keys, alt)
 				}
 			}
@@ -601,12 +601,14 @@ func offersWithMarket(offers []db.Offer, products []SearchResult) []Deal {
 }
 
 // bestDeals is each product's cheapest in-stock listing that counts as a deal.
+// Listings come sorted by discount, and one product's listings share a market
+// price, so its first deal is its cheapest.
 func bestDeals(offers []db.Offer, products []SearchResult) map[int]*Deal {
 	out := map[int]*Deal{}
 	all := offersWithMarket(offers, products)
 	for i := range all {
 		d := &all[i]
-		if b, ok := out[d.MTGStocksID]; d.IsDeal && (!ok || d.Price < b.Price) {
+		if _, seen := out[d.MTGStocksID]; d.IsDeal && !seen {
 			out[d.MTGStocksID] = d
 		}
 	}
@@ -661,9 +663,8 @@ const alertLanguagesKey = "alertLanguages"
 
 func alertLanguages(ctx context.Context, pool *pgxpool.Pool) (map[string]bool, error) {
 	var langs []string
-	ok, err := db.GetSetting(ctx, pool, alertLanguagesKey, &langs)
-	if err != nil || !ok || langs == nil {
-		return nil, err
+	if _, err := db.GetSetting(ctx, pool, alertLanguagesKey, &langs); err != nil || langs == nil {
+		return nil, err // unset leaves langs nil: every language
 	}
 	m := map[string]bool{}
 	for _, l := range langs {

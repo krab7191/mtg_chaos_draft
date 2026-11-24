@@ -77,3 +77,102 @@ describe('PackCheck', () => {
     expect(container.textContent).toContain('1.5 × wildcard');
   });
 });
+
+describe('PackCheck, details', () => {
+  const text = (el: Element | null | undefined) => el?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+  const searches = (f: ReturnType<typeof mount>['fetchMock']) => f.mock.calls.map(c => String(c[0])).filter(u => u.startsWith('/api/search'));
+  const input = (c: HTMLElement) => c.querySelector('input[type=search]') as HTMLInputElement;
+
+  it('starts empty and quiet', () => {
+    const { container } = mount(rna);
+    expect([input(container).value, text(container.querySelector('.search .note')), container.querySelector('.results')]).toEqual(['', '', null]);
+    expect(text(container)).not.toContain('Working it out…');
+  });
+
+  it('searches from 2 characters (spaces aside), once typing pauses', async () => {
+    vi.useFakeTimers();
+    const { container, fetchMock } = mount(rna);
+    await act(() => fireEvent.input(input(container), { target: { value: ' r ' } }));
+    expect(text(container.querySelector('.search .note'))).toBe('');
+    await act(() => fireEvent.input(input(container), { target: { value: 'ra' } }));
+    expect(text(container.querySelector('.search .note'))).toBe('Searching…');
+    await act(() => fireEvent.input(input(container), { target: { value: ' rav ' } }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(400); });
+    expect(searches(fetchMock)).toEqual(['/api/search?q=rav']); // only the last, trimmed
+    await waitFor(() => expect(text(container.querySelector('.search .note'))).toBe(''));
+    expect(Array.from(container.querySelectorAll('.results li')).map(text)).toEqual([
+      'Ravnica Allegiance — Collector Booster $1875.00', 'Ravnica Allegiance — Booster Pack $4.99',
+    ]);
+    await act(() => fireEvent.input(input(container), { target: { value: 'r' } }));
+    expect(container.querySelector('.results')).toBeNull();
+  });
+
+  it('shows at most 8 results', async () => {
+    const many = Array.from({ length: 12 }, (_, i) => ({ mtgstocksId: i, setName: `Set ${i}`, productType: 'Booster Pack', marketPrice: 1 }));
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, json: async () => many })));
+    const { container } = render(PackCheck, {});
+    await find(container, 'set');
+    await waitFor(() => expect(container.querySelectorAll('.results li')).toHaveLength(8));
+  });
+
+  it('picks a pack: names it, says it is working, and drops a search still in flight', async () => {
+    let answerSearch!: (v: unknown) => void;
+    let answerContents!: (v: unknown) => void;
+    let searchCalls = 0;
+    vi.stubGlobal('fetch', vi.fn((url: string) => {
+      if (url.startsWith('/api/search')) {
+        return searchCalls++ === 0
+          ? Promise.resolve({ ok: true, status: 200, json: async () => [{ mtgstocksId: 7, setName: 'Ravnica Allegiance', productType: 'Collector Booster', marketPrice: 1 }] })
+          : new Promise(r => { answerSearch = r; });
+      }
+      return new Promise(r => { answerContents = r; });
+    }));
+    const { container } = render(PackCheck, {});
+    await find(container, 'rav');
+    await waitFor(() => expect(container.querySelector('.results')).not.toBeNull());
+    await find(container, 'ravn'); // a second search, still waiting
+    await act(() => fireEvent.click(container.querySelector('.results .link')!));
+    expect(input(container).value).toBe('Ravnica Allegiance Collector Booster');
+    expect(text(container)).toContain('Working it out…');
+    expect(container.querySelector('.results')).toBeNull();
+    await act(() => answerSearch({ ok: true, status: 200, json: async () => [{ mtgstocksId: 9, setName: 'Late', productType: 'Booster Pack', marketPrice: 1 }] }));
+    await act(() => answerContents({ ok: true, status: 200, json: async () => rna }));
+    await waitFor(() => expect(container.querySelector('.summary')).not.toBeNull());
+    expect(container.querySelector('.results')).toBeNull(); // the late search was dropped
+    expect(text(container)).not.toContain('Working it out…');
+  });
+
+  it('lays out the breakdown exactly', async () => {
+    const { container } = mount({ ...rna, cards: 14.6 });
+    await find(container, 'rav');
+    await waitFor(() => expect(container.querySelector('.results .link')).not.toBeNull());
+    await act(() => fireEvent.click(container.querySelector('.results .link')!));
+    await waitFor(() => expect(container.querySelector('.summary')).not.toBeNull());
+    expect(text(container.querySelector('.summary__verdict'))).toBe("⚠ you'd pay 13.7× what the cards inside are worth: mostly a collectible premium.");
+    expect(Array.from(container.querySelectorAll('.check__h3')).map(text)[0]).toBe('By slot (15 cards)');
+    const tables = container.querySelectorAll('.mini');
+    const rows = (t: Element) => Array.from(t.querySelectorAll('tr')).map(tr => Array.from(tr.querySelectorAll('td')).map(text));
+    expect(rows(tables[0])).toEqual([['3 × rare mythic', '$7.09'], ['2 × foil', '$2.45']]);
+    expect(rows(tables[1])).toEqual([
+      ['Smothering Tithe1 in 18 packs', '$52.42adds $2.86'], ['Rhythm of the Wild (foil)0.6 per pack', '$4.71adds $2.80'],
+    ]);
+  });
+
+  it('words a fair pack without the warning sign', async () => {
+    const { container } = mount({ ...rna, ratio: 1, premium: false });
+    await find(container, 'rav');
+    await waitFor(() => expect(container.querySelector('.results .link')).not.toBeNull());
+    await act(() => fireEvent.click(container.querySelector('.results .link')!));
+    await waitFor(() => expect(text(container.querySelector('.summary__verdict'))).toBe('about what the cards inside are worth.'));
+  });
+
+  it("says why a pack's contents couldn't be worked out", async () => {
+    const { toast } = await import('../../lib/toast.svelte');
+    const err = vi.spyOn(toast, 'error').mockImplementation(() => 0);
+    const { container } = mount(null);
+    await find(container, 'rav');
+    await waitFor(() => expect(container.querySelector('.results .link')).not.toBeNull());
+    await act(() => fireEvent.click(container.querySelector('.results .link')!));
+    await waitFor(() => expect(err).toHaveBeenCalledWith("Couldn't work out that pack's contents: no pull-rate data for this pack"));
+  });
+});

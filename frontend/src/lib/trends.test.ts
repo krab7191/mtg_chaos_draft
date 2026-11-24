@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { perPack, money, pct, age, evText, contentsTone, valueTone, filterRows, windowFor, yearsLabel, mutedStock, alertText, alertsFor, watchFeedback, stockNote, describeRule, isBox, type TrendRow, type Trend } from './trends';
+import { SIGNALS, vsUsualText, dropAlertFrom, ruleKindName, backtestRows, watchAllMessage, perPack, money, pct, age, evText, contentsTone, valueTone, filterRows, windowFor, yearsLabel, mutedStock, alertText, alertsFor, watchFeedback, stockNote, describeRule, isBox, type TrendRow, type Trend } from './trends';
 
 const trend = (over: Partial<Trend> = {}): Trend => ({
   current: 120, low: 100, lowDay: '2026-03-01', aboveLow: 0.2, change30: -0.02, releasePrice: 150,
@@ -156,5 +156,92 @@ describe('trends helpers', () => {
     const t = trend({ newLow: true, prevLow: 112.5, current: 108 });
     expect(alertsFor(t, { mtgstocksId: 1, dropAlert: null })).toEqual(['new_low']);
     expect(alertText(row({ trend: t }), 'new_low')).toBe('new low at $108.00, below its previous low of $112.50');
+  });
+
+  it('labels every signal with a word, an icon and a hint', () => {
+    expect(SIGNALS).toEqual({
+      floor:    { label: 'Possible floor', icon: '◆', hint: 'Fell a lot since release, then held steady near its low' },
+      climbing: { label: 'Climbing', icon: '↗', hint: 'Up 25%+ over the past year and not falling: waiting has rarely paid off' },
+      falling:  { label: 'Falling', icon: '↓', hint: 'Still dropping' },
+      rising:   { label: 'Rising', icon: '↑', hint: 'Climbing' },
+      stable:   { label: 'Stable', icon: '–', hint: 'Not moving much' },
+      new:      { label: 'New', icon: '★', hint: 'Just released: hype prices' },
+      preorder: { label: 'Preorder', icon: '…', hint: 'Not released yet' },
+    });
+  });
+
+  it('switches age units exactly at 0 days, 60 days and 2 years', () => {
+    const today = new Date('2026-11-18T00:00:00Z');
+    const ago = (days: number) => new Date(today.getTime() - days * 86_400_000).toISOString();
+    expect(age(ago(0), today)).toBe('0 d');
+    expect(age(ago(59), today)).toBe('59 d');
+    expect(age(ago(60), today)).toBe('2 mo');
+    expect(age(ago(729), today)).toBe('24 mo');
+    expect(age(ago(730), today)).toBe('2.0 yr');
+  });
+
+  it('sizes the window exactly: a pack one year old fits the 1-year window', () => {
+    const released = new Date('2025-01-01T00:00:00Z');
+    const watch = { mtgstocksId: 1, dropAlert: null };
+    const oneYear = new Date(released.getTime() + 365.25 * 86_400_000);
+    expect(windowFor([row({ releasedAt: released.toISOString(), watch })], oneYear)).toBe(1);
+    // Older than the widest window still gets the widest.
+    expect(windowFor([row({ releasedAt: '1960-01-01', watch })], oneYear)).toBe(30);
+  });
+
+  it('alerts on a drop exactly at the watch\'s threshold', () => {
+    expect(alertsFor(trend({ dropFromRelease: 0.3 }), { mtgstocksId: 1, dropAlert: 0.3 })).toEqual(['drop']);
+  });
+
+  it('words a deal only for a deal alert with a deal', () => {
+    const deal = { store: 'S', url: 'u', price: 40, marketPrice: 56, discount: 0.29 };
+    const r = row({ trend: trend({ current: 90, dropFromRelease: 0.4 }), deal });
+    expect(alertText(r, 'floor')).toBe('possible floor at $90.00, −40% since release');
+    expect(alertText(row({ trend: trend({ current: 90, dropFromRelease: 0.4 }) }), 'deal')).toContain('since release');
+  });
+
+  it('mutes from exactly 20 packs, deals included', () => {
+    const watch = { mtgstocksId: 1, dropAlert: null };
+    const deal = { store: 'S', url: 'u', price: 40, marketPrice: 56, discount: 0.29 };
+    expect(mutedStock(row({ trend: trend({ signal: 'floor' }), watch, stock: 20 }))).toBe(20);
+    expect(mutedStock(row({ trend: trend(), watch, stock: 30, deal }))).toBe(30); // only a deal to mute
+    expect(watchFeedback(row({ stock: 20, alerts: [] })).msg).toBe('Watching Set Play Booster Box. Alerts are muted: you have 20 packs.');
+  });
+
+  it('puts each value tone\'s limit on the right side', () => {
+    expect([80, 99, 125].map(p => valueTone(p, 100))).toEqual(['good', 'even', 'high']);
+    expect(valueTone(10, -5)).toBeNull();
+    expect(valueTone(10, null)).toBeNull();
+  });
+});
+
+describe('trends page helpers', () => {
+  it('reads a drop alert typed as a percent', () => {
+    expect(['', '  ', '30', ' 30 ', '1', '99', '0', '100', '-5', 'x'].map(dropAlertFrom))
+      .toEqual([null, null, 0.3, 0.3, 0.01, 0.99, undefined, undefined, undefined, undefined]);
+  });
+
+  it('names rule kinds and lays out backtest results', () => {
+    expect([ruleKindName('collector'), ruleKindName('regular')]).toEqual(['Collector packs & boxes', 'Regular packs & boxes']);
+    expect(backtestRows({ products: 40, coverage: 0.5, hit5: 0.31, hit10: 0.5, median: 0.1, mean: 0.124, falseRate: 0.2 })).toEqual([
+      ['Alerts within 5% of the eventual low', '31%'],
+      ['Alerts within 10% of the eventual low', '50%'],
+      ['Bought above the eventual low (median)', '10%'],
+      ['Bought above the eventual low (average)', '12%'],
+      ['Fired on', '50% of products'],
+      ['Price fell another 10%+ afterwards', '20%'],
+    ]);
+    expect(backtestRows({ products: 1, coverage: 0, median: 0, mean: 0, falseRate: 0 }).slice(0, 2).map(r => r[1])).toEqual(['0%', '0%']);
+  });
+
+  it('words the watch-all toast', () => {
+    expect(watchAllMessage(true, 5, 2)).toEqual({ msg: 'Watching 5 · 2 already alerting (see the top of the page)', type: 'success' });
+    expect(watchAllMessage(true, 5, 0)).toEqual({ msg: 'Watching 5 · none alerting right now', type: 'info' });
+    expect(watchAllMessage(false, 3, 1)).toEqual({ msg: 'Stopped watching 3', type: 'info' });
+  });
+
+  it('says how a price compares with its usual one', () => {
+    expect([-0.18, 0.05, 0.004, -0.004, null, undefined].map(vsUsualText))
+      .toEqual(['18% under usual', '5% over usual', 'at usual', 'at usual', null, null]);
   });
 });

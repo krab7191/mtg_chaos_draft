@@ -137,7 +137,7 @@ export function filterOffers(offers: StoreOffer[], view: OfferView): StoreOffer[
 
 /** What to search other stores for: "Prophecy Booster Pack", "Kaldheim Set Booster". */
 export function searchQuery(setName: string, productType: string): string {
-  return productType === 'Booster Pack' ? `${setName} Booster Pack` : `${setName} ${productType}`;
+  return `${setName} ${productType}`;
 }
 
 // Dave & Adam's set names where they differ from MTGStocks'.
@@ -200,4 +200,26 @@ export function searchLinks(setName: string, productType: string, tcgUrl?: strin
     { store: 'Hareruya', url: `https://www.hareruyamtg.com/en/products/search?product=${q}`, note: 'Ships from Japan: only worth it for a bigger order' },
     { store: 'Cardmarket (EU)', url: `https://www.cardmarket.com/en/Magic/Products/Boosters/${cardmarketSlug(setName, productType)}`, note: 'Ships from Europe: only worth it for a bigger order' },
   ];
+}
+
+/** "12% under" / "5% over" / "at market" for a listing against TCGplayer's market. */
+export function discountText(d: number): string {
+  if (d > 0) return `${Math.round(d * 100)}% under`;
+  if (d < 0) return `${Math.round(-d * 100)}% over`;
+  return 'at market';
+}
+
+/** The store's own name for a listing: CardTrader titles carry " · language ·
+ *  ships from …", some stores lead with "Magic the Gathering:". */
+export function listingName(o: Pick<StoreOffer, 'title' | 'setName' | 'productType'>): string {
+  return o.title ? o.title.split(' · ')[0].replace(/^Magic the Gathering:\s*/i, '') : `${o.setName} ${o.productType}`;
+}
+
+/** "3 min ago" (at least 1), "5 h ago" (under 2 days), "3 days ago". */
+export function catalogAge(iso: string, now = new Date()): string {
+  const mins = Math.round((now.getTime() - new Date(iso).getTime()) / 60000);
+  if (mins < 60) return `${Math.max(mins, 1)} min ago`;
+  const hours = Math.round(mins / 60);
+  if (hours < 48) return `${hours} h ago`;
+  return `${Math.round(hours / 24)} days ago`;
 }

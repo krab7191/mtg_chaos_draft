@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -277,4 +278,32 @@ func TestProxyMTGStocks_SuccessClearsBackoff(t *testing.T) {
 	if !mtgstocksDownUntil.IsZero() {
 		t.Error("success should clear the backoff")
 	}
+}
+
+// Errors, 403, 429 and every 5xx start the backoff; other answers clear it.
+func TestRecordMTGStocksResult(t *testing.T) {
+	t.Cleanup(resetMTGStocksBackoff)
+	for status, down := range map[int]bool{200: false, 404: false, 499: false, 403: true, 429: true, 500: true, 503: true} {
+		resetMTGStocksBackoff()
+		recordMTGStocksResult(status, nil)
+		mtgstocksMu.Lock()
+		got := !mtgstocksDownUntil.IsZero()
+		mtgstocksMu.Unlock()
+		if got != down {
+			t.Errorf("status %d: backoff %v, want %v", status, got, down)
+		}
+	}
+	recordMTGStocksResult(0, errors.New("timeout"))
+	if mtgstocksDownUntil.IsZero() {
+		t.Error("a network error should start the backoff")
+	}
+}
+
+// A non-200 answer is no price, even with a price-shaped body.
+func TestFetchLiveSealedPrice_Non200WithBody(t *testing.T) {
+	withMockClient(404, `{"latestPrice":{"market":6}}`, func() {
+		if p, ok := fetchLiveSealedPrice(1); ok {
+			t.Errorf("404: got price %v", p)
+		}
+	})
 }

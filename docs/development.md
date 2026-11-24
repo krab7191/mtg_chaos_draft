@@ -169,7 +169,18 @@ make mutation-frontend  # TS + Svelte, Stryker: report in frontend/reports/mutat
 make mutation           # both
 ```
 
-These are slow, so they're not part of `make test`, pre-commit or CI.
+The full runs are slow, so they're not part of `make test` or pre-commit. On push, the pre-push
+hook and the CI `mutation` job test only the lines that changed (`make mutation-changed`), and
+a weekly CI job (`.github/workflows/mutation.yml`) runs everything.
+
+Some mutants can't be killed by any test because the change makes no observable difference:
+a log-only error branch, a timeout constant, a tie in a stable sort, a float limit no real value
+hits exactly. On the frontend these get an inline `// Stryker disable next-line <Mutator>: <why>`
+comment, so the report stays clean. gremlins has no such comment, so the Go floor sits a little
+under 100%. Before marking a mutant equivalent, try to simplify the code first: a redundant check
+or a hand-written copy of a shared helper is usually the real problem.
+
+The floors in `api/.gremlins.yaml` and `frontend/stryker.config.mjs` only go up.
 
 - **Go** ([gremlins](https://gremlins.dev), config `api/.gremlins.yaml`): every mutation operator
   is on and the whole suite runs per mutant (`integration: true`), because the handler

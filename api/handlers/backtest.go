@@ -174,8 +174,8 @@ func newBTProduct(year string, offset int, s []float64, windows []int) btProduct
 		hi, lo := make([]float64, len(s)), make([]float64, len(s))
 		for i := range s {
 			h, l := s[i], s[i]
-			for j := max(0, i-w); j < i; j++ {
-				h, l = math.Max(h, s[j]), math.Min(l, s[j])
+			for _, v := range s[max(0, i-w):i] {
+				h, l = math.Max(h, v), math.Min(l, v)
 			}
 			hi[i], lo[i] = h, l
 		}
@@ -285,12 +285,7 @@ func metricsOf(outs []btOutcome) BTMetrics {
 		m.Coverage = float64(len(prem)) / float64(judged)
 	}
 	if len(prem) > 0 {
-		sort.Float64s(prem)
-		if n := len(prem); n%2 == 1 {
-			m.Median = prem[n/2]
-		} else {
-			m.Median = (prem[n/2-1] + prem[n/2]) / 2
-		}
+		m.Median = median(prem)
 		sum := 0.0
 		for _, v := range prem {
 			sum += v

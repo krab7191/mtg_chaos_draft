@@ -1,0 +1,300 @@
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
+import { render, fireEvent, act, waitFor } from '../../tests/svelte';
+import Trends from './Trends.svelte';
+import { clearFilters } from '../../lib/filters.svelte';
+import { toast } from '../../lib/toast.svelte';
+import type { TrendRow, TrendsResponse, Trend, RuleProposal } from '../../lib/trends';
+
+beforeEach(() => { localStorage.clear(); clearFilters(); });
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+const trend = (over: Partial<Trend> = {}): Trend => ({
+  current: 120, low: 100, lowDay: '2026-03-01', aboveLow: 0.2, change30: -0.02, releasePrice: 150,
+  dropFromRelease: 0.2, band: 0.05, signal: 'stable', spark: [150, 130, 120], sparkStart: '2026-01-01',
+  historyDays: 300, released: '2026-01-01', ...over,
+});
+const row = (id: number, over: Partial<TrendRow> = {}): TrendRow => ({
+  mtgstocksId: id, name: 'Play Booster Display', setName: `Set ${id}`, setCode: 'S', releasedAt: '2026-01-01',
+  productType: 'Play Booster Box', marketPrice: 118, packsPerBox: 36, trend: trend(), watch: null, alerts: [], ...over,
+});
+const pack = (id: number, over: Partial<TrendRow> = {}) => row(id, { packsPerBox: undefined, productType: 'Play Booster', ...over });
+const rule = { minAge: 150, drop: 0.1, window: 14, band: 0.12, near: 0.1 };
+const thresholds = { newSetDays: 45, trendWindow: 30, trendMove: 0.05, floorRules: { regular: rule, collector: { ...rule, drop: 0 } } };
+const response = (products: TrendRow[], over: Partial<TrendsResponse> = {}): TrendsResponse =>
+  ({ products, notifications: false, backfilled: 10, tracked: 10, thresholds, ...over });
+const ok = (body: unknown, status = 200) => ({ ok: true, status, json: async () => body, text: async () => '' });
+const fail = (status = 500) => ({ ok: false, status, json: async () => ({}), text: async () => 'nope' });
+
+/** Routes fetches by URL prefix; a function route gets (url, init). */
+function api(routes: Record<string, unknown>) {
+  const fn = vi.fn(async (url: string, init?: RequestInit) => {
+    const key = Object.keys(routes).filter(k => url.startsWith(k)).sort((a, b) => b.length - a.length)[0];
+    if (!key) throw new Error(`unexpected fetch ${url}`);
+    const body = routes[key];
+    return typeof body === 'function' ? (body as (u: string, i?: RequestInit) => unknown)(url, init) : ok(body);
+  });
+  vi.stubGlobal('fetch', fn);
+  return fn;
+}
+async function mount(products: TrendRow[], over: Partial<TrendsResponse> = {}, extra: Record<string, unknown> = {}, canEdit = true) {
+  const fetchMock = api({ '/api/trends?': response(products, over), ...extra });
+  const r = render(Trends, { props: { canEdit } });
+  await waitFor(() => expect(r.container.querySelector('table, .note')).not.toBeNull());
+  return { ...r, fetchMock };
+}
+const text = (el: Element | null | undefined) => el?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+const button = (c: ParentNode, label: string) =>
+  Array.from(c.querySelectorAll('button')).find(b => b.textContent?.includes(label)) as HTMLButtonElement;
+const pressed = (c: HTMLElement) =>
+  Object.fromEntries(Array.from(c.querySelectorAll('.seg button')).map(b => [text(b).replace(/ \(\d+\)$/, ''), b.getAttribute('aria-pressed')]));
+const cellsOf = (c: HTMLElement, id: number) => Array.from(c.querySelectorAll(`#trend-${id} td`)).map(text);
+
+describe('Trends loading', () => {
+  it('shows a spinner until the first answer, and keeps the table if a reload fails', async () => {
+    let answer!: (v: unknown) => void;
+    let calls = 0;
+    api({ '/api/trends?': () => (calls++ === 0 ? new Promise(r => { answer = r; }) : fail()) });
+    vi.spyOn(toast, 'error').mockImplementation(() => 0);
+    const { container } = render(Trends, { props: {} });
+    expect(text(container)).toContain('Loading price trends…');
+    await act(() => answer(ok(response([row(1)]))));
+    await waitFor(() => expect(container.querySelector('#trend-1')).not.toBeNull());
+    const select = container.querySelector('.years select') as HTMLSelectElement;
+    await act(() => fireEvent.change(select, { target: { value: '5' } }));
+    await waitFor(() => expect(calls).toBe(2));
+    expect(container.querySelector('#trend-1')).not.toBeNull();
+    expect(text(container)).not.toContain('Loading price trends…');
+  });
+
+  it('loads once when the watched packs already fit the window', async () => {
+    const old = row(9, { releasedAt: '2025-01-01', watch: { mtgstocksId: 9, dropAlert: null } });
+    const { fetchMock } = await mount([old]);
+    await act(() => new Promise(r => setTimeout(r, 0)));
+    expect(fetchMock.mock.calls.filter(c => c[0].startsWith('/api/trends?'))).toHaveLength(1);
+  });
+
+  it('shows how much price history has loaded until it all has', async () => {
+    expect(text((await mount([row(1)], { backfilled: 8, tracked: 10 })).container.querySelector('.filters .history'))).toBe('History 8/10');
+    expect((await mount([row(1)])).container.querySelector('.filters .history')).toBeNull();
+  });
+});
+
+describe('Trends filters', () => {
+  it('marks the kind and view pressed, and "Needs a look" spans both kinds', async () => {
+    const alertingPack = pack(2, { trend: trend({ signal: 'floor' }), watch: { mtgstocksId: 2, dropAlert: null }, alerts: ['floor'] });
+    const { container } = await mount([row(1), alertingPack]);
+    expect(pressed(container)).toEqual({
+      'Booster boxes': 'true', 'Single packs': 'false', All: 'true', 'Needs a look': 'false', '◆ Possible floors': 'false', Watched: 'false',
+    });
+    await act(() => fireEvent.click(button(container, 'Single packs')));
+    expect(pressed(container)).toMatchObject({ 'Booster boxes': 'false', 'Single packs': 'true' });
+    await act(() => fireEvent.click(button(container, 'Possible floors')));
+    expect(pressed(container)).toMatchObject({ All: 'false', '◆ Possible floors': 'true' });
+    await act(() => fireEvent.click(button(container, 'Watched')));
+    expect(pressed(container)).toMatchObject({ '◆ Possible floors': 'false', Watched: 'true' });
+    await act(() => fireEvent.click(button(container, 'Needs a look')));
+    expect(pressed(container)).toMatchObject({ 'Booster boxes': 'false', 'Single packs': 'false', 'Needs a look': 'true', Watched: 'false' });
+    await act(() => fireEvent.click(button(container, 'Booster boxes')));
+    expect(pressed(container)).toMatchObject({ 'Booster boxes': 'true', All: 'true', 'Needs a look': 'false' });
+  });
+
+  it('leaves "Needs a look" once nothing alerts', async () => {
+    const alertingPack = pack(2, { trend: trend({ signal: 'floor' }), watch: { mtgstocksId: 2, dropAlert: null }, alerts: ['floor'] });
+    const { container } = await mount([alertingPack], {}, { '/api/trends/2/watch': {} });
+    await act(() => fireEvent.click(button(container, 'Needs a look')));
+    await act(() => fireEvent.click(container.querySelector('#trend-2 .watch__box input')!));
+    await waitFor(() => expect(button(container, 'Needs a look')).toBeUndefined());
+    expect(pressed(container).All).toBe('true');
+  });
+});
+
+describe('Trends rows', () => {
+  it('fills each cell, with dashes and notes where they apply', async () => {
+    const { container } = await mount([
+      pack(1, { trend: null, marketPrice: 4.5 }),
+      pack(2, { trend: trend({ signal: 'preorder', aboveLow: 0.004, current: 9 }) }),
+      pack(3, { trend: trend({ signal: 'climbing', change365: 0.3, aboveLow: 0.02, change30: null }) }),
+      pack(4, { trend: trend({ signal: 'rising', change365: 0.3 }), watch: { mtgstocksId: 4, dropAlert: 0.3 } }),
+    ], { thresholds: { ...thresholds, trendWindow: 45 } });
+    await act(() => fireEvent.click(button(container, 'Single packs')));
+    expect(Array.from(container.querySelectorAll('thead th')).map(text)[4]).toBe('45 days');
+    const [, price1, since1, low1, change1] = cellsOf(container, 1);
+    expect([price1, since1, low1, change1]).toEqual(['$4.50', '—', '—', '—']);
+    expect(container.querySelector('#trend-2 td:nth-child(3)')?.getAttribute('title')).toBe('Not released yet');
+    expect(container.querySelector('#trend-3 td:nth-child(3)')?.getAttribute('title')).toBeNull();
+    expect(cellsOf(container, 2).slice(2, 4)).toEqual(['—', '$100.00 at the low']);
+    expect(cellsOf(container, 3).slice(3, 5)).toEqual(['$100.00 +2% above', '—']);
+    expect(text(container.querySelector('#trend-3 .signal')?.parentElement)).toContain('+30% in a year');
+    expect(text(container.querySelector('#trend-4 .signal')?.parentElement)).not.toContain('in a year');
+    expect((container.querySelector('#trend-4 .watch__drop input') as HTMLInputElement).value).toBe('30');
+    expect(text(container.querySelector('#trend-4 .watch__box .sr-only'))).toBe('Watch Set 4 Play Booster');
+  });
+
+  it('opens a row\'s chart, loading its history once, and retries a failed load', async () => {
+    let calls = 0;
+    const { container } = await mount([row(1)], {}, { '/api/trends/1/history': () => (calls++ === 0 ? fail() : ok([{ day: '2026-01-01', price: 100 }])) });
+    vi.spyOn(toast, 'error').mockImplementation(() => 0);
+    const name = container.querySelector('#trend-1 .link') as HTMLButtonElement;
+    await act(() => fireEvent.click(name));
+    expect(name.getAttribute('aria-expanded')).toBe('true');
+    await waitFor(() => expect(calls).toBe(1));
+    expect(text(container.querySelector('.detail'))).toContain('Loading history…');
+    await act(() => fireEvent.click(name)); // close
+    expect(name.getAttribute('aria-expanded')).toBe('false');
+    await act(() => fireEvent.click(name));
+    await waitFor(() => expect(text(container.querySelector('.detail'))).not.toContain('Loading history…'));
+    await act(() => fireEvent.click(name));
+    await act(() => fireEvent.click(name));
+    expect(calls).toBe(2); // loaded once it worked
+  });
+
+  it('scrolls to a pack from its alert, showing its kind', async () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    const alertingPack = pack(2, { trend: trend({ signal: 'floor' }), watch: { mtgstocksId: 2, dropAlert: null }, alerts: ['floor', 'new_low'] });
+    const { container } = await mount([row(1), alertingPack], {}, { '/api/trends/2/history': [] });
+    expect(text(container.querySelector('.alerts li'))).toContain('— possible floor at $120.00, −20% since release; new low at $120.00');
+    await act(() => fireEvent.click(container.querySelector('.alerts .link')!));
+    expect(pressed(container)['Single packs']).toBe('true');
+    await waitFor(() => expect(scroll).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' }));
+  });
+});
+
+describe('Trends watching', () => {
+  it('says so when a changed drop alert starts firing, and not when it already was', async () => {
+    const show = vi.spyOn(toast, 'show');
+    const watched = pack(1, { trend: trend({ dropFromRelease: 0.2 }), watch: { mtgstocksId: 1, dropAlert: null } });
+    const { container } = await mount([watched], {}, { '/api/trends/1/watch': {} });
+    await act(() => fireEvent.click(button(container, 'Single packs')));
+    const drop = () => container.querySelector('#trend-1 .watch__drop input') as HTMLInputElement;
+    await act(() => fireEvent.change(drop(), { target: { value: '50' } })); // not reached: quiet
+    await waitFor(() => expect(drop().value).toBe('50'));
+    expect(show).not.toHaveBeenCalled();
+    await act(() => fireEvent.change(drop(), { target: { value: '20' } })); // reached: says so
+    await waitFor(() => expect(show).toHaveBeenCalledTimes(1));
+    expect(show.mock.calls[0][0]).toContain('alert now');
+    await act(() => fireEvent.change(drop(), { target: { value: '10' } })); // still alerting: quiet
+    await waitFor(() => expect(drop().value).toBe('10'));
+    expect(show).toHaveBeenCalledTimes(1);
+  });
+
+  it('watches every row shown, and says how the box stands', async () => {
+    const show = vi.spyOn(toast, 'show');
+    const { container, fetchMock } = await mount([row(1, { watch: { mtgstocksId: 1, dropAlert: 0.3 } }), row(2), row(3)], {}, { '/api/trends/watch': {} });
+    const all = container.querySelector('.watch__all') as HTMLLabelElement;
+    const box = all.querySelector('input') as HTMLInputElement;
+    expect([all.title, box.checked, box.indeterminate]).toEqual(['Watch every row shown', false, true]);
+    await act(() => fireEvent.click(box));
+    await waitFor(() => expect(show).toHaveBeenCalledWith('Watching 2 · none alerting right now', 'info'));
+    const put = fetchMock.mock.calls.find(c => c[0] === '/api/trends/watch')!;
+    expect([put[1]?.method, JSON.parse(put[1]?.body as string)]).toEqual(['PUT', { ids: [2, 3], watch: true }]);
+    expect([all.title, box.checked, box.indeterminate]).toEqual(['Stop watching every row shown', true, false]);
+    expect((container.querySelector('#trend-2 .watch__drop input') as HTMLInputElement).value).toBe('');
+  });
+
+  it('says why watching all failed', async () => {
+    const err = vi.spyOn(toast, 'error').mockImplementation(() => 0);
+    const { container } = await mount([row(1), row(2)], {}, { '/api/trends/watch': () => fail() });
+    await act(() => fireEvent.click(container.querySelector('.watch__all input')!));
+    await waitFor(() => expect(err).toHaveBeenCalledWith("Couldn't update the watches: nope"));
+    expect((container.querySelector('.watch__all input') as HTMLInputElement).checked).toBe(false);
+  });
+
+  it('sends a test alert, saying so while it does', async () => {
+    let answer!: (v: unknown) => void;
+    const show = vi.spyOn(toast, 'show');
+    const err = vi.spyOn(toast, 'error').mockImplementation(() => 0);
+    const { container } = await mount([row(1)], { notifications: true }, { '/api/trends/notify-test': () => new Promise(r => { answer = r; }) });
+    await act(() => fireEvent.click(button(container, 'Send test alert')));
+    expect([button(container, 'Sending…').disabled]).toEqual([true]);
+    await act(() => answer(ok({}, 204)));
+    await waitFor(() => expect(show).toHaveBeenCalledWith('Test alert sent: check your phone', 'success'));
+    expect(button(container, 'Send test alert').disabled).toBe(false);
+    await act(() => fireEvent.click(button(container, 'Send test alert')));
+    await act(() => answer(fail()));
+    await waitFor(() => expect(err).toHaveBeenCalledWith('Test alert failed: nope'));
+  });
+});
+
+describe('Trends rule proposals and the backtest', () => {
+  const proposal: RuleProposal = {
+    id: 5, kind: 'regular', rule: { ...rule, near: 0.05 }, current: rule,
+    metrics: {
+      products: 40,
+      current: { products: 40, coverage: 0.5, hit5: 0.2, hit10: 0.4, median: 0.12, mean: 0.15, falseRate: 0.3 },
+      proposed: { products: 40, coverage: 0.45, hit5: 0.31, hit10: 0.5, median: 0.1, mean: 0.12, falseRate: 0.2 },
+    },
+  } as RuleProposal;
+
+  it('compares the current and proposed rules', async () => {
+    const { container } = await mount([row(1)], { proposals: [proposal] });
+    const rows = Array.from(container.querySelectorAll('.proposal__table tbody tr')).map(tr => Array.from(tr.querySelectorAll('td')).map(text));
+    expect(rows.slice(1)).toEqual([
+      ['Alerts within 5% of the eventual low', '20%', '31%'],
+      ['Alerts within 10% of the eventual low', '40%', '50%'],
+      ['Bought above the eventual low (median)', '12%', '10%'],
+      ['Bought above the eventual low (average)', '15%', '12%'],
+      ['Fired on', '50% of products', '45% of products'],
+      ['Price fell another 10%+ afterwards', '30%', '20%'],
+    ]);
+    expect(text(container.querySelector('.proposal__title'))).toBe('The quarterly backtest found a better floor rule for regular packs & boxes');
+  });
+
+  it('applies or dismisses a proposal, waiting for the answer', async () => {
+    const show = vi.spyOn(toast, 'show');
+    let answer!: (v: unknown) => void;
+    const { container, fetchMock } = await mount([row(1)], { proposals: [proposal] }, { '/api/trends/rules/': () => new Promise(r => { answer = r; }) });
+    await act(() => fireEvent.click(button(container, 'Apply')));
+    expect([button(container, 'Apply').disabled, button(container, 'Dismiss').disabled]).toEqual([true, true]);
+    expect(fetchMock.mock.calls.at(-1)![0]).toBe('/api/trends/rules/5/apply');
+    await act(() => answer(ok({})));
+    await waitFor(() => expect(show).toHaveBeenCalledWith('New regular packs & boxes rule applied', 'success'));
+    expect(fetchMock.mock.calls.filter(c => c[0].startsWith('/api/trends?'))).toHaveLength(2); // reloaded
+    await act(() => fireEvent.click(button(container, 'Dismiss')));
+    expect(fetchMock.mock.calls.at(-1)![0]).toBe('/api/trends/rules/5/dismiss');
+    await act(() => answer(ok({})));
+    await waitFor(() => expect(show).toHaveBeenCalledWith('Proposal dismissed', 'success'));
+  });
+
+  it('says why deciding failed, and changes nothing', async () => {
+    const err = vi.spyOn(toast, 'error').mockImplementation(() => 0);
+    const { container, fetchMock } = await mount([row(1)], { proposals: [proposal] }, { '/api/trends/rules/': () => fail() });
+    await act(() => fireEvent.click(button(container, 'Dismiss')));
+    await waitFor(() => expect(err).toHaveBeenCalledWith("Couldn't dismiss the proposal: nope"));
+    await act(() => fireEvent.click(button(container, 'Apply')));
+    await waitFor(() => expect(err).toHaveBeenCalledWith("Couldn't apply the rule: nope"));
+    expect(button(container, 'Apply').disabled).toBe(false);
+    expect(fetchMock.mock.calls.filter(c => c[0].startsWith('/api/trends?'))).toHaveLength(1);
+  });
+
+  it('runs the backtest and says what it found', async () => {
+    const show = vi.spyOn(toast, 'show');
+    let answer!: (v: unknown) => void;
+    let loads = 0;
+    const { container } = await mount([row(1)], { lastBacktest: '2026-11-01T00:00:00Z' }, {
+      '/api/trends/backtest': () => new Promise(r => { answer = r; }),
+      '/api/trends?': () => ok(response([row(1)], { lastBacktest: '2026-11-01T00:00:00Z', ...(loads++ === 0 ? {} : { proposals: [proposal] }) })),
+    });
+    expect(text(container.querySelector('.explain'))).toContain(`Last run: ${new Date('2026-11-01T00:00:00Z').toLocaleDateString()}.`);
+    expect(text(container.querySelector('.explain'))).toContain('moved more than 5% over 30 days');
+    await act(() => fireEvent.click(button(container, 'Run backtest now')));
+    expect(button(container, 'Running…').disabled).toBe(true);
+    await act(() => answer(ok({})));
+    await waitFor(() => expect(show).toHaveBeenCalledWith('Backtest done: a better rule was found, see the top of the page', 'success'));
+  });
+
+  it('says when the backtest kept the rules, and changes nothing when it fails', async () => {
+    const show = vi.spyOn(toast, 'show');
+    vi.spyOn(toast, 'error').mockImplementation(() => 0);
+    let ok1 = true;
+    const { container, fetchMock } = await mount([row(1)], {}, { '/api/trends/backtest': () => (ok1 ? ok({}) : fail()) });
+    expect(text(container.querySelector('.explain'))).toContain('Not run yet.');
+    await act(() => fireEvent.click(button(container, 'Run backtest now')));
+    await waitFor(() => expect(show).toHaveBeenCalledWith('Backtest done: the current rules are still the best', 'success'));
+    ok1 = false;
+    const loads = fetchMock.mock.calls.filter(c => c[0].startsWith('/api/trends?')).length;
+    await act(() => fireEvent.click(button(container, 'Run backtest now')));
+    await waitFor(() => expect(button(container, 'Run backtest now').disabled).toBe(false));
+    expect(fetchMock.mock.calls.filter(c => c[0].startsWith('/api/trends?'))).toHaveLength(loads);
+  });
+});

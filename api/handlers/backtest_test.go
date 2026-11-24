@@ -103,6 +103,16 @@ func TestReplayAndMetrics(t *testing.T) {
 	if precise.score() >= loose.score() {
 		t.Errorf("score should favor hitting the bottom: %v vs %v", precise.score(), loose.score())
 	}
+	if math.Abs(m.Mean-(0.03+0.3+0.08)/3) > 1e-9 {
+		t.Errorf("mean: %v", m.Mean)
+	}
+	// Exactly 5% / 10% over the low still count as hits.
+	if edge := metricsOf([]btOutcome{j(true, btHit, false), j(true, 2*btHit, false)}); edge.Hit5 != 0.5 || edge.Hit10 != 1 {
+		t.Errorf("hits at the limits: %+v", edge)
+	}
+	if got := (BTMetrics{Coverage: 1, Hit5: 0.5, Mean: 0.2}).score(); math.Abs(got-(-0.5+0.3*0.2)) > 1e-12 {
+		t.Errorf("score: %v", got)
+	}
 	even := metricsOf([]btOutcome{j(true, 0.1, false), j(true, 0.3, false)})
 	if math.Abs(even.Median-0.2) > 1e-9 {
 		t.Errorf("even median: %v", even.Median)
@@ -154,6 +164,11 @@ func TestBestRuleAndCrossValidate(t *testing.T) {
 // each, with a floor-shaped history in the database, backfilled.
 func backtestFixture(t *testing.T, n int, productType string) context.Context {
 	t.Helper()
+	return backtestFixtureFrom(t, n, productType, "2021-01-01")
+}
+
+func backtestFixtureFrom(t *testing.T, n int, productType, start string) context.Context {
+	t.Helper()
 	ctx := trendsDB(t)
 	pool := testhelper.Pool(t)
 	testhelper.Truncate(t, pool, "floor_rules", "backtest_runs")
@@ -162,7 +177,7 @@ func backtestFixture(t *testing.T, n int, productType string) context.Context {
 	}
 	var sets []string
 	for i := 0; i < n; i++ {
-		rel := day("2021-01-01").AddDate(0, 0, i*40)
+		rel := day(start).AddDate(0, 0, i*40)
 		sets = append(sets, fmt.Sprintf(`{"name":"Set %d","abbreviation":"S%d","date":%q,"products":[{"id":%d,"name":%q,"type":null,"latestPrice":{"market":6}}]}`,
 			i, i, rel.Format("2006-01-02"), 1000+i, productType))
 		if err := db.StoreHistory(ctx, pool, 1000+i, series(rel.Format("2006-01-02"), floorShape(540)...)); err != nil {
@@ -360,5 +375,69 @@ func TestLoadFloorRules(t *testing.T) {
 	}
 	if err := LoadFloorRules(ctx, closedPool(t)); err == nil {
 		t.Error("db down should fail")
+	}
+}
+
+// Every replay condition met exactly on one day (and never after) fires that
+// day; each limit is inclusive. The first price starts a day after release.
+func TestReplay_ExactLimits(t *testing.T) {
+	rule := FloorRule{MinAge: 4, Window: 3, Drop: 0.5, Band: 1, Near: 0, Recent: 2}
+	// Day 3 of the series (4 since release): 5, half of the release 10; the
+	// window holds 10..5 (band exactly 1); the low (day 1) 2 days back.
+	prices := append([]float64{10, 5, 5, 5}, repeat(6, rule.MinAge+btJudgeAfter-1-4)...)
+	p := newBTProduct("2024", 1, prices, []int{rule.Window})
+	if o := replay(p, rule); !o.judged || !o.fired || o.premium != 0 {
+		t.Errorf("all limits met exactly: %+v", o)
+	}
+	// The low is when the price first got there: day 1, 2 days before.
+	tighter := rule
+	tighter.Recent = 1
+	if o := replay(p, tighter); o.fired {
+		t.Errorf("low 2 days old, Recent 1: %+v", o)
+	}
+	// One day of history short of being judged.
+	short := newBTProduct("2024", 1, prices[:len(prices)-1], []int{rule.Window})
+	if o := replay(short, rule); o.judged {
+		t.Errorf("too young: %+v", o)
+	}
+}
+
+// A series may start btMaxLateStart days after release and must run
+// btMinHistory days; both limits included.
+func TestBTSeries_Limits(t *testing.T) {
+	rel := day("2024-01-01")
+	late := series(rel.AddDate(0, 0, btMaxLateStart).Format(time.DateOnly), repeat(5, 200)...)
+	if _, _, ok := btSeries(late, rel); !ok {
+		t.Error("starting exactly btMaxLateStart days late: want ok")
+	}
+	if _, _, ok := btSeries(late[1:], rel); ok {
+		t.Error("a day later: want rejected")
+	}
+	exact := series("2024-01-01", repeat(5, btMinHistory+1)...)
+	if _, _, ok := btSeries(exact, rel); !ok {
+		t.Error("exactly btMinHistory days: want ok")
+	}
+	if _, _, ok := btSeries(exact[:btMinHistory], rel); ok {
+		t.Error("a day short: want rejected")
+	}
+}
+
+// Tuning needs btMinProducts products with history; sets before 2019 don't count.
+func TestRunBacktest_MinimumProductsAndOldSets(t *testing.T) {
+	restoreRules(t)
+	ctx := backtestFixture(t, btMinProducts, "Play Booster")
+	summary, err := RunBacktest(ctx, testhelper.Pool(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reg := summary.Kinds["regular"]; reg.Products != btMinProducts || reg.Note != "" || reg.Best == nil {
+		t.Errorf("exactly btMinProducts: %+v", reg)
+	}
+	ctx = backtestFixtureFrom(t, btMinProducts, "Play Booster", "2018-12-01") // the first set is from 2018
+	if summary, err = RunBacktest(ctx, testhelper.Pool(t)); err != nil {
+		t.Fatal(err)
+	}
+	if reg := summary.Kinds["regular"]; reg.Products != btMinProducts-1 || !strings.Contains(reg.Note, fmt.Sprintf("only %d products", btMinProducts-1)) {
+		t.Errorf("2018 set left out: %+v", reg)
 	}
 }

@@ -3,10 +3,12 @@ unleash:
   # Run the whole suite per mutant: handler tests are what exercise most of db/.
   integration: true
   coverpkg: ./...
-  # Regression floors at the 2026-11-24 baseline (83.27% efficacy, 94.39% mutant coverage).
+  # Regression floors (2026-11-24, after the survivor pass: 92.30% efficacy,
+  # 94.99% mutant coverage). Most of what survives is equivalent (log-only
+  # error branches, timeouts, stable-sort ties, float limits no value hits).
   # Raise them as survivors get killed; never lower them.
   threshold:
-    efficacy: 83
+    efficacy: 92
     mutant-coverage: 94
   exclude-files:
     - "^testhelper/"

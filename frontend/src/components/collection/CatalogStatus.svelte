@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { getJSON, toastNetworkError, toastResponseError } from '../../lib/api';
   import { toast } from '../../lib/toast.svelte';
+  import { catalogAge } from '../../lib/deals';
 
   interface Status {
     available: boolean;
@@ -24,13 +25,7 @@
     status = await getJSON<Status>('/api/catalog', "Couldn't check the price catalog");
   });
 
-  function age(iso: string): string {
-    const mins = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
-    if (mins < 60) return `${Math.max(mins, 1)} min ago`;
-    const hours = Math.round(mins / 60);
-    if (hours < 48) return `${hours} h ago`;
-    return `${Math.round(hours / 24)} days ago`;
-  }
+  const age = (iso: string) => catalogAge(iso);
 
   const stale = $derived(
     !!status?.fetchedAt && (status.source === 'upload' || Date.now() - new Date(status.fetchedAt).getTime() > STALE_MS),
@@ -53,6 +48,7 @@
       toastNetworkError('Catalog upload failed');
     } finally {
       uploading = false;
+      // Stryker disable next-line ConditionalExpression: the input is always there while uploading
       if (fileInput) fileInput.value = '';
     }
   }

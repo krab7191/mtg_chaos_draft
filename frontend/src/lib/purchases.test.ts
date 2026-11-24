@@ -1,13 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
   packCost, discount, verdict, formatDiscount, returnPct, formatReturn,
-  priceFields, byNewest, localToday, type Purchase,
+  priceFields, localToday,
 } from './purchases';
-
-const purchase = (over: Partial<Purchase> = {}): Purchase => ({
-  id: 1, packId: 1, setName: 'S', productType: 'Play Booster', quantity: 1,
-  totalPrice: 4, fees: 0, unitPrice: 4, currentPrice: 6, purchasedOn: '2026-11-01', ...over,
-});
 
 describe('packCost', () => {
   it('leaves out tax & shipping', () => {
@@ -54,14 +49,6 @@ describe('helpers', () => {
   it('priceFields picks the API field for the mode', () => {
     expect(priceFields('total', 132.18)).toEqual({ paidTotal: 132.18 });
     expect(priceFields('each', 4.41)).toEqual({ paidPrice: 4.41 });
-  });
-  it('byNewest sorts by date then id, newest first', () => {
-    const list = [
-      purchase({ id: 1, purchasedOn: '2026-01-01' }),
-      purchase({ id: 2, purchasedOn: '2026-02-01' }),
-      purchase({ id: 3, purchasedOn: '2026-02-01' }),
-    ].sort(byNewest);
-    expect(list.map(p => p.id)).toEqual([3, 2, 1]);
   });
   it('localToday formats the local date', () => {
     expect(localToday(new Date(2026, 0, 5, 23, 30))).toBe('2026-01-05');

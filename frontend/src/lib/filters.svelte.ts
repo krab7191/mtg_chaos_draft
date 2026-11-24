@@ -69,6 +69,6 @@ export const withinMax = (price: number | null | undefined) => filters.maxPrice 
 // Another tab changed the filters: follow it.
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', e => {
-    if (e.key === FILTERS_KEY) Object.assign(filters, { ...NO_FILTERS }, load());
+    if (e.key === FILTERS_KEY) Object.assign(filters, load()); // load() fills in every field
   });
 }

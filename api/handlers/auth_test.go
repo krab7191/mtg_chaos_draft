@@ -192,6 +192,12 @@ func TestAuthCallback_SignsInByRole(t *testing.T) {
 			if c == nil || c.Value == "" {
 				t.Fatal("want session cookie")
 			}
+			if st := findCookie(rr, "oauth_state"); st == nil || st.MaxAge >= 0 {
+				t.Errorf("the state cookie should be cleared: %+v", st)
+			}
+			if left := time.Until(c.Expires); left < 30*24*time.Hour-time.Minute || left > 30*24*time.Hour {
+				t.Errorf("session should last 30 days: %v", left)
+			}
 			ctx := context.Background()
 			sess, err := db.GetSession(ctx, h.pool, c.Value)
 			if err != nil {
@@ -230,6 +236,9 @@ func TestAuthLogout_DeletesSession(t *testing.T) {
 
 	if rr.Code != http.StatusFound || rr.Header().Get("Location") != "/login" {
 		t.Fatalf("want 302 to /login, got %d %q", rr.Code, rr.Header().Get("Location"))
+	}
+	if c := findCookie(rr, "session"); c == nil || c.MaxAge >= 0 {
+		t.Errorf("the session cookie should be cleared: %+v", c)
 	}
 	if _, err := db.GetSession(ctx, pool, "logout-sid"); err == nil {
 		t.Error("session should be deleted")

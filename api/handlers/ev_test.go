@@ -304,6 +304,9 @@ func TestWeeklyDaysAndOnOrBefore(t *testing.T) {
 	if v := onOrBefore("2026-11-04", foil, etched); v != 11 { // same day: foil wins
 		t.Errorf("tie: %v", v)
 	}
+	if v := onOrBefore("2026-11-03", foil); v != 11 { // on the day itself
+		t.Errorf("on the day: %v", v)
+	}
 	if v := onOrBefore("2026-10-01", foil); v != 0 {
 		t.Errorf("before any price: %v", v)
 	}
@@ -345,5 +348,129 @@ func TestBoxContents(t *testing.T) {
 	ev := rows[0].EV
 	if ev == nil || math.Abs(ev.Value-36*7.7) > 1e-6 || ev.Change == nil || math.Abs(*ev.Change-0.1) > 1e-6 {
 		t.Errorf("box EV: %+v", ev)
+	}
+}
+
+// weightedBooster: two variants, weights 1 and 3 (of 4), drawing 1 and 2
+// cards from sheet "a"; a weightless sheet and a missing one are ignored.
+// An average pack holds 0.25×1 + 0.75×2 = 1.75 "a" cards and 1 "b" card.
+const weightedBooster = `{"boostersTotalWeight":4,"boosters":[
+	{"weight":1,"contents":{"a":1,"b":1,"empty":1,"missing":1}},
+	{"weight":3,"contents":{"a":2,"b":1}}],
+ "sheets":{
+	"a":{"totalWeight":4,"cards":{"u1":1,"u2":3}},
+	"b":{"totalWeight":2,"foil":true,"cards":{"u3":1,"u4":1}},
+	"empty":{"totalWeight":0,"cards":{"u1":1}}}}`
+
+func TestPackEV_WeightedVariants(t *testing.T) {
+	var b mjBooster
+	if err := json.Unmarshal([]byte(weightedBooster), &b); err != nil {
+		t.Fatal(err)
+	}
+	// u1 $4, u2 $8 (an "a" card averages $7); u3 foil $2, u4 has only a
+	// non-foil $6 (a foil-sheet card falls back to it): a "b" card averages $4.
+	prices := map[string]cardPrice{"u1": {normal: 4}, "u2": {normal: 8}, "u3": {foil: 2}, "u4": {normal: 6}}
+	lookup := func(uuid string, foil bool) (float64, bool) {
+		v := prices[uuid].normal
+		if foil {
+			v = prices[uuid].foil
+		}
+		return v, v > 0
+	}
+	if ev := packEV(b, lookup); math.Abs(ev-(1.75*7+1*4)) > 1e-9 {
+		t.Errorf("EV: %v, want 16.25", ev)
+	}
+
+	resetContents(t)
+	setContents([]evPack{{id: 1, booster: b}}, prices, map[string]string{"u2": "Big Card"})
+	value, cards, slots, top := breakdown(b, 2)
+	if math.Abs(value-16.25) > 1e-9 || math.Abs(cards-2.75) > 1e-9 || math.Abs(packValue(1)-16.25) > 1e-9 {
+		t.Errorf("value %v cards %v stored %v", value, cards, packValue(1))
+	}
+	if len(slots) != 2 || slots[0].Name != "a" || math.Abs(slots[0].Count-1.75) > 1e-9 || math.Abs(slots[0].Value-12.25) > 1e-9 ||
+		slots[1].Name != "b" || math.Abs(slots[1].Value-4) > 1e-9 {
+		t.Errorf("slots (by value): %+v", slots)
+	}
+	// u2: 1.75 × 3/4 = 1.3125 a pack, × $8 = $10.50; then u4, a foil slot at
+	// its non-foil $6: 1 × 1/2 × $6 = $3 (over u1's 1.75 × 1/4 × $4).
+	if len(top) != 2 || top[0].Name != "Big Card" || math.Abs(top[0].Chance-1.3125) > 1e-9 || math.Abs(top[0].Value-10.5) > 1e-9 ||
+		top[1].Name != "Unnamed card" || !top[1].Foil || top[1].Price != 6 || math.Abs(top[1].Value-3) > 1e-9 {
+		t.Errorf("top pulls: %+v", top)
+	}
+}
+
+// evForDays: a $0 price falls back to the other finish; a pack worth $0 and
+// a day with no values are left out.
+func TestEVForDays_Edges(t *testing.T) {
+	var b mjBooster
+	_ = json.Unmarshal([]byte(weightedBooster), &b)
+	days := []string{"2026-11-08", "2026-11-01", "junk"}
+	prices := map[string][]cardPrice{
+		"u1": {{normal: 4}, {}},
+		"u2": {{normal: 8}, {}},
+		"u3": {{foil: 0, normal: 2}, {}},
+		"u4": {{normal: 6}, {}},
+	}
+	got := evForDays([]evPack{{id: 1, booster: b}}, days, prices)
+	if len(got) != 1 || math.Abs(got[day("2026-11-08")][1]-(1.75*7+4)) > 1e-9 {
+		t.Errorf("evs: %v", got)
+	}
+}
+
+func TestEVTargetsAndAssignment(t *testing.T) {
+	ten := 10.0
+	c := &catalog{products: []SearchResult{
+		{MTGStocksID: 1, SetCode: "OLD", SetName: "Old", ProductType: "Booster Pack", MarketPrice: &ten},
+		{MTGStocksID: 2, SetCode: "OLD", SetName: "Old", ProductType: "Draft Booster", MarketPrice: &ten},
+		{MTGStocksID: 3, SetCode: "", SetName: "No Code", ProductType: "Booster Pack"},
+		{MTGStocksID: 4, SetCode: "JMP", SetName: "Jumpstart", ProductType: "Booster Pack"},
+		{MTGStocksID: 5, SetCode: "OLD", SetName: "Old", ProductType: "Bundle"},
+	}}
+	targets := evTargets(c)
+	if len(targets) != 1 || len(targets["old"]) != 2 {
+		t.Fatalf("targets: %+v", targets)
+	}
+	var b mjBooster
+	_ = json.Unmarshal([]byte(weightedBooster), &b)
+	empty := mjBooster{BoostersTotalWeight: 1}
+	// A set with both a plain and a draft booster pack: each type keeps its own.
+	got := assignBoosters(targets, map[string]map[string]mjBooster{"old": {"default": b, "draft": b, "play": empty}})
+	if len(got) != 2 || got[0].id != 1 || got[1].id != 2 {
+		t.Errorf("assigned: %+v", got)
+	}
+	weightless := b
+	weightless.BoostersTotalWeight = 0
+	if got := assignBoosters(targets, map[string]map[string]mjBooster{"old": {"default": weightless}}); len(got) != 0 {
+		t.Errorf("no total weight: %+v", got)
+	}
+}
+
+func TestAssignBoosters_EmptyBoosterSkipped(t *testing.T) {
+	targets := map[string]map[string]SearchResult{"old": {"booster": {MTGStocksID: 1}}}
+	empty := mjBooster{BoostersTotalWeight: 1}
+	if got := assignBoosters(targets, map[string]map[string]mjBooster{"old": {"default": empty}}); len(got) != 0 {
+		t.Errorf("a booster without variants: %+v", got)
+	}
+}
+
+// Days past the end of a card's price series have no price for it.
+func TestEVForDays_ShortPriceSeries(t *testing.T) {
+	var b mjBooster
+	_ = json.Unmarshal([]byte(weightedBooster), &b)
+	prices := map[string][]cardPrice{"u1": {{normal: 4}, {normal: 4}}, "u2": {{normal: 8}, {normal: 8}}}
+	got := evForDays([]evPack{{id: 1, booster: b}}, []string{"2026-11-08", "2026-11-01", "2026-10-25"}, prices)
+	if len(got) != 2 || got[day("2026-10-25")] != nil {
+		t.Errorf("want the two days with prices only: %v", got)
+	}
+}
+
+func TestBreakdown_LeavesOutWorthlessPulls(t *testing.T) {
+	var b mjBooster
+	_ = json.Unmarshal([]byte(weightedBooster), &b)
+	resetContents(t)
+	setContents([]evPack{{id: 1, booster: b}}, map[string]cardPrice{"u1": {normal: 4}, "u2": {}, "u3": {}, "u4": {}}, nil)
+	_, _, _, top := breakdown(b, 10)
+	if len(top) != 1 || top[0].Price != 4 {
+		t.Errorf("only the priced card: %+v", top)
 	}
 }

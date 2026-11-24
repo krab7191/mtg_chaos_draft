@@ -25,6 +25,9 @@ func TestDeriveBoxType(t *testing.T) {
 		{"Theme Booster Display Box", nil, "", 0, false},
 		{"Commander Deck Display", nil, "", 0, false},
 		{"Play Booster Pack", nil, "", 0, false},
+		{"Collector Set Booster Display", box, "Collector Booster Box", 12, true}, // the first kind listed wins
+		{"Booster Display [1 Pack]", box, "Booster Box", 36, true},                // one pack isn't a box count
+		{"Booster Display [99999999999999999999 Packs]", box, "Booster Box", 36, true},
 	}
 	for _, tc := range cases {
 		label, packs, ok := deriveBoxType(msProduct{Name: tc.name, Type: tc.typ})

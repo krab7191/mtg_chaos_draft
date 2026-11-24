@@ -124,6 +124,7 @@ export function portfolio(purchases: Purchase[], disposals: Disposal[], stock: S
     if (list) list.push(e); else events.set(packId, [e]);
   };
   for (const p of purchases) add(p.packId, { kind: 'buy', date: p.purchasedOn, id: p.id, p });
+  // Stryker disable next-line StringLiteral: any kind but 'buy' is a disposal
   for (const d of disposals) add(d.packId, { kind: 'out', date: d.disposedOn, id: d.id, d });
   const stockById = new Map(stock.map(s => [s.id, s]));
 
@@ -160,10 +161,13 @@ export function portfolio(purchases: Purchase[], disposals: Disposal[], stock: S
       const basisPacks = Math.min(d.quantity, held);
       const out = basisPacks > 0 ? (cost * basisPacks) / held : 0;
       held -= basisPacks;
-      cost = held > 0 ? cost - out : 0; // no rounding dust on a closed position
+      // No rounding dust on a closed position. (Stryker: equivalent, the dust is
+      // also cleared below once nothing costed is left.)
+      // Stryker disable next-line ConditionalExpression,EqualityOperator
+      cost = held > 0 ? cost - out : 0;
       const net = d.proceeds - (d.fees ?? 0);
       const gain = basisPacks > 0 ? (net * basisPacks) / d.quantity - out : null;
-      if (gain != null) pos.realized += gain;
+      pos.realized += gain ?? 0;
       results.set(d.id, { basisPacks, unknownPacks: d.quantity - basisPacks, cost: out, gain });
     }
 
@@ -203,7 +207,7 @@ export function portfolio(purchases: Purchase[], disposals: Disposal[], stock: S
     t.realized += p.realized;
     t.openedPacks += p.opened;
     t.openedCost += p.openedCost;
-    if (p.value != null) t.value += p.value;
+    t.value += p.value ?? 0;
     if (p.unrealized != null) {
       t.pricedCost += p.cost;
       t.costedValue += p.unrealized + p.cost;
@@ -283,6 +287,7 @@ export function sortHoldings(positions: Position[], sort: HoldingSort | null): P
   if (sort.key === 'name') {
     const sign = sort.dir === 'asc' ? 1 : -1;
     return [...positions].sort((a, b) =>
+      // Stryker disable next-line ArithmeticOperator: sign / x equals sign * x but for equal names
       sign * (a.setName.localeCompare(b.setName) || a.productType.localeCompare(b.productType)));
   }
   const get = holdingValue[sort.key];
@@ -307,6 +312,7 @@ export function nextHoldingSort(current: HoldingSort | null, key: HoldingSortKey
 /** Parse a stored sort, ignoring anything malformed. */
 export function parseHoldingSort(raw: string | null): HoldingSort | null {
   try {
+    // Stryker disable next-line StringLiteral: JSON.parse('') throws, which also returns null
     const s = JSON.parse(raw ?? 'null');
     const known = s && (s.key === 'name' || s.key in holdingValue);
     return known && (s.dir === 'asc' || s.dir === 'desc') ? { key: s.key, dir: s.dir } : null;
@@ -314,3 +320,12 @@ export function parseHoldingSort(raw: string | null): HoldingSort | null {
     return null;
   }
 }
+
+// ── Formatting ───────────────────────────────────────────────
+
+export const money = (n: number | null | undefined) => (n != null ? `$${n.toFixed(2)}` : '—');
+/** "+$1.50" / "−$1.50" for a gain or loss. */
+export const signed = (n: number) => `${n >= 0 ? '+' : '−'}$${Math.abs(n).toFixed(2)}`;
+/** How a gain reads: within half a cent of zero is even ("fair"). */
+export const tone = (n: number | null | undefined) => (n == null ? 'none' : n > 0.005 ? 'good' : n < -0.005 ? 'bad' : 'fair');
+export const packsLabel = (n: number) => `${n} pack${n === 1 ? '' : 's'}`;

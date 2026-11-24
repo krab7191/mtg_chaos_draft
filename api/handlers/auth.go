@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -105,14 +106,12 @@ func (h *AuthHandler) Callback(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	// Promote to viewer if email is in VIEWER_EMAILS (and not already admin)
-	if user.Role != "admin" {
-		for _, email := range h.viewerEmails {
-			if strings.EqualFold(strings.TrimSpace(user.Email), strings.TrimSpace(email)) && user.Role != "viewer" {
-				if err := db.SetUserRole(r.Context(), h.pool, user.ID, "viewer"); err == nil {
-					user.Role = "viewer"
-				}
-				break
-			}
+	isViewer := slices.ContainsFunc(h.viewerEmails, func(email string) bool {
+		return strings.EqualFold(strings.TrimSpace(user.Email), strings.TrimSpace(email))
+	})
+	if isViewer && user.Role != "admin" && user.Role != "viewer" {
+		if err := db.SetUserRole(r.Context(), h.pool, user.ID, "viewer"); err == nil {
+			user.Role = "viewer"
 		}
 	}
 

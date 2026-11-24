@@ -11,6 +11,7 @@ describe('computeSortedSets', () => {
       const packs = [p(1, 'Zendikar', 2), p(2, 'Zendikar', 1), p(3, 'Alpha', 3)];
       const result = computeSortedSets(packs, 'name', 'asc');
       expect(result.map(([k]) => k)).toEqual(['Alpha', 'Zendikar']);
+      expect(result[1][1].map(x => x.id)).toEqual([1, 2]);
     });
 
     it('sorts sets descending', () => {
@@ -20,9 +21,9 @@ describe('computeSortedSets', () => {
     });
 
     it('puts zero-qty packs last within a set', () => {
-      const packs = [p(1, 'Alpha', 0), p(2, 'Alpha', 2)];
+      const packs = [p(1, 'Alpha', 0), p(2, 'Alpha', 2), p(3, 'Alpha', 0), p(4, 'Alpha', 5)];
       const [, setPacks] = computeSortedSets(packs, 'name', 'asc')[0];
-      expect(setPacks[0].id).toBe(2);
+      expect(setPacks.map(x => x.id)).toEqual([2, 4, 1, 3]);
     });
   });
 

@@ -215,7 +215,7 @@ func NotifyAlerts(ctx context.Context, pool *pgxpool.Pool) (int, error) {
 	}
 
 	sent := 0
-	delivered := len(news) == 0
+	delivered := true // nothing new counts as delivered
 	switch {
 	case len(news) == 1:
 		title, body := alertMessage(news[0].a, news[0].reason)

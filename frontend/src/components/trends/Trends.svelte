@@ -8,8 +8,8 @@
   import { toast } from '../../lib/toast.svelte';
   import { withinMax } from '../../lib/filters.svelte';
   import {
-    SIGNALS, evText, contentsTone, filterRows, YEAR_OPTIONS, yearsLabel, windowFor, isBox, perPack, money, pct, age, alertText, alertsFor, watchFeedback, stockNote, describeRule, groupBySet, MUTE_AT_STOCK, mutedStock,
-    type TrendRow, type TrendsResponse, type PricePoint, type KindFilter, type ShowFilter, type RuleProposal, type BTMetrics,
+    SIGNALS, dropAlertFrom, ruleKindName, backtestRows, watchAllMessage, evText, contentsTone, filterRows, YEAR_OPTIONS, yearsLabel, windowFor, isBox, perPack, money, pct, age, alertText, alertsFor, watchFeedback, stockNote, describeRule, groupBySet, MUTE_AT_STOCK, mutedStock,
+    type TrendRow, type TrendsResponse, type PricePoint, type KindFilter, type ShowFilter, type RuleProposal,
   } from '../../lib/trends';
 
   let { canEdit = false }: { canEdit?: boolean } = $props();
@@ -104,6 +104,7 @@
 
   async function setWatchAll(watch: boolean) {
     const targets = rows.filter(r => (r.watch != null) !== watch);
+    // Stryker disable next-line ConditionalExpression: the box only asks for the opposite of "all watched", so some row always changes
     if (targets.length === 0) return;
     const ok = await send('/api/trends/watch', 'PUT', { ids: targets.map(r => r.mtgstocksId), watch }, "Couldn't update the watches");
     if (!ok) return;
@@ -111,15 +112,8 @@
       r.watch = watch ? { mtgstocksId: r.mtgstocksId, dropAlert: null } : null;
       r.alerts = alertsFor(r.trend, r.watch, r.stock, r.deal);
     }
-    if (watch) {
-      const alerting = targets.filter(r => r.alerts.length > 0).length;
-      toast.show(
-        `Watching ${targets.length}${alerting ? ` · ${alerting} already alerting (see the top of the page)` : ' · none alerting right now'}`,
-        alerting ? 'success' : 'info',
-      );
-    } else {
-      toast.show(`Stopped watching ${targets.length}`, 'info');
-    }
+    const m = watchAllMessage(watch, targets.length, targets.filter(r => r.alerts.length > 0).length);
+    toast.show(m.msg, m.type);
   }
 
   let testing = $state(false);
@@ -132,16 +126,8 @@
   }
 
   // ── Floor rule proposals from the quarterly backtest ─────────
-  const kindName = (k: string) => (k === 'collector' ? 'Collector packs & boxes' : 'Regular packs & boxes');
-  const pct0 = (f: number) => `${Math.round(f * 100)}%`;
-  const resultRows = (m: BTMetrics) => [
-    ['Alerts within 5% of the eventual low', pct0(m.hit5 ?? 0)],
-    ['Alerts within 10% of the eventual low', pct0(m.hit10 ?? 0)],
-    ['Bought above the eventual low (median)', pct0(m.median)],
-    ['Bought above the eventual low (average)', pct0(m.mean)],
-    ['Fired on', `${pct0(m.coverage)} of products`],
-    ['Price fell another 10%+ afterwards', pct0(m.falseRate)],
-  ];
+  const kindName = ruleKindName;
+  const resultRows = backtestRows;
   let deciding = $state(false);
   async function decide(p: RuleProposal, apply: boolean) {
     deciding = true;
@@ -169,8 +155,7 @@
   }
 
   function onDropInput(r: TrendRow, value: string) {
-    const n = Number(value);
-    const dropAlert = value.trim() === '' ? null : n > 0 && n < 100 ? n / 100 : undefined;
+    const dropAlert = dropAlertFrom(value);
     if (dropAlert === undefined) return; // ignore out-of-range input
     void setWatch(r, true, dropAlert);
   }
@@ -314,7 +299,7 @@
             <td class="name">
               <button class="link" aria-expanded={open === r.mtgstocksId} onclick={() => toggle(r)}>{r.setName}</button>
               <span class="muted">{kindLabel(r)}</span>
-              <span class="sub">{r.releasedAt} · {age(r.releasedAt)}</span>
+              <span class="sub">{r.releasedAt ? `${r.releasedAt} · ${age(r.releasedAt)}` : 'release date unknown'}</span>
             </td>
             <td class="num">
               {money(t?.current ?? r.marketPrice)}

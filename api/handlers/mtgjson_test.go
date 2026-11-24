@@ -27,6 +27,27 @@ const sampleSetList = `{
       "sealedProduct": [
         {"name": "Mini Booster", "cardCount": 8, "category": "booster_pack"}
       ]
+    },
+    {
+      "code": "ONE",
+      "sealedProduct": [
+        {"name": "Bundle", "cardCount": 10, "category": "booster_box"},
+        {"name": "Mini Booster", "cardCount": 8, "category": "booster_pack"}
+      ]
+    },
+    {
+      "code": "ZRO",
+      "sealedProduct": [
+        {"name": "Empty Booster", "cardCount": 0, "category": "booster_pack"},
+        {"name": "Real Booster", "cardCount": 12, "category": "booster_pack"}
+      ]
+    },
+    {
+      "code": "TWO",
+      "sealedProduct": [
+        {"name": "Draft Booster", "cardCount": 15, "category": "booster_pack"},
+        {"name": "Collector Booster", "cardCount": 14, "category": "booster_pack"}
+      ]
     }
   ]
 }`
@@ -174,5 +195,32 @@ func TestLookupCardsPerPack_CacheExpiry(t *testing.T) {
 	lookupCardsPerPack("MAT", "Epilogue Booster")
 	if n != 1 {
 		t.Errorf("want 1 HTTP call after cache expiry, got %d", n)
+	}
+}
+
+// Only booster packs with a card count are kept: a set whose one real
+// booster sits next to a box or a zero-count entry still uses it.
+func TestLookupCardsPerPack_OnlyRealBoosterPacks(t *testing.T) {
+	defer resetCpp(t, sampleClient())()
+	if got := lookupCardsPerPack("ONE", "Unknown Booster"); got != 8 {
+		t.Errorf("box listed first: want the booster's 8, got %d", got)
+	}
+	if got := lookupCardsPerPack("ZRO", "Unknown Booster"); got != 12 {
+		t.Errorf("zero-count entry: want 12, got %d", got)
+	}
+	// The product type may be the shorter name: "Collector" in "Collector Booster".
+	if got := lookupCardsPerPack("TWO", "Collector"); got != 14 {
+		t.Errorf("name contains the type: want 14, got %d", got)
+	}
+}
+
+// A failed refresh keeps the cached sets (and retries later).
+func TestLookupCardsPerPack_FailedRefreshKeepsCache(t *testing.T) {
+	defer resetCpp(t, sampleClient())()
+	lookupCardsPerPack("MAT", "Epilogue Booster")
+	mtgjsonClient = &http.Client{Transport: errTransport{}}
+	cppCachedAt = time.Now().Add(-(mtgjsonCacheTTL + time.Minute))
+	if got := lookupCardsPerPack("MAT", "Epilogue Booster"); got != 5 {
+		t.Errorf("want the cached 5, got %d", got)
 	}
 }

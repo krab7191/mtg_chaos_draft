@@ -41,21 +41,8 @@ func (h *SettingsHandler) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	clamp01 := func(v float64) float64 {
-		if v < 0 {
-			return 0
-		}
-		if v > 1 {
-			return 1
-		}
-		return v
-	}
-	clampPos := func(v float64) float64 {
-		if v < 0 {
-			return 0
-		}
-		return v
-	}
+	clamp01 := func(v float64) float64 { return min(max(v, 0), 1) }
+	clampPos := func(v float64) float64 { return max(v, 0) }
 
 	s := &db.WeightSettings{
 		PriceSensitivity:     clamp01(body.PriceSensitivity),

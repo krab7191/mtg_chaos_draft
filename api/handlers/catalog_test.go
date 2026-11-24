@@ -209,3 +209,48 @@ func TestCatalogStatus_NoneAvailable(t *testing.T) {
 		}
 	})
 }
+
+// MTGStocks' error text is quoted in the error, cut at 200 bytes.
+func TestFetchLiveCatalog_ErrorText(t *testing.T) {
+	withMockClient(500, "down for maintenance", func() {
+		if _, err := fetchLiveCatalog(); err == nil || !strings.HasSuffix(err.Error(), "500: down for maintenance") {
+			t.Errorf("short: %v", err)
+		}
+	})
+	long := strings.Repeat("x", 300)
+	withMockClient(500, long, func() {
+		if _, err := fetchLiveCatalog(); err == nil || !strings.HasSuffix(err.Error(), ": "+long[:200]) {
+			t.Errorf("long: %v", err)
+		}
+	})
+}
+
+// A $0 market price means no recent sales, like a missing one.
+func TestParseCatalog_ZeroMarketIsNoSales(t *testing.T) {
+	c, err := parseCatalog([]byte(`[{"name":"S","abbreviation":"S","date":"2020-01-01","products":[
+		{"id":1,"name":"Draft Booster Pack","type":"draft_booster","latestPrice":{"average":5,"market":0}},
+		{"id":2,"name":"Collector Booster Pack","type":"collector_booster","latestPrice":{"average":9,"market":8}}]}]`))
+	if err != nil || len(c.products) != 2 {
+		t.Fatalf("%v %+v", err, c)
+	}
+	if !c.products[0].NoSales || c.products[1].NoSales {
+		t.Errorf("no sales: %v / %v", c.products[0].NoSales, c.products[1].NoSales)
+	}
+}
+
+// A box much cheaper per pack than its loose pack: both flagged, with the
+// numbers in the wording.
+func TestFlagPriceDoubts_CheapBox(t *testing.T) {
+	pack, box := 10.0, 36.0 // $1 a pack in the box: 10% of the loose pack
+	c := &catalog{
+		products: []SearchResult{{SetCode: "S", ProductType: "Play Booster", MarketPrice: &pack}},
+		boxes:    []SearchResult{{SetCode: "S", ProductType: "Play Booster Box", PacksPerBox: 36, MarketPrice: &box}},
+	}
+	flagPriceDoubts(c)
+	if got := c.boxes[0].PriceDoubt; got != "box price ($36, $1.00 a pack) is only 10% of its single pack's ($10.00): one of the two is likely wrong" {
+		t.Errorf("box: %q", got)
+	}
+	if got := c.products[0].PriceDoubt; got != "this pack ($10.00) costs 10.0× its box's per-pack price ($1.00): one of the two is likely wrong" {
+		t.Errorf("pack: %q", got)
+	}
+}

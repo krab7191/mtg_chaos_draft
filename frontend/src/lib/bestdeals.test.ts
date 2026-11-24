@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { rank, topPicks, reasons, withLive, toCheck, type Candidate } from './bestdeals';
+import { rank, topPicks, reasons, withLive, toCheck, shippingSettings, shippingCost, packsPerOrder, type Candidate } from './bestdeals';
 import { NO_FILTERS } from './deals';
 
 const cand = (over: Partial<Candidate> = {}): Candidate => ({
@@ -56,6 +56,20 @@ describe('best deals ranking', () => {
     expect(reasons(rank([cand({ signal: 'falling', timing: 1.045 })], NO_FILTERS, ship)[0]).some(w => w.includes('+5%'))).toBe(true);
     expect(reasons(rank([cand({ signal: '', market: 10 })], NO_FILTERS, ship)[0])).toHaveLength(1); // at market, no signal: just the value
   });
+
+  it('words falling, flat and shrinking values with the right sign', () => {
+    const why = (over: Partial<Candidate>) => reasons(rank([cand({ market: 10, ...over })], NO_FILTERS, ship)[0]);
+    expect(why({ signal: 'falling', timing: 0.97 })).toContain('Price falling: typical 3-month change for that is −3%');
+    expect(why({ signal: 'stable', timing: 1 })).toContain('Price stable: typical 3-month change for that is +0%');
+    expect(why({ signal: '', evChange: -0.05 })).toContain('Contents ↓5% over 2 weeks');
+    expect(why({ signal: '', evChange: 0.01 })).toContain('Contents ↑1% over 2 weeks');
+    expect(why({ signal: '', evChange: 0.009 })).toHaveLength(1);
+  });
+
+  it('keeps picks priced above market (that filter is for listings)', () => {
+    const above = cand({ price: 20, market: 12 });
+    expect(rank([above], NO_FILTERS, ship)).toHaveLength(1);
+  });
 });
 
 describe('live CardTrader prices', () => {
@@ -75,5 +89,21 @@ describe('live CardTrader prices', () => {
     // Packs 1 and 3 have CardTrader listings; 2 only TCGplayer (nothing to check live).
     expect(toCheck(ranked, () => false)).toEqual([1, 3]);
     expect(toCheck(ranked, id => id === 1)).toEqual([3]); // 1 checked recently
+  });
+});
+
+describe('shipping settings', () => {
+  it('puts what this browser saved over the defaults', () => {
+    const defaults = { CardTrader: 5, 'Card Kingdom': 7 };
+    expect(shippingSettings(defaults, null)).toEqual({ perOrder: defaults, packsPerOrder: 3 });
+    expect(shippingSettings(defaults, '{nope')).toEqual({ perOrder: defaults, packsPerOrder: 3 });
+    expect(shippingSettings(defaults, 'null')).toEqual({ perOrder: defaults, packsPerOrder: 3 });
+    expect(shippingSettings(defaults, JSON.stringify({ perOrder: { CardTrader: 3 }, packsPerOrder: 6 })))
+      .toEqual({ perOrder: { CardTrader: 3, 'Card Kingdom': 7 }, packsPerOrder: 6 });
+  });
+
+  it('takes typed costs of $0 or more and pack counts of 1 or more', () => {
+    expect(['4.5', '0', '-1', 'x', ''].map(shippingCost)).toEqual([4.5, 0, 0, 0, 0]);
+    expect(['6', '1', '2.7', '0', '-3', 'x'].map(packsPerOrder)).toEqual([6, 1, 2, 1, 1, 1]);
   });
 });

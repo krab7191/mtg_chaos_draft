@@ -112,3 +112,21 @@ func TestContents_NoCatalog(t *testing.T) {
 		t.Errorf("no catalog: %d", rr.Code)
 	}
 }
+
+// A price of exactly 3× the contents is a premium; worthless contents give no ratio.
+func TestContents_RatioLimits(t *testing.T) {
+	evDB(t)
+	resetContents(t)
+	var b mjBooster
+	_ = json.Unmarshal([]byte(`{"boostersTotalWeight":1,"boosters":[{"weight":1,"contents":{"a":1}}],
+		"sheets":{"a":{"totalWeight":1,"cards":{"u":1}}}}`), &b)
+	h := newTestTrendsHandler(t)
+	setContents([]evPack{{id: 1, booster: b}}, map[string]cardPrice{"u": {normal: 1.5}}, nil) // pack 1: market $4.50
+	if _, got, body := getContents(t, h, "1"); got.Ratio != 3 || !got.Premium {
+		t.Errorf("exactly 3×: %s", body)
+	}
+	setContents([]evPack{{id: 1, booster: b}}, map[string]cardPrice{}, nil)
+	if _, got, body := getContents(t, h, "1"); got.Value != 0 || got.Ratio != 0 || got.Premium {
+		t.Errorf("worthless contents: %s", body)
+	}
+}

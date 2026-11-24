@@ -4,8 +4,10 @@ import (
 	"context"
 	"embed"
 	"fmt"
+	"slices"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -24,29 +26,35 @@ func New(ctx context.Context, databaseURL string) (*pgxpool.Pool, error) {
 		return nil, fmt.Errorf("create pool: %w", err)
 	}
 
-	// Retry ping for up to 30 seconds (useful when postgres is still starting)
-	for i := range pingAttempts {
-		if err = pool.Ping(ctx); err == nil {
-			break
-		}
-		if i == pingAttempts-1 {
-			pool.Close()
-			return nil, fmt.Errorf("ping db after retries: %w", err)
-		}
-		fmt.Printf("waiting for database... (%d/%d)\n", i+1, pingAttempts)
-		select {
-		case <-time.After(pingRetryDelay):
-		case <-ctx.Done():
-			pool.Close()
-			return nil, fmt.Errorf("ping db: %w", ctx.Err())
-		}
+	if err := waitForDB(ctx, pool); err != nil {
+		pool.Close()
+		return nil, err
 	}
-
 	if err := runMigrations(ctx, pool); err != nil {
 		pool.Close()
 		return nil, fmt.Errorf("run migrations: %w", err)
 	}
 	return pool, nil
+}
+
+// waitForDB pings until Postgres answers, pingAttempts times pingRetryDelay
+// apart (useful when it is still starting).
+func waitForDB(ctx context.Context, pool *pgxpool.Pool) error {
+	for i := 1; ; i++ {
+		err := pool.Ping(ctx)
+		if err == nil {
+			return nil
+		}
+		if i == pingAttempts {
+			return fmt.Errorf("ping db after retries: %w", err)
+		}
+		fmt.Printf("waiting for database... (%d/%d)\n", i, pingAttempts)
+		select {
+		case <-time.After(pingRetryDelay):
+		case <-ctx.Done():
+			return fmt.Errorf("ping db: %w", ctx.Err())
+		}
+	}
 }
 
 func runMigrations(ctx context.Context, pool *pgxpool.Pool) error {
@@ -63,29 +71,35 @@ func runMigrations(ctx context.Context, pool *pgxpool.Pool) error {
 	if err != nil {
 		return err
 	}
-	for _, entry := range entries {
-		var count int
-		if err := pool.QueryRow(ctx,
-			`SELECT COUNT(*) FROM schema_migrations WHERE filename = $1`, entry.Name(),
-		).Scan(&count); err != nil {
-			return fmt.Errorf("check migration %s: %w", entry.Name(), err)
-		}
-		if count > 0 {
-			continue
-		}
-		sql, err := migrations.ReadFile("migrations/" + entry.Name())
-		if err != nil {
-			return err
-		}
-		if _, err := pool.Exec(ctx, string(sql)); err != nil {
-			return fmt.Errorf("migration %s: %w", entry.Name(), err)
-		}
-		if _, err := pool.Exec(ctx,
-			`INSERT INTO schema_migrations (filename) VALUES ($1)`, entry.Name(),
-		); err != nil {
-			return fmt.Errorf("record migration %s: %w", entry.Name(), err)
-		}
-		fmt.Printf("applied migration %s\n", entry.Name())
+	rows, err := pool.Query(ctx, `SELECT filename FROM schema_migrations`)
+	if err != nil {
+		return fmt.Errorf("check migrations: %w", err)
 	}
+	done, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return fmt.Errorf("check migrations: %w", err)
+	}
+	for _, entry := range entries {
+		if !slices.Contains(done, entry.Name()) {
+			if err := applyMigration(ctx, pool, entry.Name()); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func applyMigration(ctx context.Context, pool *pgxpool.Pool, name string) error {
+	sql, err := migrations.ReadFile("migrations/" + name)
+	if err != nil {
+		return err
+	}
+	if _, err := pool.Exec(ctx, string(sql)); err != nil {
+		return fmt.Errorf("migration %s: %w", name, err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO schema_migrations (filename) VALUES ($1)`, name); err != nil {
+		return fmt.Errorf("record migration %s: %w", name, err)
+	}
+	fmt.Printf("applied migration %s\n", name)
 	return nil
 }

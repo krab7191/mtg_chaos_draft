@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"maps"
 	"math"
 	"net/http"
 	"net/http/httptest"
@@ -169,6 +170,131 @@ func TestSummarize_Edges(t *testing.T) {
 	}
 }
 
+// The usual price is the median of exactly [last-194d, last-14d), and needs
+// dipMinPoints prices there. With price = day number the medians say which
+// days were counted.
+func TestUsualPrice_Window(t *testing.T) {
+	days := make([]float64, 200)
+	for i := range days {
+		days[i] = float64(i)
+	}
+	usual, week, ok := usualPrice(series("2025-01-01", days...))
+	if !ok || usual != 94.5 || week != 196 { // days 5..184; days 193..199
+		t.Errorf("usual %v week %v ok %v", usual, week, ok)
+	}
+	if _, _, ok := usualPrice(nil); ok {
+		t.Error("no history: not ok")
+	}
+	// Exactly dipMinPoints prices in the span is enough; one fewer isn't.
+	span := func(n int) []db.PricePoint {
+		pts := series("2025-01-01", repeat(10, n)...)
+		return append(pts, db.PricePoint{Day: pts[len(pts)-1].Day.AddDate(0, 0, dipUsualGap+1), Price: 9})
+	}
+	if _, _, ok := usualPrice(span(dipMinPoints)); !ok {
+		t.Error("exactly dipMinPoints prices: want ok")
+	}
+	if _, _, ok := usualPrice(span(dipMinPoints - 1)); ok {
+		t.Error("one short of dipMinPoints: want not ok")
+	}
+}
+
+// Dips are judged from dipMinAge days after release, not before.
+func TestSummarize_DipAge(t *testing.T) {
+	today := day("2026-01-01")
+	pts := series("2025-06-01", append(repeat(10, 200), repeat(8, 15)...)...)
+	for _, tc := range []struct {
+		age  int
+		want bool
+	}{{dipMinAge, true}, {dipMinAge - 1, false}} {
+		rel := today.AddDate(0, 0, -tc.age)
+		tr := summarize(pts, &rel, today, defaultFloorRules["regular"])
+		if (tr.Usual != nil) != tc.want {
+			t.Errorf("%d days old: usual %v, want judged %v", tc.age, tr.Usual, tc.want)
+		}
+	}
+	rel := today.AddDate(0, 0, -dipMinAge)
+	if tr := summarize(pts, &rel, today, defaultFloorRules["regular"]); tr.Usual == nil || *tr.Usual != 10 || !tr.Dip {
+		t.Errorf("$8 against a usual $10 is a dip: %+v", tr)
+	}
+}
+
+// Sparkline: weekly prices rounded to cents, ending with the last price; a
+// zero price never yields an infinite change.
+func TestSummarize_SparkAndChanges(t *testing.T) {
+	tr := summarize(series("2025-12-01", 4.567, 1, 1, 1, 1, 1, 1, 5.555, 1, 7), nil, day("2026-01-01"), defaultFloorRules["regular"])
+	if !slices.Equal(tr.Spark, []float64{4.57, 5.56, 7}) {
+		t.Errorf("spark: %v", tr.Spark)
+	}
+	tr = summarize(series("2025-12-01", 3, 3, 3, 3, 3, 3, 3, 3), nil, day("2026-01-01"), defaultFloorRules["regular"])
+	if !slices.Equal(tr.Spark, []float64{3, 3}) {
+		t.Errorf("spark ending on a weekly step: %v", tr.Spark)
+	}
+	pts := series("2024-12-01", repeat(5, 401)...) // through 2026-01-05
+	pts[len(pts)-31].Price = 0                     // 30 days before the last
+	pts[len(pts)-366].Price = 0                    // a year before the last
+	tr = summarize(pts, nil, day("2026-01-05"), defaultFloorRules["regular"])
+	if tr.Change30 != nil || tr.Change365 != nil {
+		t.Errorf("a $0 price can't be compared with: %v %v", tr.Change30, tr.Change365)
+	}
+}
+
+// newLow needs 21 prices across newLowMinDays; weekly prices are enough.
+// (Lows are 7-price medians, so the last four prices drop.)
+func TestNewLow_MinimumHistory(t *testing.T) {
+	weekly := func(n int) []db.PricePoint {
+		var pts []db.PricePoint
+		for i := range n {
+			price := 10.0
+			if i >= n-4 {
+				price = 5
+			}
+			pts = append(pts, db.PricePoint{Day: day("2025-01-01").AddDate(0, 0, 7*i), Price: price})
+		}
+		return pts
+	}
+	if low, prev := newLow(weekly(21)); !low || prev != 10 {
+		t.Errorf("21 weekly prices, last one halved: %v %v", low, prev)
+	}
+	if low, _ := newLow(weekly(20)); low {
+		t.Error("20 prices: too few")
+	}
+}
+
+// A drop alert fires exactly at its threshold.
+func TestAlertsFor_DropAtThreshold(t *testing.T) {
+	drop := 0.3
+	alerts := alertsFor(&Trend{DropFromRelease: 0.3}, &db.Watch{DropAlert: &drop}, 0)
+	if !slices.Contains(alerts, AlertDrop) {
+		t.Errorf("at the threshold: %v", alerts)
+	}
+}
+
+// years must be 1–30; anything else is the default 2.
+func TestTrendsList_YearsRange(t *testing.T) {
+	trendsDB(t)
+	const sets = `[
+	  {"name": "Recent", "abbreviation": "REC", "date": "2023-06-01", "products": [{"id": 1, "name": "Draft Booster Pack", "type": "draft_booster", "latestPrice": {"average": 4, "market": 4}}]},
+	  {"name": "Old", "abbreviation": "OLD", "date": "2000-01-01", "products": [{"id": 2, "name": "Draft Booster Pack", "type": "draft_booster", "latestPrice": {"average": 4, "market": 4}}]}
+	]`
+	count := func(q string) int {
+		rr := httptest.NewRecorder()
+		withMockClient(200, sets, func() {
+			newTestTrendsHandler(t).List(rr, httptest.NewRequest(http.MethodGet, "/api/trends?years="+q, nil))
+		})
+		var resp trendsResponse
+		_ = json.NewDecoder(rr.Body).Decode(&resp)
+		return len(resp.Products)
+	}
+	if n := count("30"); n != 2 {
+		t.Errorf("30 years: %d", n)
+	}
+	for _, q := range []string{"0", "31", "-1"} {
+		if n := count(q); n != 1 {
+			t.Errorf("years=%s should be the default 2 (1 product), got %d", q, n)
+		}
+	}
+}
+
 func TestAlertsFor(t *testing.T) {
 	drop := 0.3
 	floor := &Trend{Signal: SignalFloor, DropFromRelease: 0.35}
@@ -231,17 +357,25 @@ func TestFetchHistory(t *testing.T) {
 }
 
 // fakeMTGStocks serves the catalog and a history for every product.
-type fakeMTGStocks struct{ history string }
+// fakeMTGStocks serves the catalog, price histories and product pages
+// (TCGplayer links); noLinks makes the product pages fail.
+type fakeMTGStocks struct {
+	history string
+	noLinks bool
+}
 
 func (f fakeMTGStocks) RoundTrip(r *http.Request) (*http.Response, error) {
-	body := fakeSetsJSON
+	body, status := fakeSetsJSON, 200
 	switch {
 	case strings.HasSuffix(r.URL.Path, "/prices"):
 		body = f.history
 	case strings.HasPrefix(r.URL.Path, "/sealed/"): // one product (its TCGplayer link)
 		body = `{"id":1,"tcgUrl":"https://www.tcgplayer.com/product/5/pack"}`
+		if f.noLinks {
+			status = http.StatusInternalServerError
+		}
 	}
-	return (&stubTransport{statusCode: 200, body: body}).RoundTrip(r)
+	return (&stubTransport{statusCode: status, body: body}).RoundTrip(r)
 }
 
 func trendsDB(t *testing.T) context.Context {
@@ -261,9 +395,11 @@ func TestBackfillPriceHistory(t *testing.T) {
 	backfillDelay = time.Millisecond
 	t.Cleanup(func() { backfillDelay = orig })
 
+	// Pack 1 is already done: skipped, and the rest still fetched.
+	_ = db.StoreHistory(ctx, pool, 1, series("2025-01-01", 4))
 	withTransport(fakeMTGStocks{history: `{"market":[[1767225600000,5.5]]}`}, func() {
 		n, err := BackfillPriceHistory(ctx, pool)
-		if err != nil || n != 3 {
+		if err != nil || n != 2 {
 			t.Fatalf("first run: %d %v", n, err)
 		}
 		// Everything is done now: a second run fetches nothing.
@@ -275,6 +411,20 @@ func TestBackfillPriceHistory(t *testing.T) {
 	if len(hist) != 3 {
 		t.Errorf("want history for 3 products, got %v", hist)
 	}
+}
+
+// Histories done but TCGplayer links failing: the run reports the failure.
+func TestBackfillPriceHistory_LinkFailureIsReported(t *testing.T) {
+	ctx := trendsDB(t)
+	pool := testhelper.Pool(t)
+	orig := backfillDelay
+	backfillDelay = 0
+	t.Cleanup(func() { backfillDelay = orig })
+	withTransport(fakeMTGStocks{history: `{"market":[[1767225600000,5.5]]}`, noLinks: true}, func() {
+		if n, err := BackfillPriceHistory(ctx, pool); n != 3 || err == nil {
+			t.Errorf("want 3 histories and the link error, got %d %v", n, err)
+		}
+	})
 }
 
 func TestBackfillPriceHistory_StopsWhenMTGStocksFails(t *testing.T) {
@@ -327,6 +477,9 @@ func TestRecordDailyPrices(t *testing.T) {
 	c, _ := parseCatalog([]byte(fakeSetsJSON))
 	c.fetchedAt, c.source = day("2026-11-18").Add(15*time.Hour), "upload"
 	recordDailyPrices(ctx, pool, c) // uploaded snapshots aren't today's prices
+	if hist, _ := db.PriceHistory(ctx, pool, []int{1, 2, 4}, time.Time{}); len(hist) != 0 {
+		t.Errorf("an uploaded catalog recorded prices: %+v", hist)
+	}
 	c.source = "live"
 	recordDailyPrices(ctx, pool, c)
 	recordDailyPrices(ctx, closedPool(t), c) // a failure is only logged
@@ -391,8 +544,18 @@ func TestTrendsList(t *testing.T) {
 	if watched.Stock != 3 {
 		t.Errorf("stock of the watched pack: want 3, got %d", watched.Stock)
 	}
-	if all := get("/api/trends?years=junk"); len(all.Products) != 3 {
+	all := get("/api/trends?years=junk")
+	if len(all.Products) != 3 {
 		t.Errorf("default 2 years should include both sets, got %d", len(all.Products))
+	} else if all.Products[0].ReleasedAt != "2023-01-01" || all.Products[2].ReleasedAt != "2022-06-01" {
+		t.Errorf("newest first: %s … %s", all.Products[0].ReleasedAt, all.Products[2].ReleasedAt)
+	}
+	// 30 years is the most allowed; more falls back to the default 2.
+	if n := len(get("/api/trends?years=30").Products); n != 3 {
+		t.Errorf("30 years: %d products", n)
+	}
+	if n := len(get("/api/trends?years=31").Products); n != 3 {
+		t.Errorf("31 years (default): %d products", n)
 	}
 
 	// A watched product older than the window still shows (it alerts the
@@ -408,6 +571,47 @@ func TestTrendsList(t *testing.T) {
 	}
 	if len(resp.Products) != 3 || old == nil || old.Trend == nil || old.Trend.ReleasePrice != 10 || len(old.Alerts) == 0 {
 		t.Fatalf("old watched row: %d products, %+v", len(resp.Products), old)
+	}
+}
+
+// MTGStocks lists some sets with no date. Ones missingReleaseDates doesn't
+// cover can't be placed in the year window, so they always show rather than
+// never.
+func TestTrendsList_UndatedSetShows(t *testing.T) {
+	ctx := trendsDB(t)
+	pool := testhelper.Pool(t)
+	const sets = `[
+	  {"name": "Old Set", "abbreviation": "OLD", "date": "2010-01-01", "products": [
+	    {"id": 50, "name": "Old Draft Booster Pack", "type": "draft_booster", "latestPrice": {"average": 4, "market": 4}}
+	  ]},
+	  {"name": "Undated Set", "abbreviation": "UND", "products": [
+	    {"id": 13300, "name": "Booster Pack", "type": "booster", "latestPrice": {"average": 30, "market": 27.92}},
+	    {"id": 13301, "name": "Booster Display", "type": "boosterbox", "latestPrice": {"average": 512.45, "market": 468.63}}
+	  ]}
+	]`
+	_ = db.StoreHistory(ctx, pool, 13300, series("2023-10-01", repeat(28, 90)...))
+
+	rr := httptest.NewRecorder()
+	withMockClient(200, sets, func() {
+		newTestTrendsHandler(t).List(rr, httptest.NewRequest(http.MethodGet, "/api/trends?years=1", nil))
+	})
+	if rr.Code != http.StatusOK {
+		t.Fatalf("%d %s", rr.Code, rr.Body)
+	}
+	var resp trendsResponse
+	if err := json.NewDecoder(rr.Body).Decode(&resp); err != nil {
+		t.Fatal(err)
+	}
+	got := map[int]trendRow{}
+	for _, r := range resp.Products {
+		got[r.MTGStocksID] = r
+	}
+	pack, ok := got[13300]
+	if !ok || got[13301].MTGStocksID == 0 || len(got) != 2 {
+		t.Fatalf("want the undated pack and box only (old dated set is outside the window), got %v", slices.Collect(maps.Keys(got)))
+	}
+	if pack.Trend == nil || pack.Trend.Current != 28 || pack.Trend.Released != nil {
+		t.Errorf("undated pack should still get a trend from its history, without a release date: %+v", pack.Trend)
 	}
 }
 
@@ -451,6 +655,8 @@ func TestTrendsHistoryAndWatch(t *testing.T) {
 		`{"watch":false}`:                 204,
 		`{"watch":true,"dropAlert":1.5}`:  400,
 		`{"watch":true,"dropAlert":0}`:    400,
+		`{"watch":true,"dropAlert":1}`:    400,
+		`{"watch":true,"dropAlert":0.99}`: 204,
 		`nope`:                            400,
 	} {
 		if rr := call(h.SetWatch, "7", body); rr.Code != want {
@@ -498,7 +704,20 @@ func TestTrendsSetWatchMany(t *testing.T) {
 	if w, _ := db.ListWatches(ctx, pool); len(w) != 1 {
 		t.Errorf("after unwatch: %v", w)
 	}
-	for _, bad := range []string{`nope`, `{"ids":[],"watch":true}`} {
+	ids := func(n int) string {
+		b, _ := json.Marshal(map[string]any{"ids": slices.Collect(func(yield func(int) bool) {
+			for i := range n {
+				if !yield(i + 1000) {
+					return
+				}
+			}
+		}), "watch": true})
+		return string(b)
+	}
+	if code := put(h, ids(2000)); code != 204 {
+		t.Errorf("2000 ids (the most): %d", code)
+	}
+	for _, bad := range []string{`nope`, `{"ids":[],"watch":true}`, ids(2001)} {
 		if code := put(h, bad); code != 400 {
 			t.Errorf("%s: want 400, got %d", bad, code)
 		}
@@ -521,6 +740,7 @@ func TestPackKindAndStock(t *testing.T) {
 		{SetName: "Bloomburrow", SetCode: "BLB", ProductType: "Play Booster", Quantity: 7},
 		{SetName: "Bloomburrow", SetCode: "BLB", ProductType: "Sleeved Play Booster", Quantity: 1},
 		{SetName: "Old Set", ProductType: "Booster Pack", Quantity: 4},
+		{SetName: "Old Set", ProductType: "Booster Pack", Quantity: 2}, // e.g. another language
 	})
 	cases := []struct {
 		p    SearchResult
@@ -529,7 +749,8 @@ func TestPackKindAndStock(t *testing.T) {
 		{SearchResult{SetName: "Bloomburrow", SetCode: "BLB", ProductType: "Play Booster Box"}, 8},
 		{SearchResult{SetName: "Bloomburrow", SetCode: "blb", ProductType: "Play Booster"}, 8},
 		{SearchResult{SetName: "Bloomburrow", SetCode: "BLB", ProductType: "Collector Booster Box"}, 0},
-		{SearchResult{SetName: "Old Set", SetCode: "OLD", ProductType: "Booster Box"}, 4}, // matched by name
+		{SearchResult{SetName: "Old Set", SetCode: "OLD", ProductType: "Booster Box"}, 6},               // matched by name
+		{SearchResult{SetName: "Bloomburrow (Retail)", SetCode: "BLB", ProductType: "Play Booster"}, 8}, // by code
 	}
 	for _, tc := range cases {
 		if got := idx.of(tc.p); got != tc.want {
@@ -737,6 +958,25 @@ func TestCheapest(t *testing.T) {
 }
 
 // A product whose price looks wrong raises no alerts, even when watched.
+// Cheapest lists single packs with a price: no boxes, no unpriced packs.
+func TestCheapest_OnlyPricedPacks(t *testing.T) {
+	trendsDB(t)
+	const sets = `[{"name": "Set", "abbreviation": "SET", "date": "2020-01-01", "products": [
+	  {"id": 1, "name": "Booster Display", "type": "boosterbox", "latestPrice": {"average": 90, "market": 90}},
+	  {"id": 2, "name": "Draft Booster Pack", "type": "draft_booster", "latestPrice": null},
+	  {"id": 3, "name": "Collector Booster Pack", "type": "collector_booster", "latestPrice": {"average": 20, "market": 20}}
+	]}]`
+	rr := httptest.NewRecorder()
+	withMockClient(200, sets, func() {
+		newTestTrendsHandler(t).Cheapest(rr, httptest.NewRequest(http.MethodGet, "/api/cheapest/trends", nil))
+	})
+	var resp struct{ Products []trendRow }
+	_ = json.NewDecoder(rr.Body).Decode(&resp)
+	if rr.Code != 200 || len(resp.Products) != 1 || resp.Products[0].MTGStocksID != 3 {
+		t.Errorf("want only the priced collector pack: %d %+v", rr.Code, resp.Products)
+	}
+}
+
 func TestRows_DoubtfulPricesRaiseNoAlerts(t *testing.T) {
 	ctx := trendsDB(t)
 	pool := testhelper.Pool(t)

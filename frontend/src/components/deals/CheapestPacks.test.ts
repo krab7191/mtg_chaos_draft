@@ -115,3 +115,85 @@ describe('CheapestPacks', () => {
     await waitFor(() => expect(failed.container.textContent).toContain("aren't available right now"));
   });
 });
+
+describe('CheapestPacks, details', () => {
+  const text = (el: Element | null | undefined) => el?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+  const loads = (f: ReturnType<typeof mount>['fetchMock']) => f.mock.calls.map(c => String(c[0])).filter(u => u.startsWith('/api/cheapest/trends'));
+
+  it('shows a spinner, then the packs numbered, with the watched ones ticked', async () => {
+    const { container } = mount([row(1, { watch: { mtgstocksId: 1, dropAlert: null } }), row(2)]);
+    expect(text(container)).toContain('Loading the cheapest packs…');
+    await waitFor(() => expect(names(container)).toHaveLength(2));
+    expect(Array.from(container.querySelectorAll('tbody > tr > td:first-child')).map(text)).toEqual(['1', '2']);
+    expect(text(container.querySelector('.cheapest__sub'))).toMatch(/^The 2 cheapest draftable packs .* dips 15%\+ under its usual price/);
+    const boxes = Array.from(container.querySelectorAll<HTMLInputElement>('tbody .watch input'));
+    expect(boxes.map(b => b.checked)).toEqual([true, false]);
+  });
+
+  it('says so when it could not load', async () => {
+    const err = vi.spyOn(toast, 'error').mockImplementation(() => 0);
+    const { container } = mount(null);
+    await waitFor(() => expect(text(container)).toContain("The cheapest packs aren't available right now."));
+    expect(err).toHaveBeenCalledWith("Couldn't load the cheapest packs: down");
+  });
+
+  it('fills a row: release year and age, alerts, dashes without history', async () => {
+    const alerting = row(1, { watch: { mtgstocksId: 1, dropAlert: null }, alerts: ['dip', 'new_low'], trend: trend({ newLow: true, prevLow: 4.5 }) });
+    const { container } = mount([alerting, row(2, { trend: null })]);
+    await waitFor(() => expect(names(container)).toHaveLength(2));
+    const sub = text(container.querySelector('#cheap-1 .sub'));
+    expect(sub).toMatch(/^Booster Pack · 2013 · \d+\.\d yr$/);
+    expect(text(container.querySelector('#cheap-1 .alert-note'))).toBe('$4.00, 20% under its usual $5.00; new low at $4.00, below its previous low of $4.50');
+    expect(container.querySelector('#cheap-2 .alert-note')).toBeNull();
+    const cells = Array.from(container.querySelectorAll('#cheap-2 > td')).map(text);
+    expect(cells.slice(3, 5)).toEqual(['—', '—']);
+    expect(Array.from(container.querySelectorAll('#cheap-1 > td')).map(text)[4]).toBe('−5%');
+  });
+
+  it('filters by release date without reloading the page, or shows every set', async () => {
+    const { container, fetchMock } = mount([row(1)], { canEdit: true, before: '2015-01-01' });
+    await waitFor(() => expect(names(container)).toHaveLength(1));
+    const form = container.querySelector('form.filter')!;
+    let notPrevented = true;
+    await act(async () => { notPrevented = await fireEvent.submit(form); });
+    expect(notPrevented).toBe(false);
+    await waitFor(() => expect(loads(fetchMock)).toEqual(['/api/cheapest/trends?before=2015-01-01', '/api/cheapest/trends?before=2015-01-01']));
+    await act(() => fireEvent.click(button(container, 'All sets')));
+    await waitFor(() => expect(loads(fetchMock).at(-1)).toBe('/api/cheapest/trends'));
+    expect(button(container, 'All sets')).toBeUndefined();
+  });
+
+  it('loads a chart once, and closing it loads nothing', async () => {
+    const { container, fetchMock } = mount([row(1)]);
+    await waitFor(() => expect(names(container)).toHaveLength(1));
+    const link = container.querySelector('#cheap-1 .link') as HTMLButtonElement;
+    const histories = () => fetchMock.mock.calls.filter(c => String(c[0]).endsWith('/history')).length;
+    await act(() => fireEvent.click(link));
+    await waitFor(() => expect(histories()).toBe(1));
+    expect(link.getAttribute('aria-expanded')).toBe('true');
+    await act(() => fireEvent.click(link)); // close
+    expect(link.getAttribute('aria-expanded')).toBe('false');
+    await act(() => fireEvent.click(link));
+    expect(histories()).toBe(1);
+  });
+
+  it('watches with the right request and message, quietly unwatches, and says why it failed', async () => {
+    const show = vi.spyOn(toast, 'show');
+    const { container, fetchMock } = mount([row(1)]);
+    await waitFor(() => expect(names(container)).toHaveLength(1));
+    const box = container.querySelector('tbody .watch input') as HTMLInputElement;
+    await act(() => fireEvent.click(box));
+    await waitFor(() => expect(show).toHaveBeenCalledWith("Watching Set 1 Booster Pack: you'll get an alert when it's 15%+ under its usual price or a store lists it well under market", 'success'));
+    const put = fetchMock.mock.calls.find(c => String(c[0]) === '/api/trends/1/watch')! as unknown as [string, RequestInit];
+    expect([put[1].method, JSON.parse(put[1].body as string)]).toEqual(['PUT', { watch: true, dropAlert: null }]);
+    await act(() => fireEvent.click(box));
+    await waitFor(() => expect(box.checked).toBe(false));
+    expect(show).toHaveBeenCalledTimes(1);
+
+    const err = vi.spyOn(toast, 'error').mockImplementation(() => 0);
+    const failing = mount([row(5)], { canEdit: true }, false);
+    await waitFor(() => expect(names(failing.container)).toHaveLength(1));
+    await act(() => fireEvent.click(failing.container.querySelector('tbody .watch input')!));
+    await waitFor(() => expect(err).toHaveBeenCalledWith(expect.stringMatching(/^Couldn't update the watch/)));
+  });
+});

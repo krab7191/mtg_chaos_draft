@@ -62,6 +62,45 @@ func TestNew_FreshDatabaseAppliesEveryMigration(t *testing.T) {
 	}
 }
 
+// A database migrated before newer migrations existed gets just the new ones.
+func TestRunMigrations_AppliesOnlyNewOnes(t *testing.T) {
+	base := os.Getenv("DATABASE_URL")
+	admin, err := pgxpool.New(context.Background(), base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer admin.Close()
+	name := fmt.Sprintf("mtg_partial_%d", time.Now().UnixNano())
+	if _, err := admin.Exec(context.Background(), "CREATE DATABASE "+name); err != nil {
+		t.Skipf("cannot create database: %v", err)
+	}
+	t.Cleanup(func() { _, _ = admin.Exec(context.Background(), "DROP DATABASE IF EXISTS "+name+" WITH (FORCE)") })
+	u, _ := url.Parse(base)
+	u.Path = "/" + name
+	pool, err := pgxpool.New(context.Background(), u.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+
+	entries, _ := migrations.ReadDir("migrations")
+	ctx := context.Background()
+	if _, err := pool.Exec(ctx, `CREATE TABLE schema_migrations (filename TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`); err != nil {
+		t.Fatal(err)
+	}
+	if err := applyMigration(ctx, pool, entries[0].Name()); err != nil {
+		t.Fatal(err)
+	}
+	if err := runMigrations(ctx, pool); err != nil {
+		t.Fatalf("the rest: %v", err)
+	}
+	var applied int
+	_ = pool.QueryRow(ctx, `SELECT COUNT(*) FROM schema_migrations`).Scan(&applied)
+	if applied != len(entries) {
+		t.Errorf("want %d migrations applied, got %d", len(entries), applied)
+	}
+}
+
 func TestNew_InvalidURL(t *testing.T) {
 	if _, err := New(context.Background(), "::not a url"); err == nil || !strings.Contains(err.Error(), "create pool") {
 		t.Errorf("want create pool error, got %v", err)

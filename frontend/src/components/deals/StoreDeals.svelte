@@ -6,7 +6,7 @@
   import { toast } from '../../lib/toast.svelte';
   import { money, pct, valueTone } from '../../lib/trends';
   import {
-    filterOffers, applyFilters, groupByPack, searchLinks, languageLabel, checkedAgo,
+    filterOffers, applyFilters, groupByPack, searchLinks, languageLabel, checkedAgo, discountText, listingName,
     type OffersResponse, type OfferView, type StoreOffer,
   } from '../../lib/deals';
   import { filters, setShowOver } from '../../lib/filters.svelte';
@@ -40,15 +40,12 @@
   const shown = $derived(showAll ? groups : groups.slice(0, PAGE));
   const dealCount = $derived(groupByPack(filterOffers(filtered, 'deals')).length);
   const year = (iso: string) => iso.slice(0, 4);
-  const packName = (o: StoreOffer) => (o.productType === 'Booster Pack' ? 'Booster Pack' : o.productType);
-  /** The store's own name for it (CardTrader titles carry " · language · ships from …"). */
-  const listingName = (o: StoreOffer) => (o.title ? o.title.split(' · ')[0].replace(/^Magic the Gathering:\s*/i, '') : `${o.setName} ${packName(o)}`);
 
   async function setWatch(o: StoreOffer, watch: boolean) {
     const ok = await send(`/api/trends/${o.mtgstocksId}/watch`, 'PUT', { watch, dropAlert: null }, "Couldn't update the watch");
     if (!ok) return;
     markWatched(o.mtgstocksId, watch);
-    if (watch) toast.show(`Watching ${o.setName} ${packName(o)}: you'll get an alert when a store lists it ${pct(-(data?.dealDiscount ?? 0.15))} or more under market`, 'success');
+    if (watch) toast.show(`Watching ${o.setName} ${o.productType}: you'll get an alert when a store lists it ${pct(-(data?.dealDiscount ?? 0.15))} or more under market`, 'success');
   }
 </script>
 
@@ -105,7 +102,7 @@
                   <!-- What the store calls it, then what it's priced against, so a wrong match shows. -->
                   {listingName(o)}
                   {#if languageLabel(o.language)}<span class="lang">{languageLabel(o.language)}</span>{/if}
-                  <span class="sub">priced as MTGStocks' {o.setName} {packName(o)} · {year(o.releasedAt)}</span>
+                  <span class="sub">priced as MTGStocks' {o.setName} {o.productType} · {year(o.releasedAt)}</span>
                   {#if g.others.length > 0}
                     <button type="button" class="more" aria-expanded={openGroup === o.mtgstocksId}
                       onclick={() => (openGroup = openGroup === o.mtgstocksId ? null : o.mtgstocksId)}>
@@ -117,7 +114,7 @@
                           <li>
                             <a href={x.url} target="_blank" rel="noopener noreferrer">{x.store}</a>
                             {#if languageLabel(x.language)}<span class="lang">{languageLabel(x.language)}</span>{/if}
-                            {money(x.price)} · {x.discount > 0 ? `${Math.round(x.discount * 100)}% under` : x.discount < 0 ? `${Math.round(-x.discount * 100)}% over` : 'at market'}{x.available ? '' : ' · sold out'}
+                            {money(x.price)} · {discountText(x.discount)}{x.available ? '' : ' · sold out'}
                           </li>
                         {/each}
                       </ul>
@@ -140,7 +137,7 @@
                 </td>
                 <td class="num">{money(o.marketPrice)}</td>
                 <td class="num">
-                  {o.discount > 0 ? `${Math.round(o.discount * 100)}% under` : o.discount < 0 ? `${Math.round(-o.discount * 100)}% over` : 'at market'}
+                  {discountText(o.discount)}
                   {#if o.suspicious}<span class="contents-note doubt" title="An English pack this far under market is more often a mislisting or a market price that's off than a bargain">⚠ unusually cheap, check it</span>{/if}
                 </td>
                 {#if canEdit}
@@ -151,7 +148,7 @@
                         await setWatch(o, box.checked);
                         box.checked = watched.has(o.mtgstocksId);
                       }} />
-                      <span class="sr-only">Watch {o.setName} {packName(o)}</span>
+                      <span class="sr-only">Watch {o.setName} {o.productType}</span>
                     </label>
                   </td>
                 {/if}

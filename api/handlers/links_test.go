@@ -50,16 +50,20 @@ func TestBackfillTCGLinks(t *testing.T) {
 	c, _ := parseCatalog([]byte(fakeSetsJSON)) // packs 1, 2, 4
 
 	body := `{"id":1,"tcgUrl":"https://partner.tcgplayer.com/a?u=https%3A%2F%2Fwww.tcgplayer.com%2Fproduct%2F9%2Fpack&subId2=sealed"}`
+	// Pack 1 already has its link: skipped, and the packs after it fetched.
+	tcgLinksMu.Lock()
+	tcgLinks[1] = "https://www.tcgplayer.com/product/1"
+	tcgLinksMu.Unlock()
 	withMockClient(200, body, func() {
-		if n, err := backfillTCGLinks(ctx, pool, c); n != 3 || err != nil {
+		if n, err := backfillTCGLinks(ctx, pool, c); n != 2 || err != nil {
 			t.Fatalf("first run: %d %v", n, err)
 		}
 		if n, _ := backfillTCGLinks(ctx, pool, c); n != 0 {
 			t.Errorf("second run should fetch nothing, got %d", n)
 		}
 	})
-	if tcgLink(1) != "https://www.tcgplayer.com/product/9/pack" {
-		t.Errorf("link: %q", tcgLink(1))
+	if tcgLink(2) != "https://www.tcgplayer.com/product/9/pack" || tcgLink(1) != "https://www.tcgplayer.com/product/1" {
+		t.Errorf("links: %q %q", tcgLink(2), tcgLink(1))
 	}
 	// Stored, so a restart loads them without asking again.
 	tcgLinksMu.Lock()

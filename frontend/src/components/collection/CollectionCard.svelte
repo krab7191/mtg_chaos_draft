@@ -12,7 +12,7 @@
 <div class="set-group">
   <div class="set-group__header">
     <span class="set-group__name">{setName}</span>
-    {#if packs[0]?.setCode}
+    {#if packs[0].setCode}
       <span class="set-group__code">({packs[0].setCode})</span>
     {/if}
   </div>

@@ -181,6 +181,10 @@ func TestSaleHandler_SetDraftCollected(t *testing.T) {
 	if len(list) != 1 || list[0].Proceeds != 6 || list[0].MarketValue == nil || *list[0].MarketValue != 10 {
 		t.Errorf("unexpected: %+v", list)
 	}
+	// Collecting nothing (everyone kept their cards) is a valid amount.
+	if rr := put(itoa(draft.ID), map[string]any{"amount": 0}); rr.Code != http.StatusOK {
+		t.Errorf("$0 collected: want 200, got %d — %s", rr.Code, rr.Body)
+	}
 
 	for name, tc := range map[string]struct {
 		id   string

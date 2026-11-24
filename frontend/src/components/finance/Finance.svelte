@@ -7,11 +7,8 @@
   import PurchaseEdit from './PurchaseEdit.svelte';
   import SaleEdit from './SaleEdit.svelte';
   import DraftEdit from './DraftEdit.svelte';
-  import { packCost, discount, verdict, formatDiscount, formatReturn, byNewest, type Purchase } from '../../lib/purchases';
-  import {
-    portfolio, activity, sortHoldings, nextHoldingSort, parseHoldingSort,
-    type Disposal, type HoldingSort, type HoldingSortKey,
-  } from '../../lib/portfolio';
+  import { packCost, discount, verdict, formatDiscount, formatReturn, type Purchase } from '../../lib/purchases';
+  import { portfolio, activity, sortHoldings, nextHoldingSort, parseHoldingSort, type Disposal, type HoldingSort, type HoldingSortKey, money, signed, tone, packsLabel } from '../../lib/portfolio';
 
   interface Pack {
     id: number;
@@ -65,18 +62,19 @@
   // ── Keep stock in step with sales (for the sale form's limits) ──
   function moveStock(packId: number, delta: number) {
     const p = packs.find(x => x.id === packId);
+    // Stryker disable next-line ConditionalExpression: every pack moved is in packs (new ones are added first)
     if (p) p.quantity = Math.max(0, p.quantity + delta);
   }
 
   function onPurchase(p: Purchase, addedToStock: boolean) {
-    purchases = [p, ...purchases].sort(byNewest);
+    purchases = [p, ...purchases]; // activity() and portfolio() order by date
     if (addedToStock) moveStock(p.packId, p.quantity);
   }
   function onPackAdded(p: Pack) {
     if (!packs.some(x => x.id === p.id)) packs = [...packs, p];
   }
   function onPurchaseSaved(p: Purchase) {
-    purchases = purchases.map(x => (x.id === p.id ? p : x)).sort(byNewest);
+    purchases = purchases.map(x => (x.id === p.id ? p : x));
     editing = null;
   }
   function onSale(d: Disposal) {
@@ -85,6 +83,7 @@
   }
   function onSaleSaved(d: Disposal) {
     const before = disposals.find(x => x.id === d.id);
+    // Stryker disable next-line ConditionalExpression: an edited sale is always in disposals
     if (before) moveStock(d.packId, before.quantity - d.quantity);
     disposals = disposals.map(x => (x.id === d.id ? d : x));
     editing = null;
@@ -111,11 +110,6 @@
     }, undefined, 'Undo sale');
   }
 
-  // ── Formatting ─────────────────────────────────────────────
-  const money  = (n: number | null | undefined) => (n != null ? `$${n.toFixed(2)}` : '—');
-  const signed = (n: number) => `${n >= 0 ? '+' : '−'}$${Math.abs(n).toFixed(2)}`;
-  const tone   = (n: number | null | undefined) => (n == null ? 'none' : n > 0.005 ? 'good' : n < -0.005 ? 'bad' : 'fair');
-  const packsLabel = (n: number) => `${n} pack${n === 1 ? '' : 's'}`;
   const sum = (list: Disposal[], f: (d: Disposal) => number) => list.reduce((s, d) => s + f(d), 0);
 
   function gainOf(list: Disposal[]): number | null {

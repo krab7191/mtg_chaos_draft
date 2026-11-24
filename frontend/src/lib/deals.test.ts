@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { filterOffers, applyFilters, checkedAgo, languagesIn, groupByPack, NO_FILTERS, searchQuery, searchLinks, daveAndAdamsSet, cardmarketSlug, languageLabel, chanceText, ratioText, type StoreOffer } from './deals';
+import { LANGUAGES, catalogAge, discountText, listingName, filterOffers, applyFilters, checkedAgo, languagesIn, groupByPack, NO_FILTERS, searchQuery, searchLinks, daveAndAdamsSet, cardmarketSlug, languageLabel, chanceText, ratioText, type StoreOffer } from './deals';
 
 const offer = (over: Partial<StoreOffer> = {}): StoreOffer => ({
   store: 'Collector Store', url: 'https://x/p', mtgstocksId: 1, title: 'Prophecy Booster Pack', price: 40, available: true,
@@ -106,5 +106,81 @@ describe('deals', () => {
     expect(daveAndAdamsSet('Universes Beyond: Final Fantasy')).toBe('Final Fantasy');
     expect(daveAndAdamsSet('The Lord of the Rings: Tales of Middle-earth')).toBe('The Lord of the Rings');
     expect(daveAndAdamsSet('Innistrad: Crimson Vow')).toBe('Innistrad: Crimson Vow'); // same name: unchanged
+  });
+
+  it('words chances and ratios on the right side of each limit', () => {
+    expect(chanceText(0.5)).toBe('0.5 per pack');
+    expect(chanceText(2)).toBe('2 per pack');
+    expect(ratioText(3)).toBe("you'd pay 3.0× what the cards inside are worth: mostly a collectible premium");
+    expect(ratioText(1.2)).toBe("you'd pay 1.2× the contents (typical for Collector packs: ~1.2–3×)");
+    expect(ratioText(0.8)).toBe('about what the cards inside are worth');
+  });
+
+  it('includes a listing at exactly the max price', () => {
+    expect(applyFilters([offer({ price: 8 })], { ...NO_FILTERS, maxPrice: 8 })).toHaveLength(1);
+  });
+
+  it('orders languages English first, then by name (unknown codes by code)', () => {
+    const langs = ['ko', 'xx', 'fr', 'en', 'de', 'zh'].map(language => offer({ language }));
+    expect(languagesIn(langs)).toEqual(['en', 'zh', 'fr', 'de', 'ko', 'xx']);
+    expect(LANGUAGES).toEqual({
+      en: 'English', ja: 'Japanese', de: 'German', fr: 'French', it: 'Italian', es: 'Spanish',
+      pt: 'Portuguese', zh: 'Chinese', ko: 'Korean', ru: 'Russian', other: 'Foreign',
+    });
+  });
+
+  it('switches freshness units at 60 minutes and 48 hours', () => {
+    const now = new Date('2026-11-19T12:00:00Z');
+    const ago = (min: number) => new Date(now.getTime() - min * 60_000).toISOString();
+    expect(checkedAgo(ago(59), now)).toBe('checked 59 min ago');
+    expect(checkedAgo(ago(60), now)).toBe('checked 1 h ago');
+    expect(checkedAgo(ago(48 * 60 - 1), now)).toBe('checked 48 h ago');
+    expect(checkedAgo(ago(48 * 60), now)).toBe('checked 2 days ago');
+  });
+
+  it('lists every store to search, with its caveat', () => {
+    expect(searchLinks('Prophecy', 'Booster Pack').map(l => [l.store, l.note ?? ''])).toEqual([
+      ['TCGplayer', ''], ['Card Kingdom', ''], ['eBay', ''], ['Troll and Toad', ''],
+      ['Miniature Market (all MTG packs)', ''], ["Dave & Adam's", ''],
+      ['Magic Omens (EU, all MTG)', 'Ships from Europe: only worth it for a bigger order'],
+      ['Galactic Toys', 'Shipping is $8+ per order: only worth it for several packs'],
+      ['Collector Store', ''], ['Star City Games', ''], ['ABU Games', ''], ['CoolStuffInc', ''],
+      ['Hareruya', 'Ships from Japan: only worth it for a bigger order'],
+      ['Cardmarket (EU)', 'Ships from Europe: only worth it for a bigger order'],
+    ]);
+  });
+
+  it("maps every set name Dave & Adam's spells differently, and only whole names", () => {
+    expect(['Alpha Edition', 'Kamigawa: Neon Dynasty', 'Theros: Beyond Death', "Marvel's Spider-Man"].map(daveAndAdamsSet))
+      .toEqual(['Alpha', 'Kamigawa Neon Dynasty', 'Theros Beyond Death', 'Spider-Man']);
+    for (const name of ['Core Set 2020 Promos', 'The Core Set 2020', 'Magic 2010 (M10) Promos', 'Into the Universes Beyond: X']) {
+      expect(daveAndAdamsSet(name)).toBe(name);
+    }
+  });
+
+  it('builds page names without doubled or dangling hyphens', () => {
+    const scg = (set: string) => searchLinks(set, 'Booster Pack').find(l => l.store === 'Star City Games')!.url;
+    expect(scg('Strixhaven: School of Mages')).toBe('https://starcitygames.com/mtg/strixhaven-school-of-mages/sealed/');
+    expect(scg('Magic 2010 (M10)')).toBe('https://starcitygames.com/mtg/magic-2010-m10/sealed/');
+    expect(cardmarketSlug("'Til Death", 'Booster Pack')).toBe('Til-Death-Booster');
+  });
+
+  it('words a listing against market', () => {
+    expect([0.123, 0.004, 0, -0.004, -0.05].map(discountText)).toEqual(['12% under', '0% under', 'at market', '0% over', '5% over']);
+  });
+
+  it("uses the store's own name for a listing, minus CardTrader's extras", () => {
+    const base = { setName: 'Prophecy', productType: 'Booster Pack' };
+    expect(listingName({ ...base, title: 'Magic the Gathering: Prophecy Booster · English · ships from US' })).toBe('Prophecy Booster');
+    expect(listingName({ ...base, title: 'MAGIC THE GATHERING:Prophecy Pack' })).toBe('Prophecy Pack');
+    expect(listingName({ ...base, title: 'Prophecy - Magic the Gathering: Booster' })).toBe('Prophecy - Magic the Gathering: Booster');
+    expect(listingName({ ...base, title: '' })).toBe('Prophecy Booster Pack');
+  });
+
+  it("says how old the price catalog is, in the unit that reads best", () => {
+    const now = new Date('2026-11-24T12:00:00Z');
+    const ago = (min: number) => new Date(now.getTime() - min * 60_000).toISOString();
+    expect([0, 59, 60, 47 * 60, 48 * 60, 72 * 60].map(m => catalogAge(ago(m), now)))
+      .toEqual(['1 min ago', '59 min ago', '1 h ago', '47 h ago', '2 days ago', '3 days ago']);
   });
 });
