@@ -22,8 +22,24 @@ if [ -n "$go_changed" ]; then
 	# path (handlers/x.go); diff.relative makes git print paths the same way,
 	# otherwise nothing matches and no mutant runs. (An empty diff would make
 	# gremlins mutate everything, hence the check above.)
+	#
+	# Report only: the efficacy floor holds for the full run (mutation.yml), not
+	# for a handful of changed lines, where one equivalent mutant (which gremlins
+	# can't mark, unlike Stryker) would fail the push. Survivors are listed, and
+	# in CI they go to the job summary.
+	log=$(mktemp)
 	GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=diff.relative GIT_CONFIG_VALUE_0=true \
-		make --no-print-directory mutation-api MUTATION_ARGS="--diff $base" || status=1
+		make --no-print-directory mutation-api \
+		MUTATION_ARGS="--diff $base --threshold-efficacy 0 --threshold-mcover 0" 2>&1 | tee "$log" || status=1
+	survivors=$(grep -aE '^ *(LIVED|NOT COVERED)' "$log" || true)
+	if [ -n "$survivors" ]; then
+		echo "── Go: survivors in changed lines (check each: kill it, or confirm it's equivalent)"
+		sed 's/^/     /' <<<"$survivors"
+		if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+			{ echo "### Go mutants that survived in changed lines"; echo '```'; echo "$survivors"; echo '```'; } >>"$GITHUB_STEP_SUMMARY"
+		fi
+	fi
+	rm -f "$log"
 else
 	echo "── Go: no changed source files"
 fi

@@ -173,6 +173,13 @@ The full runs are slow, so they're not part of `make test` or pre-commit. On pus
 hook and the CI `mutation` job test only the lines that changed (`make mutation-changed`), and
 a weekly CI job (`.github/workflows/mutation.yml`) runs everything.
 
+On those changed-lines runs, the frontend must still meet the Stryker floor: mark an equivalent
+mutant with a comment (see below). The Go part only reports: a few changed lines can't be held
+to a percentage when gremlins has no way to mark an equivalent mutant. Survivors are printed,
+and in CI they're listed in the job summary. Check each one. The weekly full run enforces the Go
+floor. That weekly frontend run is incremental: Stryker reuses cached results for code and tests
+that haven't changed. Run the workflow by hand with **force** to re-run every mutant.
+
 Some mutants can't be killed by any test because the change makes no observable difference:
 a log-only error branch, a timeout constant, a tie in a stable sort, a float limit no real value
 hits exactly. On the frontend these get an inline `// Stryker disable next-line <Mutator>: <why>`

@@ -20,7 +20,8 @@ export default {
   // break = regression floor: 93 after the 2026-11-24 survivor pass (93.80%). Raise it as survivors
   // get killed; never lower it.
   thresholds: { high: 85, low: 70, break: 93 },
-  concurrency: 6,
+  // Workers: MUTATION_WORKERS (CI runners have 4 cores), else 6.
+  concurrency: Number(process.env.MUTATION_WORKERS) || 6,
   tempDirName: '.stryker-tmp',
   cleanTempDir: 'always',
 };

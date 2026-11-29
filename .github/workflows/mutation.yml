@@ -7,6 +7,11 @@ on:
   schedule:
     - cron: '0 7 * * 1' # Mondays 07:00 UTC
   workflow_dispatch:
+    inputs:
+      force:
+        description: Re-run every frontend mutant (ignore cached results)
+        type: boolean
+        default: false
 
 concurrency:
   group: mutation-full
@@ -38,7 +43,16 @@ jobs:
           go-version-file: api/go.mod
           cache-dependency-path: api/go.sum
 
+      - name: Cache gremlins
+        id: gremlins-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/go/bin/gremlins
+          # Rebuilt when the Go version (go.mod) changes.
+          key: gremlins-v0.6.0-${{ runner.os }}-${{ hashFiles('api/go.mod') }}
+
       - name: Install gremlins
+        if: steps.gremlins-cache.outputs.cache-hit != 'true'
         run: go install github.com/go-gremlins/gremlins/cmd/gremlins@v0.6.0
 
       - name: Mutation-test the Go API
@@ -69,8 +83,22 @@ jobs:
       - name: Install frontend deps
         run: cd frontend && npm ci
 
+      # Incremental: results from the last run are reused for code and tests
+      # that haven't changed since. A fresh key each run saves the updated file;
+      # restore-keys picks up the newest. Run the workflow with "force" to
+      # re-run every mutant.
+      - name: Restore Stryker results
+        uses: actions/cache@v6
+        with:
+          path: frontend/reports/stryker-incremental.json
+          key: stryker-incremental-${{ github.run_id }}
+          restore-keys: stryker-incremental-
+
       - name: Mutation-test the frontend
-        run: make mutation-frontend
+        env:
+          MUTATION_WORKERS: 4
+          FORCE: ${{ inputs.force && '--force' || '' }}
+        run: cd frontend && ./node_modules/.bin/stryker run --incremental --incrementalFile reports/stryker-incremental.json $FORCE
 
       - name: Upload report
         if: always()
