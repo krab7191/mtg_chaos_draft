@@ -41,24 +41,27 @@ func timingFor(productType string, s Signal) float64 {
 // shippingDefaults: rough per-order shipping to the US, editable on the page.
 // CardTrader Zero's smallest US envelope is $3.37; sealed product likely
 // needs more. Card Kingdom's free shipping ($75) covers singles, not packs.
-var shippingDefaults = map[string]float64{"Card Kingdom": 7, cardTraderName: 5, "TCGplayer": 4}
+var shippingDefaults = map[string]float64{cardTraderName: 5, "TCGplayer": 4} // Card Kingdom: confirmed in storeCosts
 
 // Candidate is one way to buy one pack.
 type Candidate struct {
-	MTGStocksID int      `json:"mtgstocksId"`
-	SetName     string   `json:"setName"`
-	ProductType string   `json:"productType"`
-	ReleasedAt  string   `json:"releasedAt"`
-	Store       string   `json:"store"`
-	URL         string   `json:"url"`
-	Title       string   `json:"title"`
-	Language    string   `json:"language"`
-	Price       float64  `json:"price"`
-	Market      float64  `json:"market"`
-	Contents    float64  `json:"contents"`
-	Signal      Signal   `json:"signal"`
-	Timing      float64  `json:"timing"`
-	EVChange    *float64 `json:"evChange,omitempty"`
+	MTGStocksID int     `json:"mtgstocksId"`
+	SetName     string  `json:"setName"`
+	ProductType string  `json:"productType"`
+	ReleasedAt  string  `json:"releasedAt"`
+	Store       string  `json:"store"`
+	URL         string  `json:"url"`
+	Title       string  `json:"title"`
+	Language    string  `json:"language"`
+	Price       float64 `json:"price"`
+	// Delivered: the price with the store's confirmed shipping and tax, when
+	// known (see storeCosts); the page estimates the rest.
+	Delivered *float64 `json:"delivered,omitempty"`
+	Market    float64  `json:"market"`
+	Contents  float64  `json:"contents"`
+	Signal    Signal   `json:"signal"`
+	Timing    float64  `json:"timing"`
+	EVChange  *float64 `json:"evChange,omitempty"`
 }
 
 // BestDeals lists scoring candidates (GET /api/best-deals).
@@ -116,6 +119,9 @@ func (h *TrendsHandler) BestDeals(w http.ResponseWriter, r *http.Request) {
 		for _, d := range listings[p.MTGStocksID] {
 			cand := base
 			cand.Store, cand.URL, cand.Title, cand.Language, cand.Price = d.Store, d.URL, d.Title, d.Language, d.Price
+			if d.CostsIncluded {
+				cand.Delivered = &d.Delivered
+			}
 			out = append(out, cand)
 		}
 	}
@@ -126,9 +132,10 @@ func (h *TrendsHandler) BestDeals(w http.ResponseWriter, r *http.Request) {
 	resp := struct {
 		Candidates []Candidate                   `json:"candidates"`
 		Shipping   map[string]float64            `json:"shipping"`
+		Confirmed  map[string]StoreCosts         `json:"confirmed"`
 		AsOf       string                        `json:"asOf"`
 		Timing     map[string]map[Signal]float64 `json:"timing"`
-	}{out, shippingDefaults, today.Format(time.DateOnly), timingFactors}
+	}{out, shippingDefaults, storeCosts, today.Format(time.DateOnly), timingFactors}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(resp)
 }

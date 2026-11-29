@@ -11,7 +11,7 @@ afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); clearFilters(); l
 const offer = (id: number, over: Partial<StoreOffer> = {}): StoreOffer => ({
   store: 'Collector Store', url: `https://x/${id}`, mtgstocksId: id, title: `Magic the Gathering: Set ${id} Draft Booster Pack`, price: 40, available: true,
   seenAt: '2026-11-19T00:00:00Z', setName: `Set ${id}`, productType: 'Booster Pack', releasedAt: '2000-06-05',
-  marketPrice: 56, discount: 0.29, isDeal: true, ...over,
+  marketPrice: 56, discount: 0.29, isDeal: true, ...over, delivered: over.delivered ?? over.price ?? 40,
 });
 
 function mount(resp: OffersResponse | null, props = { canEdit: true }, watch: { ok: boolean } = { ok: true }) {

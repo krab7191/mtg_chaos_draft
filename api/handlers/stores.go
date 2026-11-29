@@ -529,7 +529,13 @@ type Deal struct {
 	ProductType string  `json:"productType"`
 	ReleasedAt  string  `json:"releasedAt"`
 	MarketPrice float64 `json:"marketPrice"`
-	// Discount below market: 0.2 = 20% under; negative = above market.
+	// Delivered is what one pack costs with the store's confirmed shipping
+	// and tax (see storeCosts); the listed price when not confirmed yet
+	// (CostsIncluded false). Deals and discounts are worked out on it.
+	Delivered     float64 `json:"delivered"`
+	CostsIncluded bool    `json:"costsIncluded,omitempty"`
+	// Discount of the delivered price below market: 0.2 = 20% under;
+	// negative = above market.
 	Discount float64 `json:"discount"`
 	IsDeal   bool    `json:"isDeal"`
 	// TCGURL is the pack's TCGplayer page, where known.
@@ -580,7 +586,8 @@ func offersWithMarket(offers []db.Offer, products []SearchResult) []Deal {
 			continue
 		}
 		d := Deal{Offer: o, SetName: p.SetName, ProductType: p.ProductType, ReleasedAt: p.ReleasedAt, MarketPrice: *p.MarketPrice, TCGURL: tcgLink(o.MTGStocksID)}
-		d.Discount = 1 - o.Price / *p.MarketPrice
+		d.Delivered, d.CostsIncluded = delivered(o.Price, o.Store)
+		d.Discount = 1 - d.Delivered / *p.MarketPrice
 		// More than maxOverMarket× the market price is almost always a wrong
 		// match (a box or a different product) or a joke price. Not shown.
 		if o.Price > maxOverMarket**p.MarketPrice {
@@ -588,7 +595,7 @@ func offersWithMarket(offers []db.Offer, products []SearchResult) []Deal {
 		}
 		if v := packValue(o.MTGStocksID); v > 0 {
 			d.Contents = v
-			d.Premium = o.Price >= premiumRatio*v
+			d.Premium = d.Delivered >= premiumRatio*v
 		}
 		// An English pack 60%+ under market is more likely a mislisting (or a
 		// market price that's off) than a bargain: shown, flagged, not a deal.
@@ -602,7 +609,7 @@ func offersWithMarket(offers []db.Offer, products []SearchResult) []Deal {
 
 // bestDeals is each product's cheapest in-stock listing that counts as a deal.
 // Listings come sorted by discount, and one product's listings share a market
-// price, so its first deal is its cheapest.
+// price, so its first deal is its cheapest delivered.
 func bestDeals(offers []db.Offer, products []SearchResult) map[int]*Deal {
 	out := map[int]*Deal{}
 	all := offersWithMarket(offers, products)
@@ -633,11 +640,12 @@ func (h *TrendsHandler) StoreOffers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	resp := struct {
-		Offers       []Deal   `json:"offers"`
-		Stores       []string `json:"stores"`
-		Watched      []int    `json:"watched"`
-		DealDiscount float64  `json:"dealDiscount"`
-	}{Offers: offersWithMarket(offers, c.products), Stores: []string{}, Watched: []int{}, DealDiscount: dealDiscount}
+		Offers       []Deal                `json:"offers"`
+		Stores       []string              `json:"stores"`
+		Watched      []int                 `json:"watched"`
+		DealDiscount float64               `json:"dealDiscount"`
+		Confirmed    map[string]StoreCosts `json:"confirmed"`
+	}{Offers: offersWithMarket(offers, c.products), Stores: []string{}, Watched: []int{}, DealDiscount: dealDiscount, Confirmed: storeCosts}
 	for id := range watches {
 		resp.Watched = append(resp.Watched, id)
 	}

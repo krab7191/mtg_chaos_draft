@@ -84,7 +84,7 @@ describe('trends helpers', () => {
     expect(alertsFor(trend({ signal: 'floor' }), w, 19)).toEqual(['floor']);
     expect(alertsFor(trend({ signal: 'floor' }), w, 20)).toEqual([]);
     // A store deal alerts too, even with no price history.
-    const deal = { store: 'Collector Store', url: 'https://x', price: 40, marketPrice: 56, discount: 0.29 };
+    const deal = { store: 'Collector Store', url: 'https://x', price: 40, delivered: 40, marketPrice: 56, discount: 0.29 };
     expect(alertsFor(null, w, 0, deal)).toEqual(['deal']);
     expect(alertsFor(null, null, 0, deal)).toEqual([]);
     expect(alertText(row({ deal }), 'deal')).toBe('$40.00 at Collector Store, 29% under market');
@@ -194,7 +194,7 @@ describe('trends helpers', () => {
   });
 
   it('words a deal only for a deal alert with a deal', () => {
-    const deal = { store: 'S', url: 'u', price: 40, marketPrice: 56, discount: 0.29 };
+    const deal = { store: 'S', url: 'u', price: 40, delivered: 40, marketPrice: 56, discount: 0.29 };
     const r = row({ trend: trend({ current: 90, dropFromRelease: 0.4 }), deal });
     expect(alertText(r, 'floor')).toBe('possible floor at $90.00, −40% since release');
     expect(alertText(row({ trend: trend({ current: 90, dropFromRelease: 0.4 }) }), 'deal')).toContain('since release');
@@ -202,7 +202,7 @@ describe('trends helpers', () => {
 
   it('mutes from exactly 20 packs, deals included', () => {
     const watch = { mtgstocksId: 1, dropAlert: null };
-    const deal = { store: 'S', url: 'u', price: 40, marketPrice: 56, discount: 0.29 };
+    const deal = { store: 'S', url: 'u', price: 40, delivered: 40, marketPrice: 56, discount: 0.29 };
     expect(mutedStock(row({ trend: trend({ signal: 'floor' }), watch, stock: 20 }))).toBe(20);
     expect(mutedStock(row({ trend: trend(), watch, stock: 30, deal }))).toBe(30); // only a deal to mute
     expect(watchFeedback(row({ stock: 20, alerts: [] })).msg).toBe('Watching Set Play Booster Box. Alerts are muted: you have 20 packs.');
@@ -243,5 +243,11 @@ describe('trends page helpers', () => {
   it('says how a price compares with its usual one', () => {
     expect([-0.18, 0.05, 0.004, -0.004, null, undefined].map(vsUsualText))
       .toEqual(['18% under usual', '5% over usual', 'at usual', 'at usual', null, null]);
+  });
+
+  it("words a deal at a store with confirmed costs as delivered", () => {
+    const deal = { store: 'Card Kingdom', url: 'u', price: 4, delivered: 7.47, costsIncluded: true, marketPrice: 9.64, discount: 0.225 };
+    expect(alertText(row({ deal }), 'deal')).toBe('$7.47 delivered at Card Kingdom ($4.00 + shipping & tax), 23% under market');
+    expect(alertText(row({ deal: { ...deal, language: 'ja' } }), 'deal')).toBe('$7.47 delivered at Card Kingdom (Japanese) ($4.00 + shipping & tax), 23% under market');
   });
 });

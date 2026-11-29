@@ -17,9 +17,9 @@ export default {
   reporters: ['clear-text', 'progress', 'html', 'json'],
   htmlReporter: { fileName: 'reports/mutation/index.html' },
   jsonReporter: { fileName: 'reports/mutation/mutation.json' },
-  // break = regression floor at the 2026-11-24 baseline (72.40%). Raise it as survivors
+  // break = regression floor: 93 after the 2026-11-24 survivor pass (93.80%). Raise it as survivors
   // get killed; never lower it.
-  thresholds: { high: 85, low: 70, break: 72 },
+  thresholds: { high: 85, low: 70, break: 93 },
   concurrency: 6,
   tempDirName: '.stryker-tmp',
   cleanTempDir: 'always',

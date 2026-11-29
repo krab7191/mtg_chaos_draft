@@ -5,6 +5,8 @@ export default getViteConfig({
   resolve: process.env.VITEST ? { conditions: ['browser'] } : undefined,
   test: {
     environment: 'jsdom',
+    // Only the app's tests: not copies in a Stryker sandbox (.stryker-tmp) left by an interrupted run.
+    include: ['src/**/*.test.ts'],
     setupFiles: ['src/tests/setup.ts'],
     coverage: {
       provider: 'v8',

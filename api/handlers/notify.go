@@ -57,6 +57,15 @@ func sendNotification(ctx context.Context, title, message string) error {
 	return nil
 }
 
+// dealPrice words a listing's price: delivered, with the listed price, when
+// the store's shipping and tax are known.
+func dealPrice(d *Deal) string {
+	if d.CostsIncluded {
+		return fmt.Sprintf("$%.2f delivered at %s%s ($%.2f + shipping & tax)", d.Delivered, d.Store, languageNote(d.Language), d.Price)
+	}
+	return fmt.Sprintf("$%.2f at %s%s", d.Price, d.Store, languageNote(d.Language))
+}
+
 // alertMessage words one alert for the phone.
 func alertMessage(a watchedAlert, reason string) (title, body string) {
 	p, t, w := a.product, a.trend, &a.watch
@@ -64,7 +73,7 @@ func alertMessage(a watchedAlert, reason string) (title, body string) {
 	if reason == AlertDeal && a.deal != nil {
 		d := a.deal
 		return "Deal: " + name,
-			fmt.Sprintf("$%.2f at %s%s, %.0f%% under TCG market ($%.2f). %s", d.Price, d.Store, languageNote(d.Language), d.Discount*100, d.MarketPrice, d.URL)
+			fmt.Sprintf("%s, %.0f%% under TCG market ($%.2f). %s", dealPrice(d), d.Discount*100, d.MarketPrice, d.URL)
 	}
 	price := fmt.Sprintf("$%.2f", t.Current)
 	if p.PacksPerBox > 0 {
@@ -174,7 +183,7 @@ func alertLine(a watchedAlert, reason string) string {
 	since := fmt.Sprintf("%+.0f%% since release", -t.DropFromRelease*100)
 	name := a.product.SetName + " " + a.product.ProductType
 	if reason == AlertDeal && a.deal != nil {
-		return fmt.Sprintf("$ %s: $%.2f at %s%s, %.0f%% under market", name, a.deal.Price, a.deal.Store, languageNote(a.deal.Language), a.deal.Discount*100)
+		return fmt.Sprintf("$ %s: %s, %.0f%% under market", name, dealPrice(a.deal), a.deal.Discount*100)
 	}
 	if reason == AlertDip && t.Usual != nil && t.VsUsual != nil {
 		return fmt.Sprintf("▽ %s: $%.2f, %.0f%% under its usual $%.2f", name, t.Current, -*t.VsUsual*100, *t.Usual)

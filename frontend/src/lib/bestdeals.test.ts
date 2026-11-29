@@ -107,3 +107,33 @@ describe('shipping settings', () => {
     expect(['6', '1', '2.7', '0', '-3', 'x'].map(packsPerOrder)).toEqual([6, 1, 2, 1, 1, 1]);
   });
 });
+
+describe('confirmed store costs', () => {
+  it("ranks a store's confirmed delivered price as is, and compares it with market", () => {
+    const [r] = rank([cand({ store: 'Card Kingdom', price: 6.49, delivered: 10.23, market: 9.64, contents: 10.23 })], NO_FILTERS, ship);
+    expect([r.delivered, r.confirmed, r.perDollar]).toEqual([10.23, true, 1]);
+    expect(reasons(r).some(w => w.includes('under TCGplayer'))).toBe(false); // 6% over, delivered
+    const [est] = rank([cand({ price: 9, market: 12 })], NO_FILTERS, ship);
+    expect([est.delivered, est.confirmed]).toEqual([11, false]);
+    expect(reasons(est)).toContain("25% under TCGplayer's market price ($12.00)"); // listed vs market
+  });
+
+  it('filters candidates on the price they cost', () => {
+    const ck = cand({ store: 'Card Kingdom', price: 6.49, delivered: 10.23 });
+    expect(rank([ck, cand({ mtgstocksId: 2, setName: 'B', price: 9 })], { ...NO_FILTERS, maxPrice: 10 }, ship).map(r => r.setName)).toEqual(['B']);
+  });
+
+  it("keeps a live listing's confirmed delivered price", () => {
+    const out = withLive([cand({ store: 'Card Kingdom' })], [1], [
+      { mtgstocksId: 1, store: 'Card Kingdom', url: 'n', title: 't', language: 'en', price: 6.49, delivered: 10.23, costsIncluded: true },
+      { mtgstocksId: 1, store: 'CardTrader', url: 'm', title: 't', language: 'en', price: 7, delivered: 7 },
+    ]);
+    expect(out.map(c => [c.store, c.delivered])).toEqual([['Card Kingdom', 10.23], ['CardTrader', undefined]]);
+  });
+
+  it("drops confirmed stores from the shipping guesses, even old saved ones", () => {
+    const saved = JSON.stringify({ perOrder: { 'Card Kingdom': 0, CardTrader: 3 }, packsPerOrder: 6 });
+    expect(shippingSettings({ CardTrader: 5, TCGplayer: 4 }, saved, ['Card Kingdom']))
+      .toEqual({ perOrder: { CardTrader: 3, TCGplayer: 4 }, packsPerOrder: 6 });
+  });
+});

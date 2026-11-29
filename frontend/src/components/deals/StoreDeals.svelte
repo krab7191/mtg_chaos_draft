@@ -6,7 +6,7 @@
   import { toast } from '../../lib/toast.svelte';
   import { money, pct, valueTone } from '../../lib/trends';
   import {
-    filterOffers, applyFilters, groupByPack, searchLinks, languageLabel, checkedAgo, discountText, listingName,
+    filterOffers, applyFilters, groupByPack, searchLinks, languageLabel, checkedAgo, discountText, listingName, costsNote, confirmedNote,
     type OffersResponse, type OfferView, type StoreOffer,
   } from '../../lib/deals';
   import { filters, setShowOver } from '../../lib/filters.svelte';
@@ -56,7 +56,8 @@
       Single packs at {data.stores.length ? data.stores.join(', ') : 'online stores'} (Card Kingdom and CardTrader checked
       every 2 hours, others daily), compared with TCGplayer's market price. Unreleased sets aren't listed. A <strong>deal</strong> is in stock and {Math.round(data.dealDiscount * 100)}%+ under market;
       watched packs alert your phone when one appears. Foreign-language packs are labelled and compared with the English
-      pack's market price. Prices don't include shipping.
+      pack's market price.
+      {confirmedNote(data.confirmed ?? {}) ?? ''} Other stores show their listed price, without shipping or tax.
     </p>
   {/if}
 
@@ -114,7 +115,7 @@
                           <li>
                             <a href={x.url} target="_blank" rel="noopener noreferrer">{x.store}</a>
                             {#if languageLabel(x.language)}<span class="lang">{languageLabel(x.language)}</span>{/if}
-                            {money(x.price)} · {discountText(x.discount)}{x.available ? '' : ' · sold out'}
+                            {money(x.delivered)}{x.costsIncluded ? ' delivered' : ''} · {discountText(x.discount)}{x.available ? '' : ' · sold out'}
                           </li>
                         {/each}
                       </ul>
@@ -126,12 +127,13 @@
                   <span class="sub">{o.available ? 'In stock' : 'Sold out'}{o.seenAt ? ` · ${checkedAgo(o.seenAt)}` : ''}</span>
                 </td>
                 <td class="num">
-                  {money(o.price)}
+                  {money(o.delivered)}
+                  {#if o.costsIncluded}<span class="sub" title={data.confirmed?.[o.store] ? costsNote(data.confirmed[o.store]) : undefined}>{money(o.price)} + shipping & tax</span>{/if}
                   {#if o.contents}
                     <!-- Coloured by price vs what the cards inside are worth (one scale for all packs). -->
-                    <span class="contents-note tone--{valueTone(o.price, o.contents)}"
+                    <span class="contents-note tone--{valueTone(o.delivered, o.contents)}"
                       title="Value of the cards inside (pull rates × card prices). Green: price under it; yellow to red: over">
-                      {o.premium ? `⚠ ${(o.price / o.contents).toFixed(1)}× contents` : `contents ${money(o.contents)}`}
+                      {o.premium ? `⚠ ${(o.delivered / o.contents).toFixed(1)}× contents` : `contents ${money(o.contents)}`}
                     </span>
                   {/if}
                 </td>

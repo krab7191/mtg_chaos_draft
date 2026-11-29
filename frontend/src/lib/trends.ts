@@ -34,7 +34,11 @@ export interface Watch { mtgstocksId: number; dropAlert: number | null }
 export type AlertReason = 'floor' | 'drop' | 'new_low' | 'deal' | 'dip';
 
 /** The best store listing well under market (see lib/deals). */
-export interface RowDeal { store: string; url: string; price: number; marketPrice: number; discount: number; language?: string }
+export interface RowDeal {
+  store: string; url: string; price: number; marketPrice: number; discount: number; language?: string;
+  /** With confirmed shipping and tax (costsIncluded), else the listed price. */
+  delivered: number; costsIncluded?: boolean;
+}
 
 export interface TrendRow {
   mtgstocksId: number;
@@ -185,7 +189,11 @@ export function filterRows(rows: TrendRow[], kind: KindFilter, show: ShowFilter)
 export function alertText(r: TrendRow, reason: AlertReason): string {
   if (reason === 'deal' && r.deal) {
     const lang = languageLabel(r.deal.language);
-    return `${money(r.deal.price)} at ${r.deal.store}${lang ? ` (${lang})` : ''}, ${Math.round(r.deal.discount * 100)}% under market`;
+    const d = r.deal;
+    const price = d.costsIncluded
+      ? `${money(d.delivered)} delivered at ${d.store}${lang ? ` (${lang})` : ''} (${money(d.price)} + shipping & tax)`
+      : `${money(d.price)} at ${d.store}${lang ? ` (${lang})` : ''}`;
+    return `${price}, ${Math.round(d.discount * 100)}% under market`;
   }
   const t = r.trend!;
   if (reason === 'floor') return `possible floor at ${money(t.current)}, ${pct(-t.dropFromRelease)} since release`;

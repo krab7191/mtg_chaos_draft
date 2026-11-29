@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { LANGUAGES, catalogAge, discountText, listingName, filterOffers, applyFilters, checkedAgo, languagesIn, groupByPack, NO_FILTERS, searchQuery, searchLinks, daveAndAdamsSet, cardmarketSlug, languageLabel, chanceText, ratioText, type StoreOffer } from './deals';
+import { LANGUAGES, costsNote, confirmedNote, catalogAge, discountText, listingName, filterOffers, applyFilters, checkedAgo, languagesIn, groupByPack, NO_FILTERS, searchQuery, searchLinks, daveAndAdamsSet, cardmarketSlug, languageLabel, chanceText, ratioText, type StoreOffer } from './deals';
 
 const offer = (over: Partial<StoreOffer> = {}): StoreOffer => ({
   store: 'Collector Store', url: 'https://x/p', mtgstocksId: 1, title: 'Prophecy Booster Pack', price: 40, available: true,
   seenAt: '2026-11-19T00:00:00Z', setName: 'Prophecy', productType: 'Booster Pack', releasedAt: '2000-06-05',
-  marketPrice: 56, discount: 0.29, isDeal: true, ...over,
+  marketPrice: 56, discount: 0.29, isDeal: true, ...over, delivered: over.delivered ?? over.price ?? 40,
 });
 
 describe('deals', () => {
@@ -60,7 +60,7 @@ describe('deals', () => {
     expect(ratioText(13.7)).toContain('13.7× what the cards inside are worth');
     expect(ratioText(2)).toContain('typical for Collector packs');
     expect(ratioText(1)).toBe('about what the cards inside are worth');
-    expect(ratioText(0.5)).toContain('worth 2.0× the price');
+    expect(ratioText(0.5)).toBe('the cards inside worth selling are worth 2.0× the price');
   });
 
   it('filters by language, max price and above-market, and lists languages English first', () => {
@@ -182,5 +182,20 @@ describe('deals', () => {
     const ago = (min: number) => new Date(now.getTime() - min * 60_000).toISOString();
     expect([0, 59, 60, 47 * 60, 48 * 60, 72 * 60].map(m => catalogAge(ago(m), now)))
       .toEqual(['1 min ago', '59 min ago', '1 h ago', '47 h ago', '2 days ago', '3 days ago']);
+  });
+
+  it('words confirmed store costs', () => {
+    const ck = { shippingPerOrder: 9.07, packsPerOrder: 3, taxRate: 0.075 };
+    expect(costsNote(ck)).toBe('$9.07 shipping per 3 packs + 7.5% sales tax');
+    expect(costsNote({ shippingPerOrder: 4, packsPerOrder: 1, taxRate: 0.0475 })).toBe('$4.00 shipping per 1 pack + 4.75% sales tax');
+    expect(confirmedNote({})).toBeNull();
+    expect(confirmedNote({ 'Card Kingdom': ck, Alpha: ck })).toBe(
+      'Alpha prices include shipping & tax ($9.07 shipping per 3 packs + 7.5% sales tax); Card Kingdom prices include shipping & tax ($9.07 shipping per 3 packs + 7.5% sales tax).');
+  });
+
+  it('applies the max price to what a pack costs delivered', () => {
+    const ck = offer({ store: 'Card Kingdom', price: 6.49, delivered: 10.23, costsIncluded: true });
+    expect(applyFilters([ck], { ...NO_FILTERS, maxPrice: 10 })).toHaveLength(0);
+    expect(applyFilters([ck], { ...NO_FILTERS, maxPrice: 10.23 })).toHaveLength(1);
   });
 });

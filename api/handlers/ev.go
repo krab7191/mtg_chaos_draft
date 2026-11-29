@@ -52,6 +52,45 @@ type mjBooster struct {
 	} `json:"boosters"`
 	BoostersTotalWeight float64            `json:"boostersTotalWeight"`
 	Sheets              map[string]mjSheet `json:"sheets"`
+	// SourceSetCodes: the sets its cards come from. Bonus sheets (special
+	// guests, The List, …) draw cards printed in other sets, whose names
+	// aren't in this set's file.
+	SourceSetCodes []string `json:"sourceSetCodes,omitempty"`
+}
+
+// sourceNamesSince: boosters stored before this were saved without names for
+// cards from other sets, so they're fetched again once.
+var sourceNamesSince = time.Date(2026, 11, 29, 0, 0, 0, 0, time.UTC)
+
+// unnamed is the cards in boosters' sheets that names doesn't name.
+func unnamed(boosters map[string]mjBooster, names map[string]string) map[string]bool {
+	out := map[string]bool{}
+	for _, b := range boosters {
+		for _, sh := range b.Sheets {
+			for uuid := range sh.Cards {
+				if names[uuid] == "" {
+					out[uuid] = true
+				}
+			}
+		}
+	}
+	return out
+}
+
+// otherSources is the sets boosters draw from besides code, sorted.
+func otherSources(code string, boosters map[string]mjBooster) []string {
+	seen := map[string]bool{strings.ToUpper(code): true}
+	var out []string
+	for _, b := range boosters {
+		for _, c := range b.SourceSetCodes {
+			if c = strings.ToUpper(c); !seen[c] {
+				seen[c] = true
+				out = append(out, c)
+			}
+		}
+	}
+	sort.Strings(out)
+	return out
 }
 
 // mjKinds maps MTGJSON booster types to the catalog's pack kinds.
@@ -151,7 +190,8 @@ func refreshBoosters(ctx context.Context, pool *pgxpool.Pool, targets map[string
 		}
 		recent := newest >= now.AddDate(0, 0, -evNewSetDays).Format(time.DateOnly)
 		due := !ok || (now.Sub(s.FetchedAt) >= evRecheckDays*24*time.Hour && (recent || len(b) == 0)) ||
-			len(b) > 0 && len(setNames) == 0 // stored before names were kept
+			len(b) > 0 && len(setNames) == 0 || // stored before names were kept
+			len(unnamed(b, setNames)) > 0 && s.FetchedAt.Before(sourceNamesSince) // before other sets' names were
 		if due && !stopped {
 			if fetched > 0 {
 				select {
@@ -161,11 +201,35 @@ func refreshBoosters(ctx context.Context, pool *pgxpool.Pool, targets map[string
 				}
 			}
 			fresh, freshNames, err := fetchBoosters(ctx, code)
+			if err == nil {
+				fetched++
+				// Names for cards from other sets, from those sets' files.
+				for _, src := range otherSources(code, fresh) {
+					missing := unnamed(fresh, freshNames)
+					if len(missing) == 0 {
+						break
+					}
+					select {
+					case <-time.After(evFetchDelay):
+					case <-ctx.Done():
+						return nil, nil, ctx.Err()
+					}
+					var srcNames map[string]string
+					if _, srcNames, err = fetchBoosters(ctx, src); err != nil {
+						break
+					}
+					fetched++
+					for uuid := range missing {
+						if n := srcNames[uuid]; n != "" {
+							freshNames[uuid] = n
+						}
+					}
+				}
+			}
 			if err != nil {
 				log.Printf("pack EV: %v (using stored pull rates; retrying tomorrow)", err)
 				stopped = true
 			} else {
-				fetched++
 				raw, _ := json.Marshal(fresh)
 				rawNames, _ := json.Marshal(freshNames)
 				if err := db.SaveBoosters(ctx, pool, code, raw, rawNames); err != nil {
@@ -325,9 +389,24 @@ func weeklyDays(fileDay string, weeks int) []string {
 	return out
 }
 
+// sellableMin is the least a card must be worth to count toward a pack's
+// value: below it, a single isn't practical to sell (fees and postage eat it),
+// so bulk commons, uncommons and cheap foils count as $0.
+const sellableMin = 1.0
+
+// sellable is what a card priced p adds to a pack's value: p if it sells as a
+// single, else nothing.
+func sellable(p float64) float64 {
+	if p < sellableMin {
+		return 0
+	}
+	return p
+}
+
 // packEV is a pack's expected value with the given card prices: foil slots
 // priced as foil (or etched), others as non-foil, each falling back to the
-// other finish when a printing has only one. Unpriced cards count as $0.
+// other finish when a printing has only one. Unpriced cards and cards under
+// sellableMin count as $0.
 func packEV(b mjBooster, price func(uuid string, foil bool) (float64, bool)) float64 {
 	total := 0.0
 	eachSheet(b, func(_ string, sh mjSheet, cards float64) {
@@ -336,7 +415,7 @@ func packEV(b mjBooster, price func(uuid string, foil bool) (float64, bool)) flo
 			if !ok {
 				p, _ = price(uuid, !sh.Foil)
 			}
-			total += cards * w / sh.TotalWeight * p
+			total += cards * w / sh.TotalWeight * sellable(p)
 		}
 	})
 	return total

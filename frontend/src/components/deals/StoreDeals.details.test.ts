@@ -11,7 +11,7 @@ afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); clearFilters(); l
 const offer = (id: number, over: Partial<StoreOffer> = {}): StoreOffer => ({
   store: 'Collector Store', url: `https://x/${id}`, mtgstocksId: id, title: `Set ${id} Booster Pack`, price: 40, available: true,
   seenAt: '', setName: `Set ${id}`, productType: 'Booster Pack', releasedAt: '2000-06-05',
-  marketPrice: 56, discount: 0.29, isDeal: true, ...over,
+  marketPrice: 56, discount: 0.29, isDeal: true, ...over, delivered: over.delivered ?? over.price ?? 40,
 });
 const resp = (offers: StoreOffer[], over: Partial<OffersResponse> = {}): OffersResponse =>
   ({ offers, stores: ['Card Kingdom', 'CardTrader'], watched: [], dealDiscount: 0.15, ...over });
@@ -152,5 +152,37 @@ describe('StoreDeals, details', () => {
     await act(() => fireEvent.click(box));
     await waitFor(() => expect(err).toHaveBeenCalledWith("Couldn't update the watch: nope"));
     expect(box.checked).toBe(false);
+  });
+
+  it("shows Card Kingdom delivered, with what it lists at, and says what's included", async () => {
+    const ck = { 'Card Kingdom': { shippingPerOrder: 9.07, packsPerOrder: 3, taxRate: 0.075 } };
+    const m = mount(resp([
+      offer(2, { store: 'Card Kingdom', price: 6.49, delivered: 10.23, costsIncluded: true, marketPrice: 9.64, discount: 1 - 10.23 / 9.64, isDeal: false, contents: 6.76 }),
+      // Listings come best delivered discount first, so Card Kingdom's cheaper
+      // listed price ranks under CardTrader's for the same pack.
+      offer(1, { store: 'CardTrader', url: 'ct', price: 7.5, discount: 1 - 7.5 / 9.64, marketPrice: 9.64 }),
+      offer(1, { store: 'Card Kingdom', url: 'ck', price: 6.49, delivered: 10.23, costsIncluded: true, marketPrice: 9.64, discount: 1 - 10.23 / 9.64, isDeal: false }),
+    ], { confirmed: ck }));
+    await m.load();
+    setShowOver(true);
+    await act(() => fireEvent.click(button(m.container, 'All')));
+    const row = Array.from(m.container.querySelectorAll('tbody > tr')).find(r => text(r).includes('Set 2'))!;
+    const price = row.querySelectorAll(':scope > td')[2];
+    expect(text(price)).toBe('$10.23 $6.49 + shipping & tax contents $6.76');
+    expect(price.querySelector('.sub')?.getAttribute('title')).toBe('$9.07 shipping per 3 packs + 7.5% sales tax');
+    expect(price.querySelector('.contents-note')?.className).toContain('tone--higher'); // $10.23 vs $6.76 of cards
+    expect(text(m.container.querySelector('.deals__sub'))).toContain('Card Kingdom prices include shipping & tax ($9.07 shipping per 3 packs + 7.5% sales tax). Other stores show their listed price, without shipping or tax.');
+    await act(() => fireEvent.click(button(m.container, '+1 more listing')));
+    expect(Array.from(m.container.querySelectorAll('.others li')).map(text)).toEqual(['Card Kingdom $10.23 delivered · 6% over']);
+  });
+
+  it('says only that listed prices are without shipping when no store is confirmed', async () => {
+    const m = mount(resp([offer(1, { store: 'Odd Store', price: 7, delivered: 9, costsIncluded: true })]));
+    await m.load();
+    setShowOver(true);
+    await act(() => fireEvent.click(button(m.container, 'All')));
+    expect(text(m.container.querySelector('.deals__sub'))).toMatch(/pack's market price\. Other stores show their listed price, without shipping or tax\.$/);
+    const sub = m.container.querySelector('tbody > tr')!.querySelectorAll(':scope > td')[2].querySelector('.sub')!;
+    expect([text(sub), sub.hasAttribute('title')]).toEqual(['$7.00 + shipping & tax', false]);
   });
 });

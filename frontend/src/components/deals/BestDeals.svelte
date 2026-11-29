@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import { getJSON } from '../../lib/api';
   import { money } from '../../lib/trends';
-  import { languageLabel } from '../../lib/deals';
+  import { languageLabel, confirmedNote } from '../../lib/deals';
   import { filters } from '../../lib/filters.svelte';
   import { rank, topPicks, reasons, withLive, toCheck, shippingSettings, shippingCost, packsPerOrder, type BestDealsResponse, type ShippingSettings, type LiveOffer } from '../../lib/bestdeals';
   import Spinner from '../Spinner.svelte';
@@ -65,7 +65,7 @@
     if (res) {
       let saved: string | null = null;
       try { saved = localStorage.getItem(SHIP_KEY); } catch { /* blocked storage: defaults */ }
-      ship = shippingSettings(res.shipping, saved);
+      ship = shippingSettings(res.shipping, saved, Object.keys(res.confirmed ?? {}));
       data = res;
     }
     loading = false;
@@ -101,9 +101,9 @@
               {#if languageLabel(p.language)}<span class="lang">{languageLabel(p.language)}</span>{/if}
             </h2>
             <p class="pick__buy">
-              <strong>{money(p.price)}</strong> at
+              <strong>{money(p.delivered)}</strong>{p.confirmed ? ' delivered' : ''} at
               {#if p.url}<a href={p.url} target="_blank" rel="noopener noreferrer">{p.store}</a>{:else}{p.store}{/if}
-              <span class="muted">(about {money(p.delivered)} with shipping)</span>
+              <span class="muted">{p.confirmed ? `(${money(p.price)} + shipping & tax)` : p.delivered > p.price ? `(${money(p.price)} + about ${money(p.delivered - p.price)} shipping)` : ''}</span>
             </p>
             <ul class="pick__why">
               {#each reasons(p) as why (why)}<li>{why}</li>{/each}
@@ -120,7 +120,7 @@
           {#each runnersUp as p (p.mtgstocksId + p.store + p.url)}
             <li>
               {p.setName} {p.productType}{languageLabel(p.language) ? ` (${languageLabel(p.language)})` : ''} —
-              {money(p.price)} at {p.store}, ${p.perDollar.toFixed(2)} of cards per $1
+              {money(p.delivered)}{p.confirmed ? ' delivered' : ''} at {p.store}, ${p.perDollar.toFixed(2)} of cards per $1
             </li>
           {/each}
         </ol>
@@ -134,7 +134,7 @@
         <strong>contents ÷ (price + shipping per pack)</strong>, then adjusted by its price signal: how much packs with that
         signal moved over the following 3 months in years of history (climbing ones rose ~8–12%; new sets fell ~5–6%).
         The top 3 are from different sets. Unreleased sets, products without real sales and listings far above market are
-        left out. Contents count every card at market price, including bulk commons that are hard to sell.
+        left out. Contents count only cards worth $1+ (what sells as a single); bulk adds nothing.
       </p>
       <p class="note">Language and max price come from the filter bar at the top of the page.</p>
       <div class="ship">
@@ -146,7 +146,8 @@
         <label>Packs per order <input type="number" min="1" step="1" value={ship.packsPerOrder}
           onchange={e => { ship.packsPerOrder = packsPerOrder(e.currentTarget.value); e.currentTarget.value = String(ship.packsPerOrder); }} /></label>
       </div>
-      <p class="note">Shipping guesses: CardTrader Zero's US rate starts at $3.37; Card Kingdom's free shipping covers singles, not packs. Adjust to what you actually pay.</p>
+      {#if data.confirmed && confirmedNote(data.confirmed)}<p class="note">{confirmedNote(data.confirmed)}</p>{/if}
+      <p class="note">Other stores' shipping is a guess (CardTrader Zero's US rate starts at $3.37), without tax. Adjust it to what you actually pay.</p>
     </details>
   {/if}
 </section>

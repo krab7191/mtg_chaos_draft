@@ -79,7 +79,8 @@ type Breakdown struct {
 	ProductType string  `json:"productType"`
 	Price       float64 `json:"price,omitempty"` // market price; 0 if unknown
 	NoSales     bool    `json:"noSales,omitempty"`
-	Value       float64 `json:"value"`           // expected value of the contents
+	Value       float64 `json:"value"`           // expected value of the contents that sell as singles
+	SellableMin float64 `json:"sellableMin"`     // cards under this count as $0 (bulk)
 	Ratio       float64 `json:"ratio,omitempty"` // price / value
 	Premium     bool    `json:"premium"`         // price ≥ premiumRatio × value
 	Cards       float64 `json:"cards"`           // cards per pack
@@ -124,8 +125,9 @@ func breakdown(b mjBooster, topN int) (value, cards float64, slots []Slot, top [
 		for uuid, w := range sh.Cards {
 			chance := n * w / sh.TotalWeight
 			price := priceOf(uuid, sh.Foil)
-			slotVal[sheet] += chance * price
-			value += chance * price
+			worth := chance * sellable(price) // bulk adds nothing
+			slotVal[sheet] += worth
+			value += worth
 			k := key{uuid, sh.Foil}
 			if pulls[k] == nil {
 				name := contentsNames[uuid]
@@ -135,7 +137,7 @@ func breakdown(b mjBooster, topN int) (value, cards float64, slots []Slot, top [
 				pulls[k] = &Pull{Name: name, Foil: sh.Foil, Price: price}
 			}
 			pulls[k].Chance += chance
-			pulls[k].Value += chance * price
+			pulls[k].Value += worth
 		}
 	})
 	for sheet, c := range slotCount {
@@ -186,7 +188,7 @@ func (h *TrendsHandler) Contents(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := Breakdown{MTGStocksID: id, SetName: product.SetName, ProductType: product.ProductType, NoSales: product.NoSales,
-		PricesDay: contentsDay.Format(time.DateOnly)}
+		SellableMin: sellableMin, PricesDay: contentsDay.Format(time.DateOnly)}
 	out.Value, out.Cards, out.Slots, out.Top = breakdown(b, 12)
 	if product.MarketPrice != nil {
 		out.Price = *product.MarketPrice

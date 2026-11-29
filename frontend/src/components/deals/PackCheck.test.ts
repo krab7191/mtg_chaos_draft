@@ -7,8 +7,8 @@ afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers(
 
 const rna: Breakdown = {
   mtgstocksId: 7, setName: 'Ravnica Allegiance', productType: 'Collector Booster', price: 168, noSales: true,
-  value: 12.28, ratio: 13.7, premium: true, cards: 15, pricesDay: '2026-11-19',
-  slots: [{ name: 'rare mythic', count: 3, value: 7.09 }, { name: 'foil', count: 2, value: 2.45 }],
+  value: 12.28, ratio: 13.7, premium: true, cards: 15, pricesDay: '2026-11-19', sellableMin: 1,
+  slots: [{ name: 'rare mythic', count: 3, value: 7.09 }, { name: 'foil', count: 2, value: 2.45 }, { name: 'common', count: 7, value: 0 }],
   top: [{ name: 'Smothering Tithe', foil: false, price: 52.42, chance: 3 / 55, value: 2.86 },
         { name: 'Rhythm of the Wild', foil: true, price: 4.71, chance: 0.6, value: 2.8 }],
 };
@@ -152,7 +152,8 @@ describe('PackCheck, details', () => {
     expect(Array.from(container.querySelectorAll('.check__h3')).map(text)[0]).toBe('By slot (15 cards)');
     const tables = container.querySelectorAll('.mini');
     const rows = (t: Element) => Array.from(t.querySelectorAll('tr')).map(tr => Array.from(tr.querySelectorAll('td')).map(text));
-    expect(rows(tables[0])).toEqual([['3 × rare mythic', '$7.09'], ['2 × foil', '$2.45']]);
+    expect(rows(tables[0])).toEqual([['3 × rare mythic', '$7.09'], ['2 × foil', '$2.45'], ['7 × common', 'bulk']]);
+    expect(text(container.querySelector('.summary .note'))).toContain("Only cards worth $1.00+ count: bulk under that doesn't sell as a single, so it adds nothing.");
     expect(rows(tables[1])).toEqual([
       ['Smothering Tithe1 in 18 packs', '$52.42adds $2.86'], ['Rhythm of the Wild (foil)0.6 per pack', '$4.71adds $2.80'],
     ]);

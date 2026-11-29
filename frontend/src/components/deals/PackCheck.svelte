@@ -74,7 +74,7 @@
         {#if r.price}against a price of <strong>{money(r.price)}</strong>{#if r.noSales}{' '}(asking prices only: no recent sales){/if}{/if}.
       </p>
       {#if r.ratio}<p class="summary__verdict">{r.premium ? '⚠ ' : ''}{ratioText(r.ratio)}.</p>{/if}
-      <p class="note">English card prices from {r.pricesDay}; foreign-language cards can sell for more or less. Bulk commons count at market price but are hard to sell.</p>
+      <p class="note">English card prices from {r.pricesDay}; foreign-language cards can sell for more or less. Only cards worth {money(r.sellableMin)}+ count: bulk under that doesn't sell as a single, so it adds nothing.</p>
     </div>
 
     <div class="cols">
@@ -83,7 +83,7 @@
         <table class="mini">
           <tbody>
             {#each r.slots as s (s.name)}
-              <tr><td>{s.count % 1 === 0 ? s.count : s.count.toFixed(1)} × {s.name}</td><td class="num">{money(s.value)}</td></tr>
+              <tr><td>{s.count % 1 === 0 ? s.count : s.count.toFixed(1)} × {s.name}</td><td class="num">{s.value > 0 ? money(s.value) : 'bulk'}</td></tr>
             {/each}
           </tbody>
         </table>

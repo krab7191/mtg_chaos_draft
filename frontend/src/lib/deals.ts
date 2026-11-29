@@ -14,7 +14,11 @@ export interface StoreOffer {
   productType: string;
   releasedAt: string;
   marketPrice: number;
-  /** Below market: 0.2 = 20% under; negative = above market. */
+  /** What a pack costs with the store's confirmed shipping and tax; the
+   *  listed price when they aren't confirmed yet (costsIncluded false). */
+  delivered: number;
+  costsIncluded?: boolean;
+  /** Delivered price below market: 0.2 = 20% under; negative = above market. */
   discount: number;
   isDeal: boolean;
   /** The pack's TCGplayer page, where known. */
@@ -34,8 +38,9 @@ export interface Breakdown {
   /** Market price (absent if unknown). */
   price?: number;
   noSales?: boolean;
-  /** Expected value of the contents. */
+  /** Expected value of the cards that sell as singles (bulk under sellableMin counts as $0). */
   value: number;
+  sellableMin: number;
   /** price / value. */
   ratio?: number;
   premium: boolean;
@@ -56,7 +61,7 @@ export function ratioText(ratio: number): string {
   if (ratio >= 3) return `you'd pay ${ratio.toFixed(1)}× what the cards inside are worth: mostly a collectible premium`;
   if (ratio >= 1.2) return `you'd pay ${ratio.toFixed(1)}× the contents (typical for Collector packs: ~1.2–3×)`;
   if (ratio >= 0.8) return `about what the cards inside are worth`;
-  return `the cards inside are worth ${(1 / ratio).toFixed(1)}× the price (counting bulk at market, which is hard to sell)`;
+  return `the cards inside worth selling are worth ${(1 / ratio).toFixed(1)}× the price`;
 }
 
 export interface OffersResponse {
@@ -66,6 +71,23 @@ export interface OffersResponse {
   /** Watched product ids. */
   watched: number[];
   dealDiscount: number;
+  /** Stores whose shipping and tax are confirmed and included in their prices. */
+  confirmed?: Record<string, StoreCosts>;
+}
+
+/** A store's confirmed buying costs (shipping per usual order, sales tax on items + shipping). */
+export interface StoreCosts { shippingPerOrder: number; packsPerOrder: number; taxRate: number }
+
+/** "$9.07 shipping per 3 packs + 7.5% sales tax". */
+export function costsNote(c: StoreCosts): string {
+  return `$${c.shippingPerOrder.toFixed(2)} shipping per ${c.packsPerOrder} pack${c.packsPerOrder === 1 ? '' : 's'} + ${+(c.taxRate * 100).toFixed(2)}% sales tax`;
+}
+
+/** "Card Kingdom prices include shipping & tax ($9.07 shipping per 3 packs + 7.5% sales tax)." */
+export function confirmedNote(confirmed: Record<string, StoreCosts>): string | null {
+  const stores = Object.entries(confirmed).sort(([a], [b]) => a.localeCompare(b));
+  if (stores.length === 0) return null;
+  return stores.map(([s, c]) => `${s} prices include shipping & tax (${costsNote(c)})`).join('; ') + '.';
 }
 
 export const LANGUAGES: Record<string, string> = {
@@ -94,7 +116,7 @@ export const NO_FILTERS: OfferFilters = { languages: null, maxPrice: null, showO
 export function applyFilters(offers: StoreOffer[], f: OfferFilters): StoreOffer[] {
   return offers.filter(o =>
     (f.showOver || o.discount >= 0) &&
-    (f.maxPrice == null || o.price <= f.maxPrice) &&
+    (f.maxPrice == null || o.delivered <= f.maxPrice) &&
     (f.languages == null || f.languages.includes(o.language ?? 'en')));
 }
 
