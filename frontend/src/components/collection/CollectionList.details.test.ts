@@ -30,11 +30,11 @@ describe('CollectionList, details', () => {
     expect(qty()).toEqual(['2', '1 *', '4']);
     expect(text(container.querySelector('.collection__footnote'))).toBe('* Non-standard pack size; multiples needed.');
     const sorts = () => Array.from(container.querySelectorAll('.sort-btn')).map(text);
-    expect(sorts()).toEqual(['Set ↑', 'Qty', 'Price']);
+    expect(sorts()).toEqual(['Set ↑', 'Qty', 'Price', 'Released']);
     await act(() => fireEvent.click(container.querySelectorAll('.sort-btn')[1]));
-    expect(sorts()).toEqual(['Set', 'Qty ↓', 'Price']);
+    expect(sorts()).toEqual(['Set', 'Qty ↓', 'Price', 'Released']);
     await act(() => fireEvent.click(container.querySelectorAll('.sort-btn')[2]));
-    expect(sorts()).toEqual(['Set', 'Qty', 'Price ↓']);
+    expect(sorts()).toEqual(['Set', 'Qty', 'Price ↓', 'Released']);
     expect(Array.from(container.querySelectorAll('.set-group__code')).map(text)).toContain('(LEA)');
   });
 
@@ -73,5 +73,23 @@ describe('CollectionList, details', () => {
     vi.stubGlobal('fetch', vi.fn());
     const { container } = render(CollectionList, { props: { packs: [packs[0], packs[2]] } });
     expect(container.querySelector('.collection__footnote')).toBeNull();
+  });
+
+  it('sorts sets by release, newest first, then oldest, undated last', async () => {
+    const dated = [
+      { id: 1, setName: 'Alpha', setCode: 'LEA', productType: 'Draft Booster', marketPrice: 10, quantity: 2, cardsPerPack: 15, releasedAt: '1993-08-05' },
+      { id: 2, setName: 'Zendikar', setCode: 'ZEN', productType: 'Draft Booster', marketPrice: 5, quantity: 1, cardsPerPack: 15, releasedAt: '2009-10-02' },
+      { id: 3, setName: 'Homebrew', setCode: '', productType: 'Booster Pack', marketPrice: null, quantity: 1, cardsPerPack: 15 },
+      { id: 4, setName: 'Zendikar', setCode: 'ZEN', productType: 'Fat Pack', marketPrice: 5, quantity: 1, cardsPerPack: 15, releasedAt: '2009-10-02' },
+    ];
+    vi.stubGlobal('fetch', vi.fn());
+    const { container } = render(CollectionList, { props: { packs: dated } });
+    const sets = () => Array.from(container.querySelectorAll('.set-group__name')).map(text);
+    const released = Array.from(container.querySelectorAll('.sort-btn'))[3];
+    await act(() => fireEvent.click(released));
+    expect(text(released)).toBe('Released ↓');
+    expect(sets()).toEqual(['Zendikar', 'Alpha', 'Homebrew']);
+    await act(() => fireEvent.click(released));
+    expect(sets()).toEqual(['Alpha', 'Zendikar', 'Homebrew']);
   });
 });

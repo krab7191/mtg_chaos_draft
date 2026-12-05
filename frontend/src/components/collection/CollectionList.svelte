@@ -2,7 +2,7 @@
   import { nextSort, sortLabel as sortLabelOf } from '../../lib/sort';
   import { untrack } from 'svelte';
   import CollectionCard from './CollectionCard.svelte';
-  import { computeSortedSets, type Pack } from '../../lib/collection';
+  import { computeSortedSets, type CollectionSort, type Pack } from '../../lib/collection';
   import { toast } from '../../lib/toast.svelte';
   import { toastNetworkError, toastResponseError } from '../../lib/api';
   import { send } from '../../lib/send';
@@ -11,7 +11,7 @@
 
   // ── State ──────────────────────────────────────────────────
   let packs      = $state<Pack[]>(untrack(() => initialPacks.map(p => ({ ...p }))));
-  let sortKey    = $state<'name' | 'price' | 'qty'>('name');
+  let sortKey    = $state<CollectionSort>('name');
   let sortDir    = $state<'asc' | 'desc'>('asc');
 
   // ── Derived ────────────────────────────────────────────────
@@ -83,6 +83,11 @@
     class:sort-btn--active={sortKey === 'price'}
     onclick={() => onSortClick('price')}
   >{sortLabel('price', 'Price')}</button>
+  <button
+    class="sort-btn"
+    class:sort-btn--active={sortKey === 'released'}
+    onclick={() => onSortClick('released')}
+  >{sortLabel('released', 'Released')}</button>
 </div>
 
 <p class="collection__disclaimer">Prices update automatically once a day.</p>

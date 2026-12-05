@@ -61,4 +61,16 @@ describe('computeSortedSets', () => {
       expect(result[0][1][0].id).toBe(1);
     });
   });
+
+  describe('release sort', () => {
+    const r = (id: number, setName: string, releasedAt?: string): Pack => ({ ...p(id, setName, 1), releasedAt });
+    it('groups by set, orders by release with ties by name, and keeps undated sets last by name', () => {
+      const packs = [r(1, 'Undated B'), r(2, 'Old', '2001-01-01'), r(3, 'New B', '2024-05-01'), r(4, 'Undated A'),
+        r(5, 'New A', '2024-05-01'), r(6, 'Old', '2001-01-01')];
+      const names = (dir: 'asc' | 'desc') => computeSortedSets(packs, 'released', dir).map(([n]) => n);
+      expect(names('desc')).toEqual(['New A', 'New B', 'Old', 'Undated A', 'Undated B']);
+      expect(names('asc')).toEqual(['Old', 'New A', 'New B', 'Undated A', 'Undated B']);
+      expect(computeSortedSets(packs, 'released', 'asc')[0][1].map(x => x.id)).toEqual([2, 6]);
+    });
+  });
 });

@@ -19,17 +19,46 @@ func NewCollectionHandler(pool *pgxpool.Pool) *CollectionHandler {
 	return &CollectionHandler{pool: pool}
 }
 
+// listedPack is a collection pack with its set's release date, from the
+// catalog ("" when unknown), for sorting by release.
+type listedPack struct {
+	db.CollectionPack
+	ReleasedAt string `json:"releasedAt,omitempty"`
+}
+
+// releaseDates is every catalog pack's and box's release date by MTGStocks
+// id; nil when the catalog can't be read (the list still loads, undated).
+func releaseDates() map[int]string {
+	c, err := getCatalog()
+	if err != nil {
+		return nil
+	}
+	out := make(map[int]string, len(c.products)+len(c.boxes))
+	for _, ps := range [][]SearchResult{c.products, c.boxes} {
+		for _, p := range ps {
+			out[p.MTGStocksID] = p.ReleasedAt
+		}
+	}
+	return out
+}
+
 func (h *CollectionHandler) List(w http.ResponseWriter, r *http.Request) {
 	packs, err := db.ListCollection(r.Context(), h.pool)
 	if err != nil {
 		http.Error(w, "db error", http.StatusInternalServerError)
 		return
 	}
-	if packs == nil {
-		packs = []db.CollectionPack{}
+	released := releaseDates()
+	out := make([]listedPack, 0, len(packs))
+	for _, p := range packs {
+		lp := listedPack{CollectionPack: p}
+		if p.MTGStocksID != nil {
+			lp.ReleasedAt = released[*p.MTGStocksID]
+		}
+		out = append(out, lp)
 	}
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(packs)
+	_ = json.NewEncoder(w).Encode(out)
 }
 
 func (h *CollectionHandler) Add(w http.ResponseWriter, r *http.Request) {
