@@ -183,7 +183,9 @@ func scanCardTrader(ctx context.Context, pool *pgxpool.Pool, ct *ctClient, c *ca
 			if b.CategoryID != ctBoosterCategory {
 				continue
 			}
-			if p, ok := idx.match(b.Name); ok && (strings.EqualFold(p.SetCode, e.Code) || normTitle(p.SetName) == normTitle(e.Name)) {
+			// Packs only for now: each product is a marketplace request every
+			// refresh, and boxes would add one per set.
+			if p, ok := idx.match(b.Name); ok && p.PacksPerBox == 0 && (strings.EqualFold(p.SetCode, e.Code) || normTitle(p.SetName) == normTitle(e.Name)) {
 				found = append(found, db.CTBlueprint{BlueprintID: b.ID, ExpansionID: e.ID, MTGStocksID: p.MTGStocksID, Name: b.Name})
 			}
 		}

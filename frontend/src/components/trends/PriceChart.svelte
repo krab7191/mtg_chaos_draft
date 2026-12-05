@@ -4,7 +4,8 @@
   // snaps to the nearest day.
   import type { PricePoint } from '../../lib/trends';
   import { money } from '../../lib/trends';
-  import { DAY, rangesFor, defaultRange, inRange, priceRange, priceTicks, timeTicks, thinTicks, nearestIndex, keyStep, type Range } from '../../lib/chart';
+  import { chartRange, pickChartRange } from '../../lib/chartRange.svelte';
+  import { DAY, rangesFor, shownRange, inRange, priceRange, priceTicks, timeTicks, thinTicks, nearestIndex, keyStep, type Range } from '../../lib/chart';
 
   let { points, released = null, low = null, lowLabel = 'low', perPackDivisor = 1, title }: {
     points: PricePoint[];
@@ -28,13 +29,12 @@
   const all = $derived(points.map(p => ({ t: new Date(p.day).getTime(), v: p.price })));
   const spanDays = $derived(all.length > 1 ? (all[all.length - 1].t - all[0].t) / DAY : 0);
 
-  // Visible range: the past year by default (everything, for younger
-  // products), with shorter and longer views a click away.
-  let picked = $state<Range | null>(null);
+  // Visible range: the one last picked on any chart (remembered), else the
+  // past year (everything, for younger products).
   const ranges = $derived(rangesFor(spanDays));
-  const range = $derived<Range>(picked ?? defaultRange(spanDays));
+  const range = $derived<Range>(shownRange(chartRange.picked, spanDays));
   const data = $derived(inRange(all, range));
-  function pickRange(r: Range) { picked = r; hover = null; }
+  function pickRange(r: Range) { pickChartRange(r); hover = null; }
 
   const scale = $derived.by(() => {
     if (data.length < 2) return null;

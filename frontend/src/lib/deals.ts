@@ -18,6 +18,8 @@ export interface StoreOffer {
    *  listed price when they aren't confirmed yet (costsIncluded false). */
   delivered: number;
   costsIncluded?: boolean;
+  /** Set for a booster box listing: how many packs it holds. */
+  packsPerBox?: number;
   /** Delivered price below market: 0.2 = 20% under; negative = above market. */
   discount: number;
   isDeal: boolean;
@@ -116,7 +118,8 @@ export const NO_FILTERS: OfferFilters = { languages: null, maxPrice: null, showO
 export function applyFilters(offers: StoreOffer[], f: OfferFilters): StoreOffer[] {
   return offers.filter(o =>
     (f.showOver || o.discount >= 0) &&
-    (f.maxPrice == null || o.delivered <= f.maxPrice) &&
+    // A box counts per pack, as on the Trends page.
+    (f.maxPrice == null || o.delivered / (o.packsPerBox || 1) <= f.maxPrice) &&
     (f.languages == null || f.languages.includes(o.language ?? 'en')));
 }
 

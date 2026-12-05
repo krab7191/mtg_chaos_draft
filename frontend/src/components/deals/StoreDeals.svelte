@@ -54,7 +54,8 @@
   {#if data}
     <p class="deals__sub">
       Single packs at {data.stores.length ? data.stores.join(', ') : 'online stores'} (Card Kingdom and CardTrader checked
-      every 2 hours, others daily), compared with TCGplayer's market price. Unreleased sets aren't listed. A <strong>deal</strong> is in stock and {Math.round(data.dealDiscount * 100)}%+ under market;
+      every 2 hours, others daily), and Card Kingdom's booster boxes, compared with TCGplayer's market price. A box ships
+      as its own order, and the max price applies to its price per pack. Unreleased sets aren't listed. A <strong>deal</strong> is in stock and {Math.round(data.dealDiscount * 100)}%+ under market;
       watched packs alert your phone when one appears. Foreign-language packs are labelled and compared with the English
       pack's market price.
       {confirmedNote(data.confirmed ?? {}) ?? ''} Other stores show their listed price, without shipping or tax.
@@ -128,6 +129,7 @@
                 </td>
                 <td class="num">
                   {money(o.delivered)}
+                  {#if o.packsPerBox}<span class="sub">{money(o.delivered / o.packsPerBox)}/pack · box of {o.packsPerBox}</span>{/if}
                   {#if o.costsIncluded}<span class="sub" title={data.confirmed?.[o.store] ? costsNote(data.confirmed[o.store]) : undefined}>{money(o.price)} + shipping & tax</span>{/if}
                   {#if o.contents}
                     <!-- Coloured by price vs what the cards inside are worth (one scale for all packs). -->

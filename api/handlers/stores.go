@@ -228,7 +228,17 @@ var packWords = map[string]bool{
 	"3rd": true, "faction": true, "mirran": true, "phyrexian": true, "city": true, "guilds": true,
 }
 
-// notAPack: listings that aren't one sealed booster pack.
+// boxWord: a listing for a box (display) of packs rather than one pack.
+var boxWord = regexp.MustCompile(`\b(box|display)\b`)
+
+// boxNoise: what a box title adds to a pack's: the word box, and its pack
+// count ("36 Packs", "30 Boosters", "(30 ct)"), which says nothing about
+// which box it is. Not a bare number before "Booster": that's a set's name
+// ("Masters 25 Booster Box", "Magic 2010 Booster Box").
+var boxNoise = regexp.MustCompile(`\b(box|display)\b|\b\d+\s*(packs?|boosters|ct|count)\b`)
+
+// notAPack: listings that aren't one sealed booster pack (or, with the box
+// words taken out, one sealed booster box).
 var notAPack = regexp.MustCompile(`\b(box|boxes|display|case|bundle|blister|lot|lots|theme|starter|tournament|prerelease|fat|gift|deck|decks|empty|opened|repack|repacked|resealed|wrapper|proxy|art|sample|jumpstart|commander|omega|collection|mystery|sleeve|sleeves|premium|foil|vip|anniversary|demo|intro|welcome|arena|sampler|player|promo|promos|tutorial|trial|kit|kits|convention)\b|\bspecial edition\b|\b(six|6) card\b|\bset of\b|\bpack of\b|\b\d+\s*x\b|\bx\s*\d+\b|\b\d+\s*(packs|boosters)\b|\(\d+\)`)
 
 var nonAlnum = regexp.MustCompile(`[^a-z0-9]+`)
@@ -255,8 +265,29 @@ func setKey(name string) string { return ordinals.Replace(normTitle(name)) }
 var ordinals = strings.NewReplacer(" 4th ", " fourth ", " 5th ", " fifth ", " 6th ", " sixth ", " 7th ", " seventh ", " 8th ", " eighth ", " 9th ", " ninth ", " 10th ", " tenth ")
 
 type setPacks struct {
-	keys   []string                // normalized names: "shards of alara", ...
-	byKind map[string]SearchResult // "booster", "draft", "set", "play", "collector"
+	keys []string // normalized names: "shards of alara", ...
+	// "booster", "draft", "set", "play", "collector"; boxes of them as
+	// "booster box", "collector box", ...
+	byKind map[string]SearchResult
+}
+
+// boxKindOf is the kind of pack a catalog box holds ("" if it isn't a box).
+func boxKindOf(productType string) string {
+	if productType == "Booster Box" {
+		return "booster"
+	}
+	if t, ok := strings.CutSuffix(productType, " Box"); ok {
+		return packKindOf(t)
+	}
+	return ""
+}
+
+// kindKey is a pack kind's key in setPacks.byKind, as a pack or as a box.
+func kindKey(kind string, box bool) string {
+	if box {
+		return kind + " box"
+	}
+	return kind
 }
 
 // packIndex finds the catalog pack a store title names.
@@ -284,6 +315,9 @@ func newPackIndex(products []SearchResult) *packIndex {
 	bySet := map[string]*setPacks{}
 	for _, p := range products {
 		kind := packKindOf(p.ProductType)
+		if box := boxKindOf(p.ProductType); box != "" {
+			kind = kindKey(box, true)
+		}
 		if kind == "" || isJumpstart(p.SetName, p.ProductType) {
 			continue
 		}
@@ -331,10 +365,16 @@ func newPackIndex(products []SearchResult) *packIndex {
 }
 
 // match returns the pack a listing title names, if it clearly names one
-// single English booster pack of a known set.
+// single booster pack of a known set, or the booster box of one (then the
+// result has PacksPerBox set).
 func (idx *packIndex) match(title string) (SearchResult, bool) {
 	t := coreSetYear.ReplaceAllString(setKey(title), " magic $1 ")
 	t = strings.ReplaceAll(t, " spiderman ", " spider man ") // "Marvel's Spiderman"
+	// A booster box: matched like its pack, then looked up as the box.
+	box := boxWord.MatchString(t)
+	if box {
+		t = boxNoise.ReplaceAllString(t, " ")
+	}
 	if notAPack.MatchString(t) || !strings.Contains(t, " booster ") && !strings.Contains(t, " pack ") {
 		return SearchResult{}, false
 	}
@@ -370,14 +410,14 @@ func (idx *packIndex) match(title string) (SearchResult, bool) {
 		// A plain "Booster Pack": the set's only ordinary booster.
 		var plain []string
 		for _, k := range []string{"booster", "draft", "play"} {
-			if _, ok := best.byKind[k]; ok {
+			if _, ok := best.byKind[kindKey(k, box)]; ok {
 				plain = append(plain, k)
 			}
 		}
 		if len(plain) != 1 {
 			return SearchResult{}, false
 		}
-		if _, hasSet := best.byKind["set"]; hasSet && plain[0] == "draft" {
+		if _, hasSet := best.byKind[kindKey("set", box)]; hasSet && plain[0] == "draft" {
 			return SearchResult{}, false // draft or set booster? can't tell
 		}
 		kind = plain[0]
@@ -389,10 +429,10 @@ func (idx *packIndex) match(title string) (SearchResult, bool) {
 			return SearchResult{}, false
 		}
 	}
-	p, ok := best.byKind[kind]
+	p, ok := best.byKind[kindKey(kind, box)]
 	if !ok && kind == "draft" {
 		// Older sets' draft boosters are plain "Booster Pack"s in MTGStocks.
-		p, ok = best.byKind["booster"]
+		p, ok = best.byKind[kindKey("booster", box)]
 	}
 	return p, ok
 }
@@ -482,7 +522,7 @@ func refreshStores(ctx context.Context, pool *pgxpool.Pool, shopify, marketplace
 		log.Printf("store listings: no catalog: %v", err)
 		return
 	}
-	idx := newPackIndex(c.products)
+	idx := newPackIndex(c.sealed())
 	save := func(store string, offers []db.Offer, from int) {
 		if err := db.ReplaceStoreOffers(ctx, pool, store, offers); err != nil {
 			log.Printf("store listings: saving %s: %v", store, err)
@@ -534,6 +574,8 @@ type Deal struct {
 	// (CostsIncluded false). Deals and discounts are worked out on it.
 	Delivered     float64 `json:"delivered"`
 	CostsIncluded bool    `json:"costsIncluded,omitempty"`
+	// PacksPerBox is set for a booster box listing.
+	PacksPerBox int `json:"packsPerBox,omitempty"`
 	// Discount of the delivered price below market: 0.2 = 20% under;
 	// negative = above market.
 	Discount float64 `json:"discount"`
@@ -586,7 +628,8 @@ func offersWithMarket(offers []db.Offer, products []SearchResult) []Deal {
 			continue
 		}
 		d := Deal{Offer: o, SetName: p.SetName, ProductType: p.ProductType, ReleasedAt: p.ReleasedAt, MarketPrice: *p.MarketPrice, TCGURL: tcgLink(o.MTGStocksID)}
-		d.Delivered, d.CostsIncluded = delivered(o.Price, o.Store)
+		d.Delivered, d.CostsIncluded = delivered(o.Price, o.Store, p.PacksPerBox > 0)
+		d.PacksPerBox = p.PacksPerBox
 		d.Discount = 1 - d.Delivered / *p.MarketPrice
 		// More than maxOverMarket× the market price is almost always a wrong
 		// match (a box or a different product) or a joke price. Not shown.
@@ -645,7 +688,7 @@ func (h *TrendsHandler) StoreOffers(w http.ResponseWriter, r *http.Request) {
 		Watched      []int                 `json:"watched"`
 		DealDiscount float64               `json:"dealDiscount"`
 		Confirmed    map[string]StoreCosts `json:"confirmed"`
-	}{Offers: offersWithMarket(offers, c.products), Stores: []string{}, Watched: []int{}, DealDiscount: dealDiscount, Confirmed: storeCosts}
+	}{Offers: offersWithMarket(offers, c.sealed()), Stores: []string{}, Watched: []int{}, DealDiscount: dealDiscount, Confirmed: storeCosts}
 	for id := range watches {
 		resp.Watched = append(resp.Watched, id)
 	}

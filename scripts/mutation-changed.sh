@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Mutation-tests only the lines changed since a git ref (default origin/main):
 # Go through gremlins --diff, frontend TS/Svelte through Stryker's
-# `--mutate file:start-end`. The pre-push hook and CI run this; `make mutation`
+# `--mutate file:start-end`. The pre-push hook runs this; `make mutation`
 # runs everything.
 #
 #   scripts/mutation-changed.sh [base-ref]
@@ -10,6 +10,8 @@ set -euo pipefail
 base="${1:-origin/main}"
 cd "$(git rev-parse --show-toplevel)"
 status=0
+echo "── Changes since $(git rev-parse --short "$(git merge-base "$base" HEAD)") (from $base) up to $(git rev-parse --short HEAD):"
+git diff --merge-base --stat "$base" -- api frontend/src | tail -n 1 | sed 's/^/     /'
 
 # ── Go ────────────────────────────────────────────────────────────────────────
 # Same files the full run mutates (see api/.gremlins.yaml).

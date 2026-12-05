@@ -8,6 +8,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -38,6 +39,11 @@ type catalog struct {
 	listingOnly map[int]bool
 	fetchedAt   time.Time
 	source      string // "live" or "upload"
+}
+
+// sealed is every single pack and booster box: what store listings match.
+func (c *catalog) sealed() []SearchResult {
+	return append(slices.Clip(c.products), c.boxes...)
 }
 
 var (

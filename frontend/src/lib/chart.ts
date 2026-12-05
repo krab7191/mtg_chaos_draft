@@ -87,6 +87,13 @@ export const rangesFor = (spanDays: number) => RANGES.filter(r => r.days < spanD
 /** The default range: the past year for older products, else everything. */
 export const defaultRange = (spanDays: number): Range => (spanDays > 365 ? '1y' : 'all');
 
+/** The range a chart shows: the one picked (on any chart), or All when the
+ *  chart's history is shorter than it; the default when none was picked. */
+export function shownRange(picked: Range | null, spanDays: number): Range {
+  if (!picked) return defaultRange(spanDays);
+  return rangesFor(spanDays).some(r => r.id === picked) ? picked : 'all';
+}
+
 /** The points within the range, counted back from the last one. */
 export function inRange<P extends { t: number }>(points: P[], range: Range): P[] {
   const days = RANGES.find(r => r.id === range)!.days;

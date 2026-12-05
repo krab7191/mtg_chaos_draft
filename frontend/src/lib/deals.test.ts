@@ -198,4 +198,10 @@ describe('deals', () => {
     expect(applyFilters([ck], { ...NO_FILTERS, maxPrice: 10 })).toHaveLength(0);
     expect(applyFilters([ck], { ...NO_FILTERS, maxPrice: 10.23 })).toHaveLength(1);
   });
+
+  it('applies the max price to a box per pack', () => {
+    const box = offer({ price: 300, delivered: 332.25, packsPerBox: 12 }); // $27.69 a pack
+    expect(applyFilters([box], { ...NO_FILTERS, maxPrice: 27 })).toHaveLength(0);
+    expect(applyFilters([box], { ...NO_FILTERS, maxPrice: 28 })).toHaveLength(1);
+  });
 });

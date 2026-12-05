@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { render, fireEvent, act } from '../../tests/svelte';
 import Sparkline from './Sparkline.svelte';
 import PriceChart from './PriceChart.svelte';
+import { CHART_RANGE_KEY, chartRange } from '../../lib/chartRange.svelte';
 
 describe('Sparkline', () => {
   it('draws a line, the low, and the latest point', () => {
@@ -111,7 +112,8 @@ describe('PriceChart', () => {
     expect(labels().length).toBeGreaterThanOrEqual(2);
     expect(labels().length).toBeLessThanOrEqual(4);
 
-    // Under a year: opens on everything, with 3M and 6M to zoom in.
+    // Under a year: opens on everything (with nothing picked yet), with 3M and 6M to zoom in.
+    chartRange.picked = null;
     const young = render(PriceChart, { props: { points: points(200, () => 4), title: 'New' } });
     expect(Array.from(young.container.querySelectorAll('.chart__ranges button')).map(b => b.textContent)).toEqual(['3M', '6M', 'All']);
     expect(young.container.querySelector('.chart__ranges .on')?.textContent).toBe('All');
@@ -208,5 +210,28 @@ describe('PriceChart, details', () => {
 
   it('offers no range buttons for a short history', () => {
     expect(chart({}).container.querySelector('.chart__ranges')).toBeNull();
+  });
+});
+
+describe('PriceChart range', () => {
+  const on = (c: HTMLElement) => c.querySelector('.chart__ranges button.on')?.textContent;
+  const pick = (c: HTMLElement, label: string) =>
+    act(() => fireEvent.click(Array.from(c.querySelectorAll('.chart__ranges button')).find(b => b.textContent === label)!));
+
+  it('keeps the range picked on one chart for every chart, opened now or later, and remembers it', async () => {
+    const a = render(PriceChart, { props: { points: points(800, i => 10 + i / 100), title: 'A' } });
+    const b = render(PriceChart, { props: { points: points(800, i => 20 - i / 100), title: 'B' } });
+    expect([on(a.container), on(b.container)]).toEqual(['1Y', '1Y']);
+    await pick(a.container, '3M');
+    expect([on(a.container), on(b.container)]).toEqual(['3M', '3M']);
+    expect(localStorage.getItem(CHART_RANGE_KEY)).toBe('3m');
+    b.unmount();
+    const c = render(PriceChart, { props: { points: points(1200, i => 5 + i / 50), title: 'C' } }); // opened after
+    expect(on(c.container)).toBe('3M');
+    await pick(c.container, '3Y');
+    // A younger product has no 3Y: it shows everything.
+    const young = render(PriceChart, { props: { points: points(400, i => 5 + i / 50), title: 'Young' } });
+    expect(on(young.container)).toBe('All');
+    expect([on(a.container), on(c.container)]).toEqual(['All', '3Y']); // A has only 800 days
   });
 });

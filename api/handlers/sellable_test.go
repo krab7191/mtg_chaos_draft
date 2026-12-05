@@ -127,3 +127,54 @@ func TestOtherSources(t *testing.T) {
 		t.Errorf("%v", got)
 	}
 }
+
+// Source sets are read only while names are missing, and not past a failure;
+// a set saved before the fix with every card named isn't fetched again.
+func TestRefreshBoosters_SourceSetsOnlyWhileNeeded(t *testing.T) {
+	ctx := evDB(t)
+	pool := testhelper.Pool(t)
+	const set = `{"data":{"cards":[{"uuid":"own","name":"Own"}],"booster":{"play":{"boostersTotalWeight":1,
+		"boosters":[{"weight":1,"contents":{"guest":1}}],"sourceSetCodes":["AAA","BBB","CCC"],
+		"sheets":{"guest":{"totalWeight":2,"cards":{"g1":1,"own":1}}}}}}}`
+	failAAA := false
+	var got []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = append(got, r.URL.Path)
+		switch {
+		case r.URL.Path == "/SET.json.gz":
+			_, _ = w.Write(gz(set))
+		case r.URL.Path == "/AAA.json.gz" && failAAA:
+			w.WriteHeader(http.StatusInternalServerError)
+		case r.URL.Path == "/AAA.json.gz":
+			_, _ = w.Write(gz(`{"data":{"cards":[{"uuid":"g1","name":"Guest"}],"booster":{}}}`))
+		default:
+			_, _ = w.Write(gz(`{"data":{"cards":[],"booster":{}}}`))
+		}
+	}))
+	t.Cleanup(srv.Close)
+	origBase, origDelay := mtgjsonBase, evFetchDelay
+	mtgjsonBase, evFetchDelay = srv.URL, 0
+	t.Cleanup(func() { mtgjsonBase, evFetchDelay = origBase, origDelay })
+	targets := map[string]map[string]SearchResult{"set": {"play": {MTGStocksID: 1, ReleasedAt: "2001-01-01"}}}
+
+	// AAA names the last card: BBB and CCC aren't asked.
+	if _, names, err := refreshBoosters(ctx, pool, targets, time.Now().UTC()); err != nil || names["g1"] != "Guest" {
+		t.Fatalf("%v %v", names, err)
+	}
+	if len(got) != 2 || got[1] != "/AAA.json.gz" {
+		t.Errorf("requests: %v", got)
+	}
+	// Saved before the fix but fully named: not fetched again.
+	got = nil
+	_, _ = pool.Exec(ctx, `UPDATE mtgjson_boosters SET fetched_at = $1`, sourceNamesSince.Add(-time.Hour))
+	if _, _, err := refreshBoosters(ctx, pool, targets, time.Now().UTC()); err != nil || len(got) != 0 {
+		t.Errorf("fully named set refetched: %v %v", got, err)
+	}
+	// A failing source stops there: BBB and CCC aren't tried.
+	got = nil
+	failAAA = true
+	_, _ = pool.Exec(ctx, `TRUNCATE mtgjson_boosters`)
+	if _, _, err := refreshBoosters(ctx, pool, targets, time.Now().UTC()); err != nil || len(got) != 2 || got[1] != "/AAA.json.gz" {
+		t.Errorf("after a failed source: %v %v", got, err)
+	}
+}

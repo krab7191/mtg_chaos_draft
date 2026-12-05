@@ -185,4 +185,13 @@ describe('StoreDeals, details', () => {
     const sub = m.container.querySelector('tbody > tr')!.querySelectorAll(':scope > td')[2].querySelector('.sub')!;
     expect([text(sub), sub.hasAttribute('title')]).toEqual(['$7.00 + shipping & tax', false]);
   });
+
+  it('shows a box with its price per pack', async () => {
+    const m = mount(resp([offer(3, { store: 'Card Kingdom', title: 'Set 3 Collector Booster Box', productType: 'Collector Booster Box',
+      price: 300, delivered: 332.25, costsIncluded: true, packsPerBox: 12, marketPrice: 400, discount: 1 - 332.25 / 400, isDeal: true })]));
+    await m.load();
+    const price = m.container.querySelector('tbody > tr')!.querySelectorAll(':scope > td')[2];
+    expect(Array.from(price.querySelectorAll('.sub')).map(text)).toEqual(['$27.69/pack · box of 12', '$300.00 + shipping & tax']);
+    expect(text(m.container.querySelector('.deals__sub'))).toContain("and Card Kingdom's booster boxes");
+  });
 });

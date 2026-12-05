@@ -21,13 +21,18 @@ var storeCosts = map[string]StoreCosts{
 	cardKingdomName: {ShippingPerOrder: 9.07, PacksPerOrder: 3, TaxRate: 0.075},
 }
 
-// delivered is what one pack listed at price costs from store with shipping
-// and tax, and whether those are included (false: no confirmed costs yet, so
-// it's the listed price).
-func delivered(price float64, store string) (float64, bool) {
+// delivered is what one pack (or box) listed at price costs from store with
+// shipping and tax, and whether those are included (false: no confirmed
+// costs yet, so it's the listed price). A pack shares an order's shipping
+// with the others usually bought; a box ships as an order of its own.
+func delivered(price float64, store string, box bool) (float64, bool) {
 	c, ok := storeCosts[store]
 	if !ok {
 		return price, false
 	}
-	return math.Round((price+c.ShippingPerOrder/float64(max(1, c.PacksPerOrder)))*(1+c.TaxRate)*100) / 100, true
+	share := float64(max(1, c.PacksPerOrder))
+	if box {
+		share = 1
+	}
+	return math.Round((price+c.ShippingPerOrder/share)*(1+c.TaxRate)*100) / 100, true
 }

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { DAY, niceStep, priceRange, priceTicks, timeTicks, thinTicks, nearestIndex, keyStep, rangesFor, defaultRange, inRange } from './chart';
+import { DAY, niceStep, priceRange, priceTicks, timeTicks, thinTicks, nearestIndex, keyStep, rangesFor, defaultRange, shownRange, inRange } from './chart';
 
 const utc = (s: string) => Date.parse(`${s}T00:00:00Z`);
 
@@ -74,5 +74,12 @@ describe('chart math', () => {
     expect(inRange(pts, '3m').map(p => p.t / DAY)).toEqual([30, 60, 90, 91, 120]); // 120 − 91 = 29 included
     expect(inRange(pts, 'all')).toBe(pts);
     expect(inRange([], '3m')).toEqual([]);
+  });
+
+  it('shows the range picked on any chart, All when the history is shorter, else the default', () => {
+    expect([shownRange(null, 400), shownRange(null, 200)]).toEqual(['1y', 'all']);
+    expect(shownRange('3m', 400)).toBe('3m');
+    expect(shownRange('3y', 400)).toBe('all'); // 3 years asked, 400 days there: all of it
+    expect(shownRange('6m', 182)).toBe('all'); // exactly 6 months: 6M isn't offered
   });
 });

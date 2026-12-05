@@ -239,12 +239,12 @@ func TestCardKingdom_RealList(t *testing.T) {
 	t.Cleanup(func() { cardKingdomURL = orig })
 
 	c, _ := loadRealCatalog(t)
-	offers, n, err := fetchCardKingdom(context.Background(), newPackIndex(c.products))
+	offers, n, err := fetchCardKingdom(context.Background(), newPackIndex(c.sealed()))
 	if err != nil || n < 400 {
 		t.Fatalf("%d items, %v", n, err)
 	}
 	byID := map[int]SearchResult{}
-	for _, p := range c.products {
+	for _, p := range c.sealed() {
 		byID[p.MTGStocksID] = p
 	}
 	lines := make([]string, 0, len(offers))

@@ -93,81 +93,9 @@ jobs:
           name: go-coverage
           path: api/coverage.out
 
-  mutation:
-    # Mutation-tests the lines this push changed (the full run is mutation.yml).
-    runs-on: ubuntu-latest
-    needs: check
-    # It holds up the deploy: keep it quick.
-    timeout-minutes: 10
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_DB: mtg_chaos_draft_test
-          POSTGRES_USER: mtg
-          POSTGRES_PASSWORD: mtg
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 5
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: api/go.mod
-          cache-dependency-path: api/go.sum
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-
-      - name: Install frontend deps
-        run: cd frontend && npm ci
-
-      - name: Cache gremlins
-        id: gremlins-cache
-        uses: actions/cache@v6
-        with:
-          path: ~/go/bin/gremlins
-          # Rebuilt when the Go version (go.mod) changes.
-          key: gremlins-v0.6.0-${{ runner.os }}-${{ hashFiles('api/go.mod') }}
-
-      - name: Install gremlins
-        if: steps.gremlins-cache.outputs.cache-hit != 'true'
-        run: go install github.com/go-gremlins/gremlins/cmd/gremlins@v0.6.0
-
-      - name: Mutation-test changed lines
-        env:
-          DATABASE_TEST_URL: postgres://mtg:mtg@localhost:5432/mtg_chaos_draft_test?sslmode=disable
-          MUTATION_WORKERS: 4
-          BEFORE: ${{ github.event.before }}
-        run: |
-          # The previous tip of main; a new branch or force-push may not have one.
-          base="$BEFORE"
-          if [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then base=HEAD~1; fi
-          scripts/mutation-changed.sh "$base"
-
-      - name: Upload mutation reports
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: mutation-changed
-          path: |
-            api/mutation/
-            frontend/reports/mutation/
-          if-no-files-found: ignore
-
   build-and-deploy:
     runs-on: ubuntu-24.04-arm
-    needs: [test, mutation]
+    needs: test
     permissions:
       contents: write
       packages: write

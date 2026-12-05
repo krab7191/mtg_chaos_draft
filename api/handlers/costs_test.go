@@ -11,7 +11,7 @@ import (
 // The checkout that set Card Kingdom's costs: 3 packs at $6.49 came to
 // $30.68 with shipping and tax, $10.23 a pack.
 func TestDelivered_CardKingdomCheckout(t *testing.T) {
-	got, ok := delivered(6.49, cardKingdomName)
+	got, ok := delivered(6.49, cardKingdomName, false)
 	if !ok || got != 10.23 {
 		t.Errorf("Card Kingdom $6.49: %v %v, want $10.23", got, ok)
 	}
@@ -19,7 +19,7 @@ func TestDelivered_CardKingdomCheckout(t *testing.T) {
 		t.Errorf("3 packs: $%.2f, the checkout said $30.68", got*3)
 	}
 	// Stores without confirmed costs keep their listed price.
-	if got, ok := delivered(6.49, cardTraderName); ok || got != 6.49 {
+	if got, ok := delivered(6.49, cardTraderName, false); ok || got != 6.49 {
 		t.Errorf("CardTrader: %v %v", got, ok)
 	}
 }
