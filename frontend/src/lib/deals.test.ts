@@ -57,10 +57,9 @@ describe('deals', () => {
     expect(chanceText(1 / 55)).toBe('1 in 55 packs');
     expect(chanceText(0.75)).toBe('0.8 per pack');
     expect(chanceText(5)).toBe('5 per pack');
-    expect(ratioText(13.7)).toContain('13.7× what the cards inside are worth');
-    expect(ratioText(2)).toContain('typical for Collector packs');
-    expect(ratioText(1)).toBe('about what the cards inside are worth');
-    expect(ratioText(0.5)).toBe('the cards inside worth selling are worth 2.0× the price');
+    expect(ratioText(13.7)).toBe('the price is 13.7× what the cards inside that sell are worth');
+    expect(ratioText(1)).toBe('about what the cards inside that sell are worth');
+    expect(ratioText(0.5)).toBe('the cards inside that sell are worth 2.0× the price');
   });
 
   it('filters by language, max price and above-market, and lists languages English first', () => {
@@ -111,9 +110,10 @@ describe('deals', () => {
   it('words chances and ratios on the right side of each limit', () => {
     expect(chanceText(0.5)).toBe('0.5 per pack');
     expect(chanceText(2)).toBe('2 per pack');
-    expect(ratioText(3)).toBe("you'd pay 3.0× what the cards inside are worth: mostly a collectible premium");
-    expect(ratioText(1.2)).toBe("you'd pay 1.2× the contents (typical for Collector packs: ~1.2–3×)");
-    expect(ratioText(0.8)).toBe('about what the cards inside are worth');
+    expect(ratioText(1.2)).toBe('the price is 1.2× what the cards inside that sell are worth');
+    expect(ratioText(1.19)).toBe('about what the cards inside that sell are worth');
+    expect(ratioText(0.8)).toBe('about what the cards inside that sell are worth');
+    expect(ratioText(0.79)).toBe('the cards inside that sell are worth 1.3× the price');
   });
 
   it('includes a listing at exactly the max price', () => {

@@ -582,10 +582,8 @@ type Deal struct {
 	IsDeal   bool    `json:"isDeal"`
 	// TCGURL is the pack's TCGplayer page, where known.
 	TCGURL string `json:"tcgUrl,omitempty"`
-	// Contents is the value of the cards inside (0 if unknown); Premium
-	// means this listing costs premiumRatio× that or more.
+	// Contents is the value of the cards inside (0 if unknown).
 	Contents float64 `json:"contents,omitempty"`
-	Premium  bool    `json:"premium,omitempty"`
 	// Suspicious: an English listing so far under market that it's more
 	// likely a mistake than a deal; worth checking by hand.
 	Suspicious bool `json:"suspicious,omitempty"`
@@ -638,7 +636,6 @@ func offersWithMarket(offers []db.Offer, products []SearchResult) []Deal {
 		}
 		if v := packValue(o.MTGStocksID); v > 0 {
 			d.Contents = v
-			d.Premium = d.Delivered >= premiumRatio*v
 		}
 		// An English pack 60%+ under market is more likely a mislisting (or a
 		// market price that's off) than a bargain: shown, flagged, not a deal.

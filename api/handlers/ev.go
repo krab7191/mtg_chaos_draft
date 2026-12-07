@@ -390,9 +390,34 @@ func weeklyDays(fileDay string, weeks int) []string {
 }
 
 // sellableMin is the least a card must be worth to count toward a pack's
-// value: below it, a single isn't practical to sell (fees and postage eat it),
-// so bulk commons, uncommons and cheap foils count as $0.
-const sellableMin = 1.0
+// value: below it, a single doesn't really sell, so bulk commons, uncommons
+// and cheap foils count as $0. A card listed around $0.85 has real value;
+// one at $0.40 is bulk.
+const sellableMin = 0.5
+
+// basicLands never sell as singles, whatever they list at (full-art and foil
+// printings included), so they're never priced and count as $0.
+var basicLands = map[string]bool{
+	"Plains": true, "Island": true, "Swamp": true, "Mountain": true, "Forest": true, "Wastes": true,
+	"Snow-Covered Plains": true, "Snow-Covered Island": true, "Snow-Covered Swamp": true,
+	"Snow-Covered Mountain": true, "Snow-Covered Forest": true, "Snow-Covered Wastes": true,
+}
+
+// wantedCards is the printings to price: every card the packs can hold,
+// except basic lands.
+func wantedCards(packs []evPack, names map[string]string) map[string]bool {
+	want := map[string]bool{}
+	for _, p := range packs {
+		for _, sh := range p.booster.Sheets {
+			for uuid := range sh.Cards {
+				if !basicLands[names[uuid]] {
+					want[uuid] = true
+				}
+			}
+		}
+	}
+	return want
+}
 
 // sellable is what a card priced p adds to a pack's value: p if it sells as a
 // single, else nothing.
@@ -481,14 +506,7 @@ func RefreshEV(ctx context.Context, pool *pgxpool.Pool) error {
 		return err
 	}
 	packs := assignBoosters(targets, boosters)
-	want := map[string]bool{}
-	for _, p := range packs {
-		for _, sh := range p.booster.Sheets {
-			for uuid := range sh.Cards {
-				want[uuid] = true
-			}
-		}
-	}
+	want := wantedCards(packs, names)
 	days, err := db.EVDays(ctx, pool)
 	if err != nil {
 		return err

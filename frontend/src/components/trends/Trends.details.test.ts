@@ -279,8 +279,8 @@ describe('Trends rule proposals and the backtest', () => {
     expect(text(container.querySelector('.explain'))).toContain('moved more than 5% over 30 days');
     await act(() => fireEvent.click(button(container, 'Run backtest now')));
     expect(button(container, 'Running…').disabled).toBe(true);
-    await act(() => answer(ok({})));
-    await waitFor(() => expect(show).toHaveBeenCalledWith('Backtest done: a better rule was found, see the top of the page', 'success'));
+    await act(() => answer(ok({ ranAt: 'x', kinds: { collector: { proposed: false }, regular: { proposed: true } } })));
+    await waitFor(() => expect(show).toHaveBeenCalledWith('Backtest done: a new rule was proposed, see the top of the page', 'success'));
   });
 
   it('says when the backtest kept the rules, and changes nothing when it fails', async () => {
@@ -290,11 +290,36 @@ describe('Trends rule proposals and the backtest', () => {
     const { container, fetchMock } = await mount([row(1)], {}, { '/api/trends/backtest': () => (ok1 ? ok({}) : fail()) });
     expect(text(container.querySelector('.explain'))).toContain('Not run yet.');
     await act(() => fireEvent.click(button(container, 'Run backtest now')));
-    await waitFor(() => expect(show).toHaveBeenCalledWith('Backtest done: the current rules are still the best', 'success'));
+    await waitFor(() => expect(show).toHaveBeenCalledWith('Backtest done: no rule clearly beat the current ones. Results are under "How the signals work".', 'success'));
     ok1 = false;
     const loads = fetchMock.mock.calls.filter(c => c[0].startsWith('/api/trends?')).length;
     await act(() => fireEvent.click(button(container, 'Run backtest now')));
     await waitFor(() => expect(button(container, 'Run backtest now').disabled).toBe(false));
     expect(fetchMock.mock.calls.filter(c => c[0].startsWith('/api/trends?'))).toHaveLength(loads);
+  });
+});
+
+describe('Trends price dates and backtest results', () => {
+  it('dates the prices, flags a stale price, and shows the last backtest in words', async () => {
+    const m = (hit5: number, median: number) => ({ products: 104, coverage: 0.4, median, mean: median, falseRate: 0.3, hit5 });
+    const { container } = await mount([
+      row(1, { trend: trend({ lastDay: '2026-12-06T00:00:00Z' }) }),
+      row(2, { trend: trend({ lastDay: '2026-11-20T00:00:00Z' }) }),
+    ], { lastBacktest: '2026-12-06T00:00:00Z', lastBacktestSummary: { ranAt: '2026-12-06T00:00:00Z', kinds: {
+      regular: { products: 104, current: rule, currentMetrics: m(0.51, 0.045), tunedMetrics: m(0.35, 0.089),
+        baselineMetrics: m(0.12, 0.165), baselineDay: 90, proposed: false },
+    } } });
+    expect(text(container.querySelector('.asof'))).toBe('Market prices: TCGplayer, via MTGStocks, as of 2026-12-06.');
+    expect(text(container.querySelector('#trend-2 .doubt'))).toBe('price from 2026-11-20');
+    expect(container.querySelector('#trend-1 .doubt')).toBeNull();
+    expect(text(container.querySelector('.explain .findings'))).toContain('35% of floor alerts landed within 5% of the eventual low');
+    // Long tables keep their header row in view.
+    expect(container.querySelector('.table-wrap')?.classList.contains('sticky-head')).toBe(true);
+  });
+
+  it('says when there are no backtest results yet', async () => {
+    const { container } = await mount([row(1)]);
+    expect(text(container.querySelector('.explain'))).toContain('No backtest results on this server yet.');
+    expect(container.querySelector('.asof')).toBeNull();
   });
 });

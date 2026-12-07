@@ -8,7 +8,7 @@
   import { toast } from '../../lib/toast.svelte';
   import { withinMax } from '../../lib/filters.svelte';
   import {
-    SIGNALS, dropAlertFrom, ruleKindName, backtestRows, watchAllMessage, evText, contentsTone, filterRows, YEAR_OPTIONS, yearsLabel, windowFor, isBox, perPack, money, pct, age, alertText, alertsFor, watchFeedback, stockNote, describeRule, groupBySet, MUTE_AT_STOCK, mutedStock,
+    SIGNALS, dropAlertFrom, ruleKindName, backtestRows, backtestFindings, type BacktestSummary, pricesAsOf, staleNote, watchAllMessage, evText, contentsTone, filterRows, YEAR_OPTIONS, yearsLabel, windowFor, isBox, perPack, money, pct, age, alertText, alertsFor, watchFeedback, stockNote, describeRule, groupBySet, MUTE_AT_STOCK, mutedStock,
     type TrendRow, type TrendsResponse, type PricePoint, type KindFilter, type ShowFilter, type RuleProposal,
   } from '../../lib/trends';
 
@@ -42,6 +42,7 @@
 
   // The shared max-price filter, per pack so boxes compare fairly.
   const rows = $derived(data ? filterRows(data.products, kind, show).filter(r => withinMax(perPack(r))) : []);
+  const asOf = $derived(data ? pricesAsOf(data.products) : null);
   const alerting = $derived(data ? data.products.filter(r => r.alerts.length > 0) : []);
   const alertGroups = $derived(groupBySet(alerting));
   const ALERTS_OPEN_KEY = 'trendsAlertsOpen';
@@ -141,11 +142,14 @@
   let running = $state(false);
   async function runBacktest() {
     running = true;
-    const ok = await send('/api/trends/backtest', 'POST', null, 'Backtest failed');
+    const result = await send<BacktestSummary>('/api/trends/backtest', 'POST', null, 'Backtest failed');
     running = false;
-    if (!ok) return;
+    if (!result) return;
     await load();
-    toast.show(data?.proposals?.length ? 'Backtest done: a better rule was found, see the top of the page' : 'Backtest done: the current rules are still the best', 'success');
+    const proposed = result !== true && Object.values(result.kinds ?? {}).some(k => k.proposed);
+    toast.show(proposed
+      ? 'Backtest done: a new rule was proposed, see the top of the page'
+      : 'Backtest done: no rule clearly beat the current ones. Results are under "How the signals work".', 'success');
   }
 
   /** Mixed selection shows as the checkbox's in-between state. */
@@ -255,21 +259,22 @@
 {/if}
 
 <!-- ── Table ──────────────────────────────────────────────── -->
+{#if asOf}<p class="asof">Market prices: TCGplayer, via MTGStocks, as of {asOf}.</p>{/if}
 {#if loading && !data}
   <Spinner label="Loading price trends…" />
 {:else if rows.length === 0}
   <p class="note">Nothing matches these filters.</p>
 {:else}
-  <div class="table-wrap">
+  <div class="table-wrap sticky-head">
     <table class="trends">
       <thead>
         <tr>
           <th>Set</th>
           <th class="num">Price</th>
-          <th class="num">Since release</th>
-          <th class="num">Low since release</th>
-          <th class="num">{th?.trendWindow ?? 30} days</th>
-          <th class="num" title="Value of the cards inside (pull rates x card prices), and its 2-week change">Contents</th>
+          <th class="num" title="Price now (7-day median) against the first week after release">Since release</th>
+          <th class="num" title="Lowest 7-day median price since release: one odd day can't set it">Low since release</th>
+          <th class="num" title="Change in the 7-day median price">{th?.trendWindow ?? 30} days</th>
+          <th class="num" title="Value of the cards inside that sell as singles ($0.50+, basic lands excluded; pull rates × card prices), and its 2-week change">Contents</th>
           <th>Signal</th>
           <th>Trend</th>
           {#if canEdit}
@@ -305,6 +310,7 @@
               {money(t?.current ?? r.marketPrice)}
               {#if isBox(r)}<span class="sub">{money(perPack(r))} / pack · {r.packsPerBox} packs</span>{/if}
               {#if r.priceDoubt}<span class="doubt" title={r.priceDoubt}>⚠ prices disagree</span>{/if}
+              {#if staleNote(r, asOf)}<span class="doubt" title="This product's price stopped updating">{staleNote(r, asOf)}</span>{/if}
             </td>
             <!-- Preorders have no release price yet: their change is only since listing. -->
             <td class="num" title={t?.signal === 'preorder' ? 'Not released yet' : undefined}>
@@ -317,7 +323,7 @@
             <td class="num">{t ? pct(t.change30) : '—'}</td>
             <td class="num">
               {#if evText(r)}
-                <span class="ev tone--{contentsTone(r)}" title="Price vs what the cards inside are worth: green under, plain about equal, yellow to red over">{evText(r)!.value}</span>{#if evText(r)!.change}<span class="sub">{evText(r)!.change} 2 wk</span>{/if}
+                <span class="ev tone--{contentsTone(r)}" title="Green: the price is under what the cards inside that sell are worth">{evText(r)!.value}</span>{#if evText(r)!.change}<span class="sub">{evText(r)!.change} 2 wk</span>{/if}
               {:else}—{/if}
             </td>
             <td>
@@ -387,11 +393,18 @@
       <li><strong>◆ Possible floor</strong>, regular packs and boxes: {describeRule(th.floorRules.regular)}.</li>
       <li><strong>◆ Possible floor</strong>, Collector packs and boxes: {describeRule(th.floorRules.collector)}.
         Collector prices often don't drop much after release, so this rule doesn't require a drop.</li>
-      <li>Both rules are backtested on real price histories (sets 2019–2026), each tested on release years it
-        wasn't tuned on, and tuned for alerts that land within 5% of the eventual low. Regular: ~31% of alerts land
-        within 5% of the low and ~50% within 10% (median ~10% above it); waiting a fixed 3 months lands within 5% only ~6%
-        of the time for boxes. Collector: ~26% within 5%. It's a strong hint, not a guarantee. Watched products that hit
-        a floor raise an alert.</li>
+      <li>The price measures here (since release, the low, the {th.trendWindow}-day change and the floor rules) use
+        7-day median prices, so one odd day can't set a low or move a change. The Price column is the latest day's.</li>
+      <li>The floor rules are backtested on this server's price history: tuned for alerts that land within 5% of the
+        eventual low, scored on release years the tuning didn't see, and compared with simply buying a while after
+        release. Watched products that hit a floor raise an alert.
+        {#if data?.lastBacktestSummary}
+          <ul class="findings">
+            {#each backtestFindings(data.lastBacktestSummary) as line}<li>{line}</li>{/each}
+          </ul>
+        {:else}
+          No backtest results on this server yet.
+        {/if}</li>
       <li>Alerts are muted for products you already have {MUTE_AT_STOCK}+ packs of (counting loose packs of the
         same set and kind); the signal still shows in the table.</li>
       <li><strong>▽ Below usual</strong> (watched packs 2+ years old): the week's median price is 15%+ under its usual
@@ -400,14 +413,15 @@
       <li><strong>$ Store deal</strong> (watched packs, once released): a store lists it in stock 15%+ under TCGplayer's
         market price (see Cheap Packs). Preorder listings don't count: before release the market price is preorder hype.</li>
       <li><strong>↗ Climbing</strong>: a year or more after release, up 25%+ over the past year and not falling over the
-        last 30 days. In tests such packs were higher 6 months later 85–93% of the time (median +16–26%), and only about
-        1 in 10 dipped 10%+ below the price meanwhile: if you want one, waiting for a dip has rarely paid.</li>
-      <li><strong>Contents</strong>: what the cards inside a pack are worth on average (for a box, its packs' value added up), from MTGJSON's pull rates
+        last 30 days. In a one-off test on 2019–2026 price histories (Nov 2026), such packs were higher 6 months later
+        85–93% of the time (median +16–26%), against 71–73% for other packs, and only about 1 in 10 dipped 10%+ below the
+        price meanwhile: if you want one, waiting for a dip has rarely paid.</li>
+      <li><strong>Contents</strong>: what the cards inside a pack that sell as singles are worth on average (cards from
+        $0.50; bulk and basic lands count $0; for a box, its packs' value added up), from MTGJSON's pull rates
         and TCGplayer card prices, and how that moved over 2 weeks. When the cards are heating up (spoilers, new decks),
         packs have tended to follow over the next few weeks; when they cool off, waiting tends to pay. In a 90-day test the
-        effect was a few percent, so it's a hint, not an alert. Its colour compares the price with the contents, on one scale
-        for every pack: dark green 20%+ under, light green 1–20% under, plain within 1%, yellow up to 25% over, orange up to
-        2×, red over 2×. Collector packs are mostly orange or red: they usually sell well above their cards.</li>
+        effect was a few percent, so it's a hint, not an alert. It's green when the price is under it (dark green 20%+
+        under). Sealed packs usually cost more than their sellable cards, so being over is normal and isn't coloured.</li>
       <li>Not tracked here: Jumpstart (casual half-decks, not drafted) and sleeved retail packs (gone weeks after
         release). Both can still be added to the collection.</li>
       <li><strong>▼ New low</strong> (watched products): the week's median price broke at least 2% below its previous low,
@@ -514,6 +528,7 @@
      and in view while the table scrolls sideways. */
   .detail__inner { position: sticky; left: 1rem; max-width: calc(100vw - 4.25rem); }
 
+  .asof { font-size: 0.78rem; color: var(--color-text-muted); margin: 0.5rem 0; }
   .explain { margin-top: 1rem; font-size: 0.85rem; color: var(--color-text-muted); }
   .explain summary { cursor: pointer; }
   .explain ul { padding-left: 1.1rem; }

@@ -135,7 +135,8 @@ func TestRealHistories_KnownCases(t *testing.T) {
 		return realHistory{}
 	}
 	// Secrets of Strixhaven Collector Box: low in June, flat to rising since.
-	// Not a floor (it was, under the old rule with no recency check).
+	// Not a floor: it's back above its release price (the first week's
+	// median) and its low is months old.
 	h := find("Secrets of Strixhaven", "Collector Booster Box")
 	pts := h.points()
 	rel := day(h.Released)
@@ -143,10 +144,8 @@ func TestRealHistories_KnownCases(t *testing.T) {
 	if tr.Signal == SignalFloor {
 		t.Errorf("Strixhaven Collector Box flagged as a floor: low %v on %v, now %v", tr.Low, tr.LowDay, tr.Current)
 	}
-	old := defaultFloorRules["collector"]
-	old.Recent = 0
-	if summarize(pts, &rel, pts[len(pts)-1].Day, old).Signal != SignalFloor {
-		t.Error("expected the old rule to (wrongly) call it a floor; the fixture may have changed")
+	if tr.DropFromRelease >= 0 || !tr.LowDay.Equal(day("2026-06-29")) {
+		t.Errorf("Strixhaven Collector Box: %.1f%% from release, low on %v", -tr.DropFromRelease*100, tr.LowDay)
 	}
 
 	// Preorder prices sliding toward release are never a "new low".

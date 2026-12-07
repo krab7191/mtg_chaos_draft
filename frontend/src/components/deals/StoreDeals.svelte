@@ -83,7 +83,7 @@
     {#if groups.length === 0}
       <p class="note">{view === 'deals' ? 'No deals right now' : 'Nothing matches'} with these filters. Watch a pack to get an alert when a deal shows up.</p>
     {:else}
-      <div class="table-wrap">
+      <div class="table-wrap sticky-head">
         <table class="offers">
           <thead>
             <tr>
@@ -132,10 +132,10 @@
                   {#if o.packsPerBox}<span class="sub">{money(o.delivered / o.packsPerBox)}/pack · box of {o.packsPerBox}</span>{/if}
                   {#if o.costsIncluded}<span class="sub" title={data.confirmed?.[o.store] ? costsNote(data.confirmed[o.store]) : undefined}>{money(o.price)} + shipping & tax</span>{/if}
                   {#if o.contents}
-                    <!-- Coloured by price vs what the cards inside are worth (one scale for all packs). -->
+                    <!-- Green when the price is under what the cards inside are worth. -->
                     <span class="contents-note tone--{valueTone(o.delivered, o.contents)}"
-                      title="Value of the cards inside (pull rates × card prices). Green: price under it; yellow to red: over">
-                      {o.premium ? `⚠ ${(o.delivered / o.contents).toFixed(1)}× contents` : `contents ${money(o.contents)}`}
+                      title="Value of the cards inside that sell as singles (pull rates × card prices). Green: the price is under it">
+                      contents {money(o.contents)}
                     </span>
                   {/if}
                 </td>

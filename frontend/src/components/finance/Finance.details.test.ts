@@ -54,7 +54,7 @@ describe('Finance overview, exactly', () => {
     expect(text(container.querySelector('.invested'))).toBe(
       'All purchases: $132.18 for 30 packs (incl. $10.68 tax & shipping). Of those, 10 in stock · 20 sold or drafted.');
     const cards = Array.from(container.querySelectorAll('.card')).map(c => text(c.querySelector('.card__sub')));
-    expect(cards[0]).toBe("15 packs in stock at today's market · 5 with no logged cost");
+    expect(cards[0]).toBe("15 packs in stock at today's market, before any costs of selling · 5 with no logged cost");
     expect(cards[2]).toBe('recorded sales & drafts · $71.00 collected');
     const values = container.querySelectorAll('.card__value');
     expect(values[1].className).toContain('tone--good'); // +$9.50 unrealized
@@ -65,7 +65,7 @@ describe('Finance overview, exactly', () => {
     const quiet = { ...buy, fees: 0, quantity: 10, totalPrice: 40 };
     const { container } = setup({ purchases: [quiet], disposals: [], packs: [{ ...packs[0], quantity: 4 }] });
     expect(text(container.querySelector('.invested'))).toBe('All purchases: $40.00 for 10 packs. Of those, 4 in stock · 6 opened or given away.');
-    expect(text(container.querySelector('.card .card__sub'))).toBe("4 packs in stock at today's market");
+    expect(text(container.querySelector('.card .card__sub'))).toBe("4 packs in stock at today's market, before any costs of selling");
   });
 
   it('notes drafted packs that had no logged cost', () => {

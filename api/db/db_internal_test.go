@@ -29,6 +29,19 @@ func TestNew_ExistingDatabase(t *testing.T) {
 	pool.Close()
 }
 
+// dropDatabase drops the throwaway database name once the test is done, then
+// closes admin. (Cleanups run after the test's defers: a deferred
+// admin.Close would close the pool before the drop, leaking the database.)
+func dropDatabase(t *testing.T, admin *pgxpool.Pool, name string) {
+	t.Helper()
+	t.Cleanup(func() {
+		defer admin.Close()
+		if _, err := admin.Exec(context.Background(), "DROP DATABASE IF EXISTS "+name+" WITH (FORCE)"); err != nil {
+			t.Errorf("drop %s: %v", name, err)
+		}
+	})
+}
+
 // TestNew_FreshDatabaseAppliesEveryMigration runs all migrations from scratch
 // on a throwaway database.
 func TestNew_FreshDatabaseAppliesEveryMigration(t *testing.T) {
@@ -37,12 +50,12 @@ func TestNew_FreshDatabaseAppliesEveryMigration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer admin.Close()
 	name := fmt.Sprintf("mtg_fresh_%d", time.Now().UnixNano())
 	if _, err := admin.Exec(context.Background(), "CREATE DATABASE "+name); err != nil {
+		admin.Close()
 		t.Skipf("cannot create database: %v", err)
 	}
-	t.Cleanup(func() { _, _ = admin.Exec(context.Background(), "DROP DATABASE IF EXISTS "+name+" WITH (FORCE)") })
+	dropDatabase(t, admin, name)
 
 	u, _ := url.Parse(base)
 	u.Path = "/" + name
@@ -69,12 +82,12 @@ func TestRunMigrations_AppliesOnlyNewOnes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer admin.Close()
 	name := fmt.Sprintf("mtg_partial_%d", time.Now().UnixNano())
 	if _, err := admin.Exec(context.Background(), "CREATE DATABASE "+name); err != nil {
+		admin.Close()
 		t.Skipf("cannot create database: %v", err)
 	}
-	t.Cleanup(func() { _, _ = admin.Exec(context.Background(), "DROP DATABASE IF EXISTS "+name+" WITH (FORCE)") })
+	dropDatabase(t, admin, name)
 	u, _ := url.Parse(base)
 	u.Path = "/" + name
 	pool, err := pgxpool.New(context.Background(), u.String())

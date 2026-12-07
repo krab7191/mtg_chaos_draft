@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { SIGNALS, vsUsualText, dropAlertFrom, ruleKindName, backtestRows, watchAllMessage, perPack, money, pct, age, evText, contentsTone, valueTone, filterRows, windowFor, yearsLabel, mutedStock, alertText, alertsFor, watchFeedback, stockNote, describeRule, isBox, type TrendRow, type Trend } from './trends';
+import { SIGNALS, vsUsualText, dropAlertFrom, ruleKindName, backtestRows, watchAllMessage, perPack, money, pct, age, evText, contentsTone, valueTone, filterRows, windowFor, yearsLabel, mutedStock, alertText, alertsFor, watchFeedback, stockNote, describeRule, isBox, backtestFindings, pricesAsOf, staleNote, type FloorRule, type TrendRow, type Trend } from './trends';
 
 const trend = (over: Partial<Trend> = {}): Trend => ({
   current: 120, low: 100, lowDay: '2026-03-01', aboveLow: 0.2, change30: -0.02, releasePrice: 150,
@@ -87,8 +87,8 @@ describe('trends helpers', () => {
     const deal = { store: 'Collector Store', url: 'https://x', price: 40, delivered: 40, marketPrice: 56, discount: 0.29 };
     expect(alertsFor(null, w, 0, deal)).toEqual(['deal']);
     expect(alertsFor(null, null, 0, deal)).toEqual([]);
-    expect(alertText(row({ deal }), 'deal')).toBe('$40.00 at Collector Store, 29% under market');
-    expect(alertText(row({ deal: { ...deal, language: 'ja' } }), 'deal')).toBe('$40.00 at Collector Store (Japanese), 29% under market');
+    expect(alertText(row({ deal }), 'deal')).toBe('$40.00 + shipping & tax at Collector Store, 29% under market');
+    expect(alertText(row({ deal: { ...deal, language: 'ja' } }), 'deal')).toBe('$40.00 + shipping & tax at Collector Store (Japanese), 29% under market');
     // An older pack well under its usual price.
     const dip = trend({ current: 4, usual: 5, vsUsual: -0.2, dip: true });
     expect(alertsFor(dip, w)).toEqual(['dip']);
@@ -114,10 +114,10 @@ describe('trends helpers', () => {
     // Coloured against the row's price.
     expect(contentsTone(row({ trend: trend({ current: 40 }), ev: { value: 43.2, day: 'd' } }))).toBe('good');
     expect(contentsTone(row({ trend: trend({ current: 43 }), ev: { value: 43.2, day: 'd' } }))).toBe('even');
-    expect(contentsTone(row({ trend: trend({ current: 50 }), ev: { value: 43.2, day: 'd' } }))).toBe('high');
-    // One scale for every pack, by price / contents.
-    expect([0.5, 0.9, 0.985, 1, 1.01, 1.015, 1.2, 1.5, 2, 3].map(r => valueTone(r * 10, 10)))
-      .toEqual(['great', 'good', 'good', 'even', 'even', 'high', 'high', 'higher', 'higher', 'highest']);
+    expect(contentsTone(row({ trend: trend({ current: 50 }), ev: { value: 43.2, day: 'd' } }))).toBe('even');
+    // Only a price under the contents is called out; over is the usual.
+    expect([0.5, 0.9, 0.985, 1, 1.5, 3].map(r => valueTone(r * 10, 10)))
+      .toEqual(['great', 'good', 'good', 'even', 'even', 'even']);
     expect(valueTone(10, 0)).toBeNull();
     expect(contentsTone(row({ trend: null, marketPrice: null, ev: { value: 1, day: 'd' } }))).toBeNull();
     expect(contentsTone(row({}))).toBeNull();
@@ -209,7 +209,7 @@ describe('trends helpers', () => {
   });
 
   it('puts each value tone\'s limit on the right side', () => {
-    expect([80, 99, 125].map(p => valueTone(p, 100))).toEqual(['good', 'even', 'high']);
+    expect([79.9, 80, 98.9, 99].map(p => valueTone(p, 100))).toEqual(['great', 'good', 'good', 'even']);
     expect(valueTone(10, -5)).toBeNull();
     expect(valueTone(10, null)).toBeNull();
   });
@@ -249,5 +249,40 @@ describe('trends page helpers', () => {
     const deal = { store: 'Card Kingdom', url: 'u', price: 4, delivered: 7.47, costsIncluded: true, marketPrice: 9.64, discount: 0.225 };
     expect(alertText(row({ deal }), 'deal')).toBe('$7.47 delivered at Card Kingdom ($4.00 + shipping & tax), 23% under market');
     expect(alertText(row({ deal: { ...deal, language: 'ja' } }), 'deal')).toBe('$7.47 delivered at Card Kingdom (Japanese) ($4.00 + shipping & tax), 23% under market');
+  });
+
+  it('words backtest findings, regular first, against waiting', () => {
+    const m = (hit5: number, median: number) => ({ products: 0, coverage: 0.5, median, mean: median, falseRate: 0, hit5 });
+    const lines = backtestFindings({ ranAt: 'x', kinds: {
+      collector: { products: 75, current: {} as FloorRule, currentMetrics: m(0.24, 0.14), tunedMetrics: m(0.11, 0.21),
+        baselineMetrics: m(0.12, 0.18), baselineDay: 90, proposed: false },
+      regular: { products: 104, current: {} as FloorRule, currentMetrics: m(0.51, 0.045), tunedMetrics: m(0.35, 0.089),
+        baselineMetrics: m(0.12, 0.165), baselineDay: 90, proposed: true },
+    } });
+    expect(lines).toEqual([
+      "Regular packs & boxes (104 products): on release years it wasn't tuned on, 35% of floor alerts landed within 5% of the eventual low (median 9% above it); buying 90 days after release: 12% (median 17% above). The current rule scores 51%, but it was picked on much of this same history, so that's optimistic. A new rule was proposed.",
+      "Collector packs & boxes (75 products): on release years it wasn't tuned on, 11% of floor alerts landed within 5% of the eventual low (median 21% above it); buying 90 days after release: 12% (median 18% above). Floor alerts did no better than waiting. The current rule scores 24%, but it was picked on much of this same history, so that's optimistic. Kept the current rule.",
+    ]);
+    // Too few products; an older run without the baseline; a tie with waiting counts as no better.
+    expect(backtestFindings({ ranAt: 'x', kinds: {
+      collector: { products: 3, current: {} as FloorRule, currentMetrics: m(0, 0), tunedMetrics: m(0, 0), proposed: false, note: 'only 3 products with enough history; need 30' },
+      regular: { products: 40, current: {} as FloorRule, currentMetrics: m(0.3, 0.1), tunedMetrics: { products: 40, coverage: 0.5, median: 0.1, mean: 0.1, falseRate: 0 }, proposed: false },
+    } })).toEqual([
+      "Regular packs & boxes (40 products): on release years it wasn't tuned on, 0% of floor alerts landed within 5% of the eventual low (median 10% above it). The current rule scores 30%, but it was picked on much of this same history, so that's optimistic. Kept the current rule.",
+      'Collector packs & boxes: not tested (only 3 products with enough history; need 30).',
+    ]);
+    expect(backtestFindings({ ranAt: 'x', kinds: { regular: { products: 9, current: {} as FloorRule,
+      currentMetrics: m(0.2, 0), tunedMetrics: m(0.1, 0), baselineMetrics: m(0.1, 0), baselineDay: 90, proposed: false } } })[0])
+      .toContain('Floor alerts did no better than waiting.');
+  });
+
+  it('dates the prices and flags a row whose price stopped updating', () => {
+    const at = (lastDay?: string) => row({ trend: trend({ lastDay }) });
+    expect(pricesAsOf([at('2026-12-01T00:00:00Z'), at('2026-12-06T00:00:00Z'), at(undefined), row({ trend: null })])).toBe('2026-12-06');
+    expect(pricesAsOf([row({ trend: null })])).toBeNull();
+    expect(staleNote(at('2026-12-03T00:00:00Z'), '2026-12-06')).toBe('price from 2026-12-03');
+    expect(staleNote(at('2026-12-04T00:00:00Z'), '2026-12-06')).toBeNull(); // 2 days behind: fine
+    expect(staleNote(at(undefined), '2026-12-06')).toBeNull();
+    expect(staleNote(at('2026-12-03'), null)).toBeNull();
   });
 });

@@ -76,8 +76,10 @@ func TestSummarize_RealWildsOfEldraineSetBooster(t *testing.T) {
 	released := day("2023-09-08")
 	tr := summarize(points, &released, day("2026-11-17"), defaultFloorRules["regular"])
 
-	// Real history: bottomed at $4.58 two weeks after release (2023-09-22 UTC), now ~$16.70.
-	if tr.Low != 4.58 || !tr.LowDay.Equal(day("2023-09-22")) {
+	// Real history: bottomed around $4.60 a couple of weeks after release
+	// (one day at $4.58 on 2023-09-22; the week's median low is $4.65 on
+	// 2023-09-25), now ~$16.70.
+	if tr.Low != 4.65 || !tr.LowDay.Equal(day("2023-09-25")) {
 		t.Errorf("low: %v on %v", tr.Low, tr.LowDay)
 	}
 	if tr.Current != 16.7 || tr.AboveLow < 2.5 {
@@ -162,10 +164,14 @@ func TestSummarize_Edges(t *testing.T) {
 	if tr.Change30 != nil || tr.Band != nil {
 		t.Errorf("short history: change %v band %v", tr.Change30, tr.Band)
 	}
-	// History that starts after release still finds a low and release price.
+	// History that starts after release still finds a low and release price
+	// (7-day medians: 7, 6.5, 7; the first week's median is 7).
 	rel := day("2020-01-01")
 	tr = summarize(series("2025-06-01", 7, 6, 8), &rel, day("2026-01-01"), defaultFloorRules["regular"])
-	if tr.Low != 6 || tr.ReleasePrice != 7 {
+	if !tr.LastDay.Equal(day("2025-06-03")) {
+		t.Errorf("last price day: %v", tr.LastDay)
+	}
+	if tr.Low != 6.5 || tr.ReleasePrice != 7 {
 		t.Errorf("late history: low %v release %v", tr.Low, tr.ReleasePrice)
 	}
 }
@@ -229,12 +235,22 @@ func TestSummarize_SparkAndChanges(t *testing.T) {
 	if !slices.Equal(tr.Spark, []float64{3, 3}) {
 		t.Errorf("spark ending on a weekly step: %v", tr.Spark)
 	}
+	// One odd day doesn't move the changes: they compare 7-day medians.
 	pts := series("2024-12-01", repeat(5, 401)...) // through 2026-01-05
 	pts[len(pts)-31].Price = 0                     // 30 days before the last
 	pts[len(pts)-366].Price = 0                    // a year before the last
 	tr = summarize(pts, nil, day("2026-01-05"), defaultFloorRules["regular"])
+	if tr.Change30 == nil || *tr.Change30 != 0 || tr.Change365 == nil || *tr.Change365 != 0 {
+		t.Errorf("one $0 day moved the changes: %v %v", deref(tr.Change30), deref(tr.Change365))
+	}
+	// A whole week at $0 can't be compared with.
+	for i := 1; i <= 7; i++ {
+		pts[len(pts)-30-i].Price = 0
+		pts[len(pts)-365-i].Price = 0
+	}
+	tr = summarize(pts, nil, day("2026-01-05"), defaultFloorRules["regular"])
 	if tr.Change30 != nil || tr.Change365 != nil {
-		t.Errorf("a $0 price can't be compared with: %v %v", tr.Change30, tr.Change365)
+		t.Errorf("a $0 week can't be compared with: %v %v", deref(tr.Change30), deref(tr.Change365))
 	}
 }
 

@@ -15,11 +15,6 @@ import (
 // and card names from the last daily EV run, kept in memory to break a
 // pack's value down by slot and by card ("Check a pack" on Cheap Packs).
 
-// premiumRatio: a pack costing this many times its contents is mostly a
-// collectible premium. Recent Collector packs cost ~1.2–3× their contents,
-// Play Boosters ~0.7–1.1×.
-const premiumRatio = 3.0
-
 type cardPrice struct{ normal, foil float64 }
 
 var (
@@ -82,7 +77,6 @@ type Breakdown struct {
 	Value       float64 `json:"value"`           // expected value of the contents that sell as singles
 	SellableMin float64 `json:"sellableMin"`     // cards under this count as $0 (bulk)
 	Ratio       float64 `json:"ratio,omitempty"` // price / value
-	Premium     bool    `json:"premium"`         // price ≥ premiumRatio × value
 	Cards       float64 `json:"cards"`           // cards per pack
 	Slots       []Slot  `json:"slots"`
 	Top         []Pull  `json:"top"` // the cards that add the most value
@@ -195,7 +189,6 @@ func (h *TrendsHandler) Contents(w http.ResponseWriter, r *http.Request) {
 	}
 	if out.Value > 0 && out.Price > 0 {
 		out.Ratio = out.Price / out.Value
-		out.Premium = out.Ratio >= premiumRatio
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(out)

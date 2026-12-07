@@ -170,7 +170,7 @@ describe('StoreDeals, details', () => {
     const price = row.querySelectorAll(':scope > td')[2];
     expect(text(price)).toBe('$10.23 $6.49 + shipping & tax contents $6.76');
     expect(price.querySelector('.sub')?.getAttribute('title')).toBe('$9.07 shipping per 3 packs + 7.5% sales tax');
-    expect(price.querySelector('.contents-note')?.className).toContain('tone--higher'); // $10.23 vs $6.76 of cards
+    expect(price.querySelector('.contents-note')?.className).toContain('tone--even'); // $10.23 vs $6.76 of cards: over, plain
     expect(text(m.container.querySelector('.deals__sub'))).toContain('Card Kingdom prices include shipping & tax ($9.07 shipping per 3 packs + 7.5% sales tax). Other stores show their listed price, without shipping or tax.');
     await act(() => fireEvent.click(button(m.container, '+1 more listing')));
     expect(Array.from(m.container.querySelectorAll('.others li')).map(text)).toEqual(['Card Kingdom $10.23 delivered · 6% over']);

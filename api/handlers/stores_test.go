@@ -206,12 +206,12 @@ func TestNotifyAlerts_Deal(t *testing.T) {
 		}
 	})
 	if ntfy.got[0].Get("Title") != "Deal: Another Set Draft Booster" ||
-		ntfy.bodies[0] != "$2.40 at Fake Store, 20% under TCG market ($3.00). https://fake.example/products/a" {
+		ntfy.bodies[0] != "$2.40 + shipping & tax at Fake Store, 20% under TCG market ($3.00). https://fake.example/products/a" {
 		t.Errorf("deal message: %q / %q", ntfy.got[0].Get("Title"), ntfy.bodies[0])
 	}
 	line := alertLine(watchedAlert{product: SearchResult{SetName: "S", ProductType: "Booster Pack"}, trend: &Trend{},
 		deal: &Deal{Offer: db.Offer{Store: "X", Price: 2}, Discount: 0.2}}, AlertDeal)
-	if line != "$ S Booster Pack: $2.00 at X, 20% under market" {
+	if line != "$ S Booster Pack: $2.00 + shipping & tax at X, 20% under market" {
 		t.Errorf("deal line: %q", line)
 	}
 	// Plenty of stock mutes it.
@@ -377,7 +377,7 @@ func TestDeals_PreordersAndLanguages(t *testing.T) {
 	}
 	d := byID[2]
 	title, body := alertMessage(watchedAlert{product: products[1], trend: &Trend{}, deal: &d}, AlertDeal)
-	if title != "Deal: Old Booster Pack" || !strings.HasPrefix(body, "$30.00 at CardTrader (Japanese), 40% under TCG market") {
+	if title != "Deal: Old Booster Pack" || !strings.HasPrefix(body, "$30.00 + shipping & tax at CardTrader (Japanese), 40% under TCG market") {
 		t.Errorf("message: %q / %q", title, body)
 	}
 	if got := languageNote("xx"); got != " (xx)" {
@@ -591,7 +591,7 @@ func TestActiveStores(t *testing.T) {
 }
 
 // Each reason a listing is left out, on its own, and the limits that still
-// show: released today, exactly 2× market, exactly 3× contents (a premium).
+// show: released today, exactly 2× market. Listings carry the contents value.
 func TestOffersWithMarket_Filters(t *testing.T) {
 	resetContents(t)
 	contentsMu.Lock()
@@ -620,23 +620,22 @@ func TestOffersWithMarket_Filters(t *testing.T) {
 		offer("released today", 6, "Foxtrot Booster Pack", 9),
 		offer("twice market", 1, "Alpha Booster Pack", 20),
 		offer("over twice market", 1, "Alpha Booster Pack", 20.01),
-		offer("3x contents", 1, "Alpha Booster Pack", 6),
-		offer("under 3x contents", 1, "Alpha Booster Pack", 5.99),
+		offer("with contents", 1, "Alpha Booster Pack", 6),
 	}, products)
 	shown := map[string]Deal{}
 	for _, d := range got {
 		shown[d.URL] = d
 	}
-	for _, url := range []string{"released today", "twice market", "3x contents", "under 3x contents"} {
+	for _, url := range []string{"released today", "twice market", "with contents"} {
 		if _, ok := shown[url]; !ok {
 			t.Errorf("%s: should be shown", url)
 		}
 	}
-	if len(shown) != 4 {
-		t.Errorf("only those 4 should show, got %v", slices.Collect(maps.Keys(shown)))
+	if len(shown) != 3 {
+		t.Errorf("only those 3 should show, got %v", slices.Collect(maps.Keys(shown)))
 	}
-	if !shown["3x contents"].Premium || shown["under 3x contents"].Premium || shown["released today"].Premium {
-		t.Errorf("premium starts at 3× contents: %+v / %+v", shown["3x contents"], shown["under 3x contents"])
+	if shown["with contents"].Contents != 2 || shown["released today"].Contents != 0 {
+		t.Errorf("contents: %+v / %+v", shown["with contents"], shown["released today"])
 	}
 }
 

@@ -7,7 +7,7 @@ afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers(
 
 const rna: Breakdown = {
   mtgstocksId: 7, setName: 'Ravnica Allegiance', productType: 'Collector Booster', price: 168, noSales: true,
-  value: 12.28, ratio: 13.7, premium: true, cards: 15, pricesDay: '2026-11-19', sellableMin: 1,
+  value: 12.28, ratio: 13.7, cards: 15, pricesDay: '2026-11-19', sellableMin: 1,
   slots: [{ name: 'rare mythic', count: 3, value: 7.09 }, { name: 'foil', count: 2, value: 2.45 }, { name: 'common', count: 7, value: 0 }],
   top: [{ name: 'Smothering Tithe', foil: false, price: 52.42, chance: 3 / 55, value: 2.86 },
         { name: 'Rhythm of the Wild', foil: true, price: 4.71, chance: 0.6, value: 2.8 }],
@@ -49,8 +49,8 @@ describe('PackCheck', () => {
     const text = container.textContent ?? '';
     expect(text).toContain('contents worth $12.28 per pack');
     expect(text).toContain('against a price of $168.00 (asking prices only: no recent sales)');
-    expect(text).toContain("⚠ you'd pay 13.7× what the cards inside are worth");
-    expect(container.querySelector('.summary')?.classList.contains('premium')).toBe(true);
+    expect(text).toContain('the price is 13.7× what the cards inside that sell are worth');
+    expect(text).not.toContain('⚠');
     expect(text).toContain('3 × rare mythic');
     expect(text).toContain('Smothering Tithe');
     expect(text).toContain('1 in 18 packs');
@@ -68,7 +68,7 @@ describe('PackCheck', () => {
   });
 
   it('shows a contents value without a price, and a fractional slot count', async () => {
-    const { container } = mount({ ...rna, price: undefined, ratio: undefined, premium: false, noSales: false,
+    const { container } = mount({ ...rna, price: undefined, ratio: undefined, noSales: false,
       slots: [{ name: 'wildcard', count: 1.5, value: 3 }] });
     await find(container, 'ravnica');
     await act(() => fireEvent.click(container.querySelectorAll('.results button')[0]));
@@ -148,23 +148,23 @@ describe('PackCheck, details', () => {
     await waitFor(() => expect(container.querySelector('.results .link')).not.toBeNull());
     await act(() => fireEvent.click(container.querySelector('.results .link')!));
     await waitFor(() => expect(container.querySelector('.summary')).not.toBeNull());
-    expect(text(container.querySelector('.summary__verdict'))).toBe("⚠ you'd pay 13.7× what the cards inside are worth: mostly a collectible premium.");
+    expect(text(container.querySelector('.summary__verdict'))).toBe('the price is 13.7× what the cards inside that sell are worth.');
     expect(Array.from(container.querySelectorAll('.check__h3')).map(text)[0]).toBe('By slot (15 cards)');
     const tables = container.querySelectorAll('.mini');
     const rows = (t: Element) => Array.from(t.querySelectorAll('tr')).map(tr => Array.from(tr.querySelectorAll('td')).map(text));
     expect(rows(tables[0])).toEqual([['3 × rare mythic', '$7.09'], ['2 × foil', '$2.45'], ['7 × common', 'bulk']]);
-    expect(text(container.querySelector('.summary .note'))).toContain("Only cards worth $1.00+ count: bulk under that doesn't sell as a single, so it adds nothing.");
+    expect(text(container.querySelector('.summary .note'))).toContain("Only cards worth $1.00+ count: bulk under that, and basic lands, don't sell as singles, so they add nothing.");
     expect(rows(tables[1])).toEqual([
       ['Smothering Tithe1 in 18 packs', '$52.42adds $2.86'], ['Rhythm of the Wild (foil)0.6 per pack', '$4.71adds $2.80'],
     ]);
   });
 
-  it('words a fair pack without the warning sign', async () => {
-    const { container } = mount({ ...rna, ratio: 1, premium: false });
+  it('words a pack priced about at its contents', async () => {
+    const { container } = mount({ ...rna, ratio: 1 });
     await find(container, 'rav');
     await waitFor(() => expect(container.querySelector('.results .link')).not.toBeNull());
     await act(() => fireEvent.click(container.querySelector('.results .link')!));
-    await waitFor(() => expect(text(container.querySelector('.summary__verdict'))).toBe('about what the cards inside are worth.'));
+    await waitFor(() => expect(text(container.querySelector('.summary__verdict'))).toBe('about what the cards inside that sell are worth.'));
   });
 
   it("says why a pack's contents couldn't be worked out", async () => {

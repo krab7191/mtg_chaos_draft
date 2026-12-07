@@ -50,7 +50,7 @@ func TestContents(t *testing.T) {
 	// TST draft (id 1, market $4.50) at the latest prices: main slot 3/4 x $2
 	// + 1/4 x $4 = $2.50, foil slot $12 (etched) = $14.50.
 	code, b, body := getContents(t, h, "1")
-	if code != 200 || math.Abs(b.Value-14.5) > 1e-9 || b.Price != 4.5 || b.Premium || b.Cards != 2 {
+	if code != 200 || math.Abs(b.Value-14.5) > 1e-9 || b.Price != 4.5 || b.Cards != 2 {
 		t.Fatalf("draft: %d %s", code, body)
 	}
 	if len(b.Slots) != 2 || b.Slots[0].Name != "shiny" || math.Abs(b.Slots[0].Value-12) > 1e-9 {
@@ -60,8 +60,8 @@ func TestContents(t *testing.T) {
 		b.Top[1].Name != "Alpha Card" || math.Abs(b.Top[1].Chance-0.75) > 1e-9 {
 		t.Errorf("top: %+v", b.Top)
 	}
-	// The collector pack ($8.00) holds two $12 foils: not a premium.
-	if _, c, _ := getContents(t, h, "2"); c.Value != 24 || c.Premium || math.Abs(c.Ratio-8.0/24) > 1e-9 {
+	// The collector pack ($8.00) holds two $12 foils.
+	if _, c, _ := getContents(t, h, "2"); c.Value != 24 || math.Abs(c.Ratio-8.0/24) > 1e-9 {
 		t.Errorf("collector: %+v", c)
 	}
 	// A set without pull rates, a bad id, a product that isn't a pack.
@@ -75,17 +75,11 @@ func TestContents(t *testing.T) {
 		t.Errorf("unknown: %d", code)
 	}
 
-	// Listings carry the contents value; one at 3x+ the contents is a premium.
+	// Listings carry the contents value.
 	listing := []db.Offer{{Store: "S", URL: "u", MTGStocksID: 1, Title: "Test Set Draft Booster Pack", Price: 8, Available: true}}
 	deals := offersWithMarket(listing, mustCatalog(t).products)
-	if len(deals) != 1 || deals[0].Contents != 14.5 || deals[0].Premium {
+	if len(deals) != 1 || deals[0].Contents != 14.5 {
 		t.Errorf("listing: %+v", deals)
-	}
-	contentsMu.Lock()
-	contentsValue[1] = 2 // pretend the cards inside crashed
-	contentsMu.Unlock()
-	if deals := offersWithMarket(listing, mustCatalog(t).products); len(deals) != 1 || !deals[0].Premium {
-		t.Errorf("premium: %+v", deals)
 	}
 	if slotName("foilRareMythic") != "foil rare mythic" {
 		t.Errorf("slot name: %q", slotName("foilRareMythic"))
@@ -113,7 +107,7 @@ func TestContents_NoCatalog(t *testing.T) {
 	}
 }
 
-// A price of exactly 3× the contents is a premium; worthless contents give no ratio.
+// The ratio is price over contents; worthless contents give no ratio.
 func TestContents_RatioLimits(t *testing.T) {
 	evDB(t)
 	resetContents(t)
@@ -122,11 +116,11 @@ func TestContents_RatioLimits(t *testing.T) {
 		"sheets":{"a":{"totalWeight":1,"cards":{"u":1}}}}`), &b)
 	h := newTestTrendsHandler(t)
 	setContents([]evPack{{id: 1, booster: b}}, map[string]cardPrice{"u": {normal: 1.5}}, nil) // pack 1: market $4.50
-	if _, got, body := getContents(t, h, "1"); got.Ratio != 3 || !got.Premium {
-		t.Errorf("exactly 3×: %s", body)
+	if _, got, body := getContents(t, h, "1"); got.Ratio != 3 {
+		t.Errorf("3×: %s", body)
 	}
 	setContents([]evPack{{id: 1, booster: b}}, map[string]cardPrice{}, nil)
-	if _, got, body := getContents(t, h, "1"); got.Value != 0 || got.Ratio != 0 || got.Premium {
+	if _, got, body := getContents(t, h, "1"); got.Value != 0 || got.Ratio != 0 {
 		t.Errorf("worthless contents: %s", body)
 	}
 }

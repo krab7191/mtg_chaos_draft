@@ -36,6 +36,7 @@ const (
 	btMinProducts  = 30   // fewer products than this: too little to tune on
 	btMinCoverage  = 0.40 // a rule must fire on at least this share of products
 	btMargin       = 0.03 // a proposal must beat the current score by this
+	btBaselineDay  = 90   // the plain alternative: buy this many days after release
 	backtestEvery  = 90 * 24 * time.Hour
 )
 
@@ -59,13 +60,16 @@ var btGrid = func() []FloorRule {
 
 // ── Active rules ──────────────────────────────────────────────
 
-// defaultFloorRules come from the manual backtest (195 products, sets 2019 to
-// mid 2026, leave-one-release-year-out CV, scored on alerts landing within 5%
-// of the eventual low). They seed the database and apply until a backtest
-// proposal is approved.
-//   - regular: within 5% of the low on 31% of alerts (vs 15% before), median
-//     ~10% above it; fires on ~half of products.
-//   - collector: the earlier rule plus a recent low; within 5% on 26% (vs 16%).
+// defaultFloorRules come from a manual backtest (sets 2019 to mid 2026,
+// scored on alerts landing within 5% of the eventual low). They seed the
+// database and apply until a backtest proposal is approved. They were picked
+// on the same history the backtest replays, so their own numbers there are
+// optimistic. Honest estimates, re-tuning scored on held-out release years
+// (TestRealHistories data, smoothed prices, 2026-12):
+//   - regular (104 products): 35% of alerts within 5% of the low, median ~9%
+//     above it, fires on ~43%; buying 90 days after release: 12%, ~17%.
+//   - collector (75): 11% within 5%, median ~21% above, 70% false floors;
+//     buying 90 days after release: 12%, ~18%. No better than waiting.
 //
 // "Low within 60 days" keeps a low that came and went months ago from
 // reading as a floor.
@@ -157,14 +161,20 @@ type btProduct struct {
 	year   string    // release year, for cross-validation
 	offset int       // days from release to the first price
 	s      []float64 // daily prices, forward-filled, up to btHorizon
+	sm     []float64 // s smoothed like the live trends (smoothDays median)
+	rel    float64   // release price: the first week's median
 	sufMin []float64 // lowest price from each day on
 	rollHi map[int][]float64
 	rollLo map[int][]float64
 }
 
 func newBTProduct(year string, offset int, s []float64, windows []int) btProduct {
-	p := btProduct{year: year, offset: offset, s: s, sufMin: make([]float64, len(s)),
+	p := btProduct{year: year, offset: offset, s: s, sm: make([]float64, len(s)), sufMin: make([]float64, len(s)),
 		rollHi: map[int][]float64{}, rollLo: map[int][]float64{}}
+	for i := range s {
+		p.sm[i] = median(s[max(0, i-(smoothDays-1)) : i+1])
+	}
+	p.rel = median(s[:min(len(s), smoothDays)])
 	m := math.Inf(1)
 	for i := len(s) - 1; i >= 0; i-- {
 		m = math.Min(m, s[i])
@@ -172,9 +182,9 @@ func newBTProduct(year string, offset int, s []float64, windows []int) btProduct
 	}
 	for _, w := range windows {
 		hi, lo := make([]float64, len(s)), make([]float64, len(s))
-		for i := range s {
-			h, l := s[i], s[i]
-			for _, v := range s[max(0, i-w):i] {
+		for i := range p.sm {
+			h, l := p.sm[i], p.sm[i]
+			for _, v := range p.sm[max(0, i-w):i] {
 				h, l = math.Max(h, v), math.Min(l, v)
 			}
 			hi[i], lo[i] = h, l
@@ -224,23 +234,25 @@ type btOutcome struct {
 }
 
 // replay walks a product's history day by day, using only data up to each
-// day, and reports when the rule would first have fired. Young products are
-// only judged on rules they're old enough for: their low may still be ahead.
+// day, and reports when the rule would first have fired. Like the live
+// trends, the rule reads smoothed prices; the buy is at that day's price.
+// Young products are only judged on rules they're old enough for: their low
+// may still be ahead.
 func replay(p btProduct, r FloorRule) btOutcome {
 	if p.offset+len(p.s) < r.MinAge+btJudgeAfter {
 		return btOutcome{}
 	}
-	rel := p.s[0]
-	low, lowAt := p.s[0], 0
+	low, lowAt := p.sm[0], 0
 	hi, lo := p.rollHi[r.Window], p.rollLo[r.Window]
-	for i, price := range p.s {
-		if price < low {
-			low, lowAt = price, i
+	for i, level := range p.sm {
+		if level <= low { // still at the low counts as a recent low (as on the trends page)
+			low, lowAt = level, i
 		}
 		if i+p.offset < r.MinAge || i < r.Window {
 			continue
 		}
-		if 1-price/rel >= r.Drop && hi[i]/lo[i]-1 <= r.Band && price/low-1 <= r.Near &&
+		price := p.s[i]
+		if 1-level/p.rel >= r.Drop && hi[i]/lo[i]-1 <= r.Band && level/low-1 <= r.Near &&
 			(r.Recent <= 0 || i-lowAt <= r.Recent) {
 			return btOutcome{judged: true, fired: true, premium: price/p.sufMin[0] - 1, false_: p.sufMin[i] < price*(1-btFalseFloor)}
 		}
@@ -359,6 +371,21 @@ func crossValidate(products []btProduct, current FloorRule) (tuned, fixed BTMetr
 	return metricsOf(tunedOuts), metricsOf(fixedOuts)
 }
 
+// baselineMetrics scores the plain alternative to floor alerts: buying every
+// product btBaselineDay days after release, on the products old enough to judge.
+func baselineMetrics(products []btProduct) BTMetrics {
+	var outs []btOutcome
+	for _, p := range products {
+		i := btBaselineDay - p.offset
+		if i < 0 || p.offset+len(p.s) < btBaselineDay+btJudgeAfter {
+			continue
+		}
+		outs = append(outs, btOutcome{judged: true, fired: true, premium: p.s[i]/p.sufMin[0] - 1,
+			false_: p.sufMin[i] < p.s[i]*(1-btFalseFloor)})
+	}
+	return metricsOf(outs)
+}
+
 // ── The quarterly run ─────────────────────────────────────────
 
 // BacktestKind is one product kind's backtest result.
@@ -366,11 +393,17 @@ type BacktestKind struct {
 	Products int        `json:"products"`
 	Current  FloorRule  `json:"current"`
 	Best     *FloorRule `json:"best,omitempty"`
-	// Cross-validated results of keeping the current rule, and of tuning.
-	CurrentMetrics BTMetrics `json:"currentMetrics"`
-	TunedMetrics   BTMetrics `json:"tunedMetrics"`
-	Proposed       bool      `json:"proposed"`
-	Note           string    `json:"note,omitempty"`
+	// CurrentMetrics: the current rule over every release year. It was
+	// picked on much of this same history, so these flatter it.
+	// TunedMetrics: re-tuning scored on release years it didn't see (leave
+	// one year out), the honest estimate of what a tuned rule does on new
+	// sets. BaselineMetrics: buying btBaselineDay days after release.
+	CurrentMetrics  BTMetrics `json:"currentMetrics"`
+	TunedMetrics    BTMetrics `json:"tunedMetrics"`
+	BaselineMetrics BTMetrics `json:"baselineMetrics"`
+	BaselineDay     int       `json:"baselineDay"`
+	Proposed        bool      `json:"proposed"`
+	Note            string    `json:"note,omitempty"`
 }
 
 // BacktestSummary is what one run found.
@@ -423,6 +456,7 @@ func RunBacktest(ctx context.Context, pool *pgxpool.Pool) (*BacktestSummary, err
 			continue
 		}
 		res.TunedMetrics, res.CurrentMetrics = crossValidate(products, current)
+		res.BaselineMetrics, res.BaselineDay = baselineMetrics(products), btBaselineDay
 		best := bestRule(products, current)
 		res.Best = &best
 		if best != current && res.TunedMetrics.score()+btMargin < res.CurrentMetrics.score() {

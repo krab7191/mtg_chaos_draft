@@ -11,8 +11,8 @@ import (
 	"mtg-chaos-draft/testhelper"
 )
 
-// A pack's value counts only cards that sell as singles: from $1. Seven
-// $0.12 commons and a $0.99 foil add nothing; a $1.00 uncommon does.
+// A pack's value counts only cards that sell as singles: from $0.50. Seven
+// $0.12 commons and a $0.49 foil add nothing; a $1.00 uncommon does.
 func TestPackEV_BulkCountsNothing(t *testing.T) {
 	b := mjBooster{
 		BoostersTotalWeight: 1,
@@ -27,7 +27,7 @@ func TestPackEV_BulkCountsNothing(t *testing.T) {
 			"rare":     {TotalWeight: 2, Cards: map[string]float64{"r1": 1, "r2": 1}},
 		},
 	}
-	prices := map[string]cardPrice{"c": {normal: 0.12}, "u": {normal: 1}, "f": {foil: 0.99}, "r1": {normal: 6}, "r2": {normal: 0.5}}
+	prices := map[string]cardPrice{"c": {normal: 0.12}, "u": {normal: 1}, "f": {foil: 0.49}, "r1": {normal: 6}, "r2": {normal: 0.3}}
 	setContents([]evPack{{id: 7, booster: b}}, prices, map[string]string{"c": "Common", "u": "Uncommon", "f": "Foil", "r1": "Good Rare", "r2": "Bulk Rare"})
 	t.Cleanup(func() { setContents(nil, nil, nil) })
 	// $1 uncommon + half a $6 rare = $4.
@@ -48,8 +48,28 @@ func TestPackEV_BulkCountsNothing(t *testing.T) {
 	if len(top) != 2 || top[0].Name != "Good Rare" || top[1].Name != "Uncommon" {
 		t.Errorf("top pulls (only singles that sell): %+v", top)
 	}
-	if sellable(0.999) != 0 || sellable(1) != 1 {
-		t.Error("sellable is $1 and up")
+	if sellable(0.499) != 0 || sellable(0.5) != 0.5 || sellable(0.85) != 0.85 {
+		t.Error("sellable is $0.50 and up")
+	}
+}
+
+// Basic lands are never priced, so they count $0 even when a printing lists
+// well over the cutoff; other lands are priced as usual.
+func TestWantedCards_SkipsBasicLands(t *testing.T) {
+	b := mjBooster{Sheets: map[string]mjSheet{
+		"land": {TotalWeight: 4, Cards: map[string]float64{"pl": 1, "sn": 1, "wa": 1, "shock": 1}},
+		"rare": {TotalWeight: 1, Cards: map[string]float64{"r": 1, "nameless": 1}},
+	}}
+	names := map[string]string{"pl": "Plains", "sn": "Snow-Covered Forest", "wa": "Wastes", "shock": "Steam Vents", "r": "Good Rare"}
+	got := wantedCards([]evPack{{id: 1, booster: b}}, names)
+	want := map[string]bool{"shock": true, "r": true, "nameless": true}
+	if len(got) != len(want) {
+		t.Fatalf("wanted %v, want %v", got, want)
+	}
+	for u := range want {
+		if !got[u] {
+			t.Errorf("missing %s in %v", u, got)
+		}
 	}
 }
 

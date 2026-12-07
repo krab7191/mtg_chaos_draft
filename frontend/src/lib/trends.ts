@@ -21,6 +21,8 @@ export interface Trend {
   spark: number[];
   sparkStart: string;
   historyDays: number;
+  /** Day of the latest price (ISO). */
+  lastDay?: string;
   released: string | null;
   /** Older packs: the usual price (6-month median), how far the last week is
    *  from it, and whether that's a dip (well under usual). */
@@ -102,11 +104,54 @@ export interface RuleProposal {
   createdAt: string;
 }
 
+/** One product kind's backtest result (see api backtest.go). */
+export interface BacktestKind {
+  products: number;
+  current: FloorRule;
+  /** The current rule over every release year: optimistic, it was picked on much of this history. */
+  currentMetrics: BTMetrics;
+  /** Re-tuning scored on release years it didn't see: the honest estimate. */
+  tunedMetrics: BTMetrics;
+  /** Buying baselineDay days after release (absent from older runs). */
+  baselineMetrics?: BTMetrics;
+  baselineDay?: number;
+  proposed: boolean;
+  /** Why it wasn't tested (too few products). */
+  note?: string;
+}
+
+export interface BacktestSummary { ranAt: string; kinds: Record<string, BacktestKind> }
+
+/** A backtest's findings in words, regular first: what floor alerts did on
+ *  sets they weren't tuned on, against simply waiting. */
+export function backtestFindings(s: BacktestSummary): string[] {
+  return Object.entries(s.kinds)
+    .sort(([a], [b]) => a.localeCompare(b)).reverse() // regular, then collector
+    .map(([kind, k]) => {
+      const name = ruleKindName(kind);
+      if (k.note) return `${name}: not tested (${k.note}).`;
+      const t = k.tunedMetrics, b = k.baselineMetrics;
+      const parts = [
+        `${name} (${k.products} products): on release years it wasn't tuned on, ${pct0(t.hit5 ?? 0)} of floor alerts ` +
+          `landed within 5% of the eventual low (median ${pct0(t.median)} above it)`,
+      ];
+      if (b && k.baselineDay) {
+        parts[0] += `; buying ${k.baselineDay} days after release: ${pct0(b.hit5 ?? 0)} (median ${pct0(b.median)} above)`;
+        if ((t.hit5 ?? 0) <= (b.hit5 ?? 0)) parts.push('Floor alerts did no better than waiting.');
+      }
+      parts[0] += '.';
+      parts.push(`The current rule scores ${pct0(k.currentMetrics.hit5 ?? 0)}, but it was picked on much of this same history, so that's optimistic.`);
+      parts.push(k.proposed ? 'A new rule was proposed.' : 'Kept the current rule.');
+      return parts.join(' ');
+    });
+}
+
 export interface TrendsResponse {
   products: TrendRow[];
   /** Floor rules the quarterly backtest suggests, awaiting a decision. */
   proposals?: RuleProposal[];
   lastBacktest?: string | null;
+  lastBacktestSummary?: BacktestSummary | null;
   /** Phone alerts (ntfy) are set up on the server. */
   notifications: boolean;
   backfilled: number;
@@ -146,6 +191,28 @@ export function pct(f: number | null | undefined, digits = 0): string {
   if (Number(v) === 0) return '0%';
   // Stryker disable next-line EqualityOperator: f is never 0 here (returned '0%' above)
   return `${f > 0 ? '+' : '−'}${v.replace('-', '')}%`;
+}
+
+/** The newest price day among rows (YYYY-MM-DD), or null. */
+export function pricesAsOf(rows: TrendRow[]): string | null {
+  let newest: string | null = null;
+  for (const r of rows) {
+    const d = r.trend?.lastDay?.slice(0, 10);
+    if (d && (newest == null || d > newest)) newest = d;
+  }
+  return newest;
+}
+
+/** A row's price is this many days behind the newest before it's flagged. */
+export const STALE_DAYS = 3;
+
+/** "price from 2026-11-02" when a row's latest price lags the newest by
+ *  STALE_DAYS or more (its price stopped updating); null otherwise. */
+export function staleNote(r: TrendRow, newest: string | null): string | null {
+  const d = r.trend?.lastDay?.slice(0, 10);
+  if (!d || !newest) return null;
+  const behind = (Date.parse(newest) - Date.parse(d)) / 86_400_000;
+  return behind >= STALE_DAYS ? `price from ${d}` : null;
 }
 
 /** "3 mo", "1.5 yr" — how long ago a date was. */
@@ -192,7 +259,7 @@ export function alertText(r: TrendRow, reason: AlertReason): string {
     const d = r.deal;
     const price = d.costsIncluded
       ? `${money(d.delivered)} delivered at ${d.store}${lang ? ` (${lang})` : ''} (${money(d.price)} + shipping & tax)`
-      : `${money(d.price)} at ${d.store}${lang ? ` (${lang})` : ''}`;
+      : `${money(d.price)} + shipping & tax at ${d.store}${lang ? ` (${lang})` : ''}`;
     return `${price}, ${Math.round(d.discount * 100)}% under market`;
   }
   const t = r.trend!;
@@ -245,22 +312,18 @@ export function evText(r: TrendRow): { value: string; change: string | null } | 
   return { value: money(r.ev.value), change };
 }
 
-/** How a price compares with what the cards inside are worth, the same scale
- *  for every pack (so a colour always means the same thing): great (20%+
- *  under) · good (1–20% under) · even (within 1%) · high (1–25% over) ·
- *  higher (25%–2×) · highest (over 2×). Collector packs mostly land in the
- *  orange and red: they usually sell well above their cards. */
-export type ValueTone = 'great' | 'good' | 'even' | 'high' | 'higher' | 'highest';
+/** Whether a price is under what the cards inside that sell as singles are
+ *  worth: great (20%+ under) · good (1–20% under) · even (anything else).
+ *  Sealed packs usually cost more than their sellable cards, so being over
+ *  isn't a warning, just the usual: only under is called out. */
+export type ValueTone = 'great' | 'good' | 'even';
 
 export function valueTone(price: number | null | undefined, contents: number | null | undefined): ValueTone | null {
   if (price == null || contents == null || contents <= 0) return null;
   const r = price / contents;
   if (r < 0.8) return 'great';
   if (r < 0.99) return 'good';
-  if (r <= 1.01) return 'even';
-  if (r <= 1.25) return 'high';
-  if (r <= 2) return 'higher';
-  return 'highest';
+  return 'even';
 }
 
 /** A trends row's price against its contents value; null if unknown. */

@@ -140,7 +140,7 @@
       <span class="card__label">Holdings</span>
       <span class="card__value">{money(pf.value)}</span>
       <span class="card__sub">
-        {packsLabel(pf.stockPacks)} in stock at today's market{#if pf.uncostedPacks > 0}&nbsp;· {pf.uncostedPacks} with no logged cost{/if}
+        {packsLabel(pf.stockPacks)} in stock at today's market, before any costs of selling{#if pf.uncostedPacks > 0}&nbsp;· {pf.uncostedPacks} with no logged cost{/if}
       </span>
     </div>
     <div class="card">
@@ -148,7 +148,7 @@
       <span class="card__value tone--{tone(pf.unrealized)}">
         {signed(pf.unrealized)}<span class="card__pct">{formatReturn(pf.unrealizedPct)}</span>
       </span>
-      <span class="card__sub">packs in stock with a logged cost of {money(pf.cost)}</span>
+      <span class="card__sub">packs in stock with a logged cost of {money(pf.cost)}, before tax & shipping (like market prices)</span>
     </div>
     <div class="card">
       <span class="card__label">Realized</span>
@@ -168,7 +168,7 @@
   {#if pf.positions.length > 0}
     <section class="section">
       <h2 class="section__title">Holdings</h2>
-      <div class="table-wrap">
+      <div class="table-wrap sticky-head">
         <table class="holdings">
           <thead>
             <tr>

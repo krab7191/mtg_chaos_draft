@@ -63,7 +63,7 @@ func dealPrice(d *Deal) string {
 	if d.CostsIncluded {
 		return fmt.Sprintf("$%.2f delivered at %s%s ($%.2f + shipping & tax)", d.Delivered, d.Store, languageNote(d.Language), d.Price)
 	}
-	return fmt.Sprintf("$%.2f at %s%s", d.Price, d.Store, languageNote(d.Language))
+	return fmt.Sprintf("$%.2f + shipping & tax at %s%s", d.Price, d.Store, languageNote(d.Language))
 }
 
 // alertMessage words one alert for the phone.

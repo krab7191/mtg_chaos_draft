@@ -16,12 +16,12 @@
   --color-success: #4caf50;
   /* Price lines in charts and sparklines: a calm blue, distinct from signal colors. */
   --chart-line: #7aa2f7;
-  /* Price vs the value of the cards inside, best to worst (see valueTone). */
+  /* Price under the value of the cards inside (see valueTone). */
   --tone-great: #22c55e;
   --tone-good: #86efac;
+  /* Cautions: a price that looks off, a link to check. */
   --tone-high: #facc15;
   --tone-higher: #fb923c;
-  --tone-highest: #f87171;
   --color-danger: #e94560;
   --radius: 6px;
   --font: 'Segoe UI', system-ui, sans-serif;
@@ -66,6 +66,18 @@ input, select, textarea {
 .tone--great { color: var(--tone-great); font-weight: 600; }
 .tone--good { color: var(--tone-good); }
 .tone--even { color: var(--color-text); }
-.tone--high { color: var(--tone-high); }
-.tone--higher { color: var(--tone-higher); }
-.tone--highest { color: var(--tone-highest); font-weight: 600; }
+
+/* Long tables: the wrapper scrolls (both ways) within one screen below the
+   nav bar, so the header row stays in view all the way down. */
+.sticky-head {
+  max-height: calc(100vh - 4rem);
+  max-height: calc(100dvh - 4rem);
+  overflow: auto;
+}
+.sticky-head thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  /* A collapsed border doesn't travel with a sticky cell: draw it instead. */
+  box-shadow: inset 0 -1px 0 var(--color-border);
+}

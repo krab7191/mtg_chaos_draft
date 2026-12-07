@@ -199,7 +199,7 @@ describe('Trends page', () => {
     expect(container.querySelector('#trend-1')?.textContent).not.toContain('muted');
     // The value of the contents and its 2-week move.
     expect(container.querySelector('#trend-3')?.textContent).toContain('$43.20↓12% 2 wk');
-    expect(container.querySelector('#trend-3 .ev')?.classList.contains('tone--highest')).toBe(true); // $120 for $43.20 of cards
+    expect(container.querySelector('#trend-3 .ev')?.classList.contains('tone--even')).toBe(true); // $120 for $43.20 of cards: over, plain
 
     await act(() => fireEvent.click(button(container, 'Needs a look (2)')));
     expect(names(container)).toEqual(['Set 1', 'Set 2']);
@@ -490,15 +490,15 @@ describe('Trends page', () => {
       let ran = 0;
       api({
         '/api/trends?': () => ok(response([row(1)], { proposals: ran > 1 ? [proposal] : [] })),
-        '/api/trends/backtest': () => { ran++; return ran === 3 ? { ok: false, status: 502, text: async () => 'backtest failed' } : ok({}); },
+        '/api/trends/backtest': () => { ran++; return ran === 3 ? { ok: false, status: 502, text: async () => 'backtest failed' } : ok({ ranAt: 'x', kinds: { regular: { proposed: ran === 2 } } }); },
       });
       const { container } = render(Trends, { props: { canEdit: true } });
       await waitFor(() => expect(container.querySelector('.explain')).not.toBeNull());
       expect(container.querySelector('.explain')?.textContent).toContain('Not run yet');
       await act(() => fireEvent.click(button(container, 'Run backtest now')));
-      await waitFor(() => expect(show).toHaveBeenCalledWith('Backtest done: the current rules are still the best', 'success'));
+      await waitFor(() => expect(show).toHaveBeenCalledWith('Backtest done: no rule clearly beat the current ones. Results are under "How the signals work".', 'success'));
       await act(() => fireEvent.click(button(container, 'Run backtest now')));
-      await waitFor(() => expect(show).toHaveBeenCalledWith('Backtest done: a better rule was found, see the top of the page', 'success'));
+      await waitFor(() => expect(show).toHaveBeenCalledWith('Backtest done: a new rule was proposed, see the top of the page', 'success'));
       await act(() => fireEvent.click(button(container, 'Run backtest now')));
       await waitFor(() => expect(show).toHaveBeenLastCalledWith('Backtest failed: backtest failed', 'error'));
     });

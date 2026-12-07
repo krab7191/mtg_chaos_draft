@@ -212,7 +212,7 @@ type Trend struct {
 	// NewLow: the 7-day median price broke below its previous low (PrevLow).
 	NewLow   bool      `json:"newLow"`
 	PrevLow  float64   `json:"prevLow"`
-	lastDay  time.Time // day of the latest price
+	LastDay  time.Time `json:"lastDay"`  // day of the latest price
 	AboveLow float64   `json:"aboveLow"` // fraction above the low
 	Change30 *float64  `json:"change30"` // fraction over trendWindow; nil without enough history
 	// Change365 is the change over the past year; nil without a year of history.
@@ -293,48 +293,89 @@ func priceOn(points []db.PricePoint, day time.Time) (float64, bool) {
 	return points[i-1].Price, true
 }
 
+// smoothDays: the trend measures (low, release price, changes, band) use the
+// median price over this many days, not one day's price. Sealed product
+// trades thinly: a single odd day would otherwise set "lowest since release"
+// for good, or move a change by several percent.
+const smoothDays = 7
+
+// smooth returns each day's median price over the smoothDays ending that day.
+func smooth(points []db.PricePoint) []db.PricePoint {
+	out := make([]db.PricePoint, len(points))
+	from := 0
+	for i, p := range points {
+		for points[from].Day.Before(p.Day.AddDate(0, 0, -(smoothDays - 1))) {
+			from++
+		}
+		window := make([]float64, 0, i-from+1)
+		for _, q := range points[from : i+1] {
+			window = append(window, q.Price)
+		}
+		out[i] = db.PricePoint{Day: p.Day, Price: median(window)}
+	}
+	return out
+}
+
+// firstWeekPrice is the median price over the smoothDays from the first
+// point on (the release price).
+func firstWeekPrice(points []db.PricePoint) float64 {
+	end := points[0].Day.AddDate(0, 0, smoothDays-1)
+	var week []float64
+	for _, p := range points {
+		if p.Day.After(end) {
+			break
+		}
+		week = append(week, p.Price)
+	}
+	return median(week)
+}
+
 // summarize computes a product's trend from its daily prices (oldest first)
 // as of today. Prices before release (preorders) are ignored for the low.
+// Current is the latest day's price (what it costs now); the measures that
+// compare prices use smoothed prices (see smoothDays).
 func summarize(points []db.PricePoint, released *time.Time, today time.Time, rule FloorRule) *Trend {
 	if len(points) == 0 {
 		return nil
 	}
 	last := points[len(points)-1]
-	t := &Trend{Current: last.Price, HistoryDays: len(points), Released: released, lastDay: last.Day}
+	t := &Trend{Current: last.Price, HistoryDays: len(points), Released: released, LastDay: last.Day}
+	sm := smooth(points)
+	level := sm[len(sm)-1].Price
 
-	since := points
+	since, smSince := points, sm
 	if released != nil {
 		i := sort.Search(len(points), func(i int) bool { return !points[i].Day.Before(*released) })
 		if i < len(points) {
-			since = points[i:]
+			since, smSince = points[i:], sm[i:]
 		}
 	}
-	t.Low, t.LowDay = since[0].Price, since[0].Day
-	for _, p := range since {
-		if p.Price < t.Low {
+	t.Low, t.LowDay = smSince[0].Price, smSince[0].Day
+	for _, p := range smSince {
+		if p.Price <= t.Low { // still at the low: it's as recent as today
 			t.Low, t.LowDay = p.Price, p.Day
 		}
 	}
-	t.AboveLow = t.Current/t.Low - 1
+	t.AboveLow = level/t.Low - 1
 
-	if before, ok := priceOn(points, last.Day.AddDate(0, 0, -trendWindow)); ok && before > 0 {
-		change := t.Current/before - 1
+	if before, ok := priceOn(sm, last.Day.AddDate(0, 0, -trendWindow)); ok && before > 0 {
+		change := level/before - 1
 		t.Change30 = &change
 	}
-	if yearAgo, ok := priceOn(points, last.Day.AddDate(-1, 0, 0)); ok && yearAgo > 0 {
-		change := t.Current/yearAgo - 1
+	if yearAgo, ok := priceOn(sm, last.Day.AddDate(-1, 0, 0)); ok && yearAgo > 0 {
+		change := level/yearAgo - 1
 		t.Change365 = &change
 	}
 
-	t.ReleasePrice = since[0].Price
-	t.DropFromRelease = 1 - t.Current/t.ReleasePrice
+	t.ReleasePrice = firstWeekPrice(since)
+	t.DropFromRelease = 1 - level/t.ReleasePrice
 
 	// Band over the rule's window, if history covers it.
 	windowStart := last.Day.AddDate(0, 0, -rule.Window)
 	if !points[0].Day.After(windowStart) {
 		lo, hi := math.Inf(1), math.Inf(-1)
-		for i := len(points) - 1; i >= 0 && !points[i].Day.Before(windowStart); i-- {
-			lo, hi = math.Min(lo, points[i].Price), math.Max(hi, points[i].Price)
+		for i := len(sm) - 1; i >= 0 && !sm[i].Day.Before(windowStart); i-- {
+			lo, hi = math.Min(lo, sm[i].Price), math.Max(hi, sm[i].Price)
 		}
 		band := hi/lo - 1
 		t.Band = &band
@@ -389,7 +430,7 @@ func signalFor(t *Trend, released *time.Time, today time.Time, rule FloorRule) S
 // near the low since release.
 func isFloor(t *Trend, released *time.Time, today time.Time, rule FloorRule) bool {
 	oldEnough := released != nil && today.Sub(*released) >= time.Duration(rule.MinAge)*24*time.Hour
-	recentLow := rule.Recent <= 0 || t.lastDay.Sub(t.LowDay) <= time.Duration(rule.Recent)*24*time.Hour
+	recentLow := rule.Recent <= 0 || t.LastDay.Sub(t.LowDay) <= time.Duration(rule.Recent)*24*time.Hour
 	return oldEnough && recentLow && t.DropFromRelease >= rule.Drop && t.Band != nil && *t.Band <= rule.Band && t.AboveLow <= rule.Near
 }
 
@@ -541,8 +582,9 @@ type trendsResponse struct {
 	Products []trendRow `json:"products"`
 	// Proposals are floor rules the quarterly backtest suggests.
 	Proposals []RuleProposal `json:"proposals"`
-	// LastBacktest is when the backtest last ran (null if never).
-	LastBacktest *time.Time `json:"lastBacktest"`
+	// LastBacktest is when the backtest last ran (null if never), and what it found.
+	LastBacktest        *time.Time      `json:"lastBacktest"`
+	LastBacktestSummary json.RawMessage `json:"lastBacktestSummary,omitempty"`
 	// Notifications says whether phone alerts (ntfy) are set up.
 	Notifications bool `json:"notifications"`
 	Backfilled    int  `json:"backfilled"`
@@ -612,7 +654,7 @@ func (h *TrendsHandler) List(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "db error", http.StatusInternalServerError)
 		return
 	}
-	lastRun, _, err := db.LastBacktest(r.Context(), h.pool)
+	lastRun, lastSummary, err := db.LastBacktest(r.Context(), h.pool)
 	if err != nil {
 		http.Error(w, "db error", http.StatusInternalServerError)
 		return
@@ -626,7 +668,7 @@ func (h *TrendsHandler) List(w http.ResponseWriter, r *http.Request) {
 	}
 	resp.Proposals = proposals
 	if !lastRun.IsZero() {
-		resp.LastBacktest = &lastRun
+		resp.LastBacktest, resp.LastBacktestSummary = &lastRun, lastSummary
 	}
 	th := &resp.Thresholds
 	th.NewSetDays, th.TrendWindow, th.TrendMove, th.MuteAtStock = newSetDays, trendWindow, trendMove, muteAtStock

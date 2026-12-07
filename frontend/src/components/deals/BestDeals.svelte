@@ -132,9 +132,10 @@
       <p class="note">
         Every in-stock pack (Card Kingdom, CardTrader, and TCGplayer at its market price) is scored on
         <strong>contents ÷ (price + shipping per pack)</strong>, then adjusted by its price signal: how much packs with that
-        signal moved over the following 3 months in years of history (climbing ones rose ~8–12%; new sets fell ~5–6%).
+        signal moved over the following 3 months in 2019–2026 price histories (measured once, Nov 2026: climbing ones
+        rose ~8–12%; new sets fell ~5–6%).
         The top 3 are from different sets. Unreleased sets, products without real sales and listings far above market are
-        left out. Contents count only cards worth $1+ (what sells as a single); bulk adds nothing.
+        left out. Contents count only cards worth $0.50+ (what sells as a single); bulk and basic lands add nothing.
       </p>
       <p class="note">Language and max price come from the filter bar at the top of the page.</p>
       <div class="ship">

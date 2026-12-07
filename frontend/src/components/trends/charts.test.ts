@@ -145,10 +145,22 @@ describe('Sparkline, exactly', () => {
     expect([svg.getAttribute('width'), svg.getAttribute('viewBox')]).toEqual(['46', '0 0 46 23']);
   });
 
-  it('draws a flat series along the bottom, at the default size', () => {
+  it('draws a flat series across the middle, at the default size', () => {
     const { container } = render(Sparkline, { props: { values: [5, 5] } });
-    expect(container.querySelector('.spark__line')?.getAttribute('d')).toBe('M3.0,25.0L93.0,25.0');
+    expect(container.querySelector('.spark__line')?.getAttribute('d')).toBe('M3.0,14.0L93.0,14.0');
     expect(container.querySelector('svg')?.getAttribute('height')).toBe('28');
+    expect(render(Sparkline, { props: { values: [0, 0] } }).container.querySelector('.spark__line')?.getAttribute('d'))
+      .toBe('M3.0,14.0L93.0,14.0');
+  });
+
+  it("keeps a small move small, fills the height with a big one, and says the range", () => {
+    // $100 → $102 is 2%: the height spans 25% of the price, so it barely rises.
+    const small = render(Sparkline, { props: { values: [100, 102] } }).container;
+    expect(small.querySelector('.spark__line')?.getAttribute('d')).toBe('M3.0,14.9L93.0,13.1');
+    expect(small.querySelector('title')?.textContent).toBe('$100.00 to $102.00');
+    // $10 → $20 doubles: bottom to top.
+    const big = render(Sparkline, { props: { values: [10, 20] } }).container;
+    expect(big.querySelector('.spark__line')?.getAttribute('d')).toBe('M3.0,25.0L93.0,3.0');
   });
 });
 

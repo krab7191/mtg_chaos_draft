@@ -27,9 +27,8 @@ export interface StoreOffer {
   tcgUrl?: string;
   /** An English listing 60%+ under market: more likely a mistake than a deal. */
   suspicious?: boolean;
-  /** Value of the cards inside (absent if unknown); premium: this listing costs 3×+ that. */
+  /** Value of the cards inside that sell as singles (absent if unknown). */
   contents?: number;
-  premium?: boolean;
 }
 
 /** A pack's value broken down by slot and by card (GET /api/packs/{id}/contents). */
@@ -45,7 +44,6 @@ export interface Breakdown {
   sellableMin: number;
   /** price / value. */
   ratio?: number;
-  premium: boolean;
   cards: number;
   slots: { name: string; count: number; value: number }[];
   top: { name: string; foil: boolean; price: number; chance: number; value: number }[];
@@ -58,12 +56,11 @@ export function chanceText(chance: number): string {
   return `1 in ${Math.round(1 / chance)} packs`;
 }
 
-/** What a price-to-contents ratio means for buying. */
+/** A price-to-contents ratio in words: a fact, not a verdict. */
 export function ratioText(ratio: number): string {
-  if (ratio >= 3) return `you'd pay ${ratio.toFixed(1)}× what the cards inside are worth: mostly a collectible premium`;
-  if (ratio >= 1.2) return `you'd pay ${ratio.toFixed(1)}× the contents (typical for Collector packs: ~1.2–3×)`;
-  if (ratio >= 0.8) return `about what the cards inside are worth`;
-  return `the cards inside worth selling are worth ${(1 / ratio).toFixed(1)}× the price`;
+  if (ratio >= 1.2) return `the price is ${ratio.toFixed(1)}× what the cards inside that sell are worth`;
+  if (ratio >= 0.8) return `about what the cards inside that sell are worth`;
+  return `the cards inside that sell are worth ${(1 / ratio).toFixed(1)}× the price`;
 }
 
 export interface OffersResponse {

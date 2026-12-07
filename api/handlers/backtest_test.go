@@ -211,6 +211,9 @@ func TestRunBacktest_ProposesAClearlyBetterRule(t *testing.T) {
 	if reg.Products != 32 || !reg.Proposed || reg.Best == nil {
 		t.Fatalf("regular: %+v", reg)
 	}
+	if reg.BaselineDay != btBaselineDay || reg.BaselineMetrics.Products != 32 {
+		t.Errorf("baseline: %+v", reg.BaselineMetrics)
+	}
 	if col := summary.Kinds["collector"]; col.Proposed || !strings.Contains(col.Note, "only 0 products") {
 		t.Errorf("collector with no data: %+v", col)
 	}
@@ -233,6 +236,10 @@ func TestRunBacktest_ProposesAClearlyBetterRule(t *testing.T) {
 	_ = json.NewDecoder(rr.Body).Decode(&resp)
 	if len(resp.Proposals) != 1 || resp.Proposals[0].Kind != "regular" || resp.Proposals[0].Current.MinAge != 500 || resp.LastBacktest == nil {
 		t.Fatalf("proposals on page: %+v %v", resp.Proposals, resp.LastBacktest)
+	}
+	var last BacktestSummary
+	if err := json.Unmarshal(resp.LastBacktestSummary, &last); err != nil || last.Kinds["regular"].BaselineMetrics.Products != 32 {
+		t.Errorf("last run's results on page: %v %s", err, resp.LastBacktestSummary)
 	}
 
 	// ...and applying it takes effect at once.
@@ -381,19 +388,26 @@ func TestLoadFloorRules(t *testing.T) {
 // Every replay condition met exactly on one day (and never after) fires that
 // day; each limit is inclusive. The first price starts a day after release.
 func TestReplay_ExactLimits(t *testing.T) {
-	rule := FloorRule{MinAge: 4, Window: 3, Drop: 0.5, Band: 1, Near: 0, Recent: 2}
-	// Day 3 of the series (4 since release): 5, half of the release 10; the
-	// window holds 10..5 (band exactly 1); the low (day 1) 2 days back.
-	prices := append([]float64{10, 5, 5, 5}, repeat(6, rule.MinAge+btJudgeAfter-1-4)...)
+	// A week at $10, a week at $4, then $5. The rule reads 7-day medians:
+	// release $10 (the first week), smoothed $4 from day 10 to day 16, $5
+	// from day 17. On day 19 (20 since release) every limit is met exactly:
+	// 50% below release, 25% above the $4 low, that low 3 days back, and a
+	// flat 2-day window. The buy is at that day's price, $5: 25% over the
+	// lowest price seen.
+	rule := FloorRule{MinAge: 20, Window: 2, Drop: 0.5, Band: 0, Near: 0.25, Recent: 3}
+	prices := append(append(repeat(10, 7), repeat(4, 7)...), repeat(5, rule.MinAge+btJudgeAfter-1-14)...)
 	p := newBTProduct("2024", 1, prices, []int{rule.Window})
-	if o := replay(p, rule); !o.judged || !o.fired || o.premium != 0 {
+	if o := replay(p, rule); !o.judged || !o.fired || math.Abs(o.premium-0.25) > 1e-9 {
 		t.Errorf("all limits met exactly: %+v", o)
 	}
-	// The low is when the price first got there: day 1, 2 days before.
-	tighter := rule
-	tighter.Recent = 1
-	if o := replay(p, tighter); o.fired {
-		t.Errorf("low 2 days old, Recent 1: %+v", o)
+	for name, r := range map[string]FloorRule{
+		"low 3 days back, Recent 2":   {MinAge: 20, Window: 2, Drop: 0.5, Band: 0, Near: 0.25, Recent: 2},
+		"25% above the low, Near 24%": {MinAge: 20, Window: 2, Drop: 0.5, Band: 0, Near: 0.24, Recent: 3},
+		"50% below release, Drop 51%": {MinAge: 20, Window: 2, Drop: 0.51, Band: 0, Near: 0.25, Recent: 3},
+	} {
+		if o := replay(p, r); o.fired {
+			t.Errorf("%s: fired %+v", name, o)
+		}
 	}
 	// One day of history short of being judged.
 	short := newBTProduct("2024", 1, prices[:len(prices)-1], []int{rule.Window})
@@ -439,5 +453,27 @@ func TestRunBacktest_MinimumProductsAndOldSets(t *testing.T) {
 	}
 	if reg := summary.Kinds["regular"]; reg.Products != btMinProducts-1 || !strings.Contains(reg.Note, fmt.Sprintf("only %d products", btMinProducts-1)) {
 		t.Errorf("2018 set left out: %+v", reg)
+	}
+}
+
+// The plain alternative buys each product btBaselineDay days after release,
+// judged only once btJudgeAfter days have passed since.
+func TestBaselineMetrics(t *testing.T) {
+	// From release: $10 for 90 days, then $8 (the buy), then a $4 low later.
+	falls := append(append(repeat(10, btBaselineDay), repeat(8, 40)...), repeat(4, 10)...)
+	// Starting 10 days late, at the low from day 90 on.
+	flat := append(repeat(9, btBaselineDay-10), repeat(5, btJudgeAfter)...)
+	young := repeat(5, btBaselineDay+btJudgeAfter-1) // a day short of judging
+	m := baselineMetrics([]btProduct{
+		newBTProduct("2024", 0, falls, nil),
+		newBTProduct("2024", 10, flat, nil),
+		newBTProduct("2024", 0, young, nil),
+	})
+	// Bought at $8 with a $4 low (100% over, a false floor) and at $5 on the low.
+	if m.Products != 2 || m.Coverage != 1 || m.Hit5 != 0.5 || m.Median != 0.5 || m.FalseRate != 0.5 {
+		t.Errorf("baseline: %+v", m)
+	}
+	if late := baselineMetrics([]btProduct{newBTProduct("2024", btBaselineDay+1, repeat(5, 100), nil)}); late.Products != 0 {
+		t.Errorf("history starting after the baseline day: %+v", late)
 	}
 }

@@ -94,7 +94,7 @@
   {:else if data.products.length === 0}
     <p class="note">No packs found.</p>
   {:else}
-    <div class="table-wrap">
+    <div class="table-wrap sticky-head">
       <table class="packs">
         <thead>
           <tr>

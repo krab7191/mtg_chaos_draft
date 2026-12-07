@@ -68,13 +68,13 @@
     <Spinner label="Working it out…" />
   {:else if result}
     {@const r = result}
-    <div class="summary" class:premium={r.premium}>
+    <div class="summary">
       <p class="summary__line">
         <strong>{r.setName} {r.productType}</strong>: contents worth <strong>{money(r.value)}</strong> per pack
         {#if r.price}against a price of <strong>{money(r.price)}</strong>{#if r.noSales}{' '}(asking prices only: no recent sales){/if}{/if}.
       </p>
-      {#if r.ratio}<p class="summary__verdict">{r.premium ? '⚠ ' : ''}{ratioText(r.ratio)}.</p>{/if}
-      <p class="note">English card prices from {r.pricesDay}; foreign-language cards can sell for more or less. Only cards worth {money(r.sellableMin)}+ count: bulk under that doesn't sell as a single, so it adds nothing.</p>
+      {#if r.ratio}<p class="summary__verdict">{ratioText(r.ratio)}.</p>{/if}
+      <p class="note">English card prices from {r.pricesDay}; foreign-language cards can sell for more or less. Only cards worth {money(r.sellableMin)}+ count: bulk under that, and basic lands, don't sell as singles, so they add nothing.</p>
     </div>
 
     <div class="cols">
@@ -125,7 +125,6 @@
   .link { background: none; border: none; padding: 0; font: inherit; color: var(--color-accent); cursor: pointer; text-align: left; }
 
   .summary { margin-top: 0.9rem; padding: 0.6rem 0.8rem; border: 1px solid var(--color-border); border-radius: var(--radius); }
-  .summary.premium { border-color: var(--color-danger); }
   .summary__line { margin: 0 0 0.3rem; font-size: 0.9rem; }
   .summary__verdict { margin: 0 0 0.3rem; font-size: 0.9rem; }
 
