@@ -162,7 +162,7 @@ func saveCatalog(raw []byte, c *catalog) {
 // code. Without one a product can't be placed in Trends' year window or get
 // its new-set and floor signals.
 var missingReleaseDates = map[string]string{
-	"MBC": "2026-08-03", // Mystery Booster: Commander Edition
+	"MBC": "2026-11-13", // Mystery Booster: Commander Edition: wide release at MagicCon Atlanta (Gen Con debut 2026-07-30 was a small convention batch; prices start with the wide release)
 	"MB2": "2024-08-02", // Mystery Booster 2
 }
 
@@ -241,14 +241,14 @@ func parseCatalog(raw []byte) (*catalog, error) {
 		// Booster boxes, one per set and kind.
 		seenBox := map[string]bool{}
 		for _, p := range s.Products {
-			label, packs, ok := deriveBoxType(p)
+			label, ok := deriveBoxType(p)
 			if !ok || seenBox[label] {
 				continue
 			}
 			seenBox[label] = true
 			box := SearchResult{
 				MTGStocksID: p.ID, Name: p.Name, SetName: s.Name, SetCode: s.Abbreviation,
-				ReleasedAt: s.Date, ProductType: label, PacksPerBox: packs,
+				ReleasedAt: s.Date, ProductType: label, Box: true, PacksPerBox: verifiedBoxPacks[p.ID],
 			}
 			if price, ok := c.prices[p.ID]; ok {
 				box.MarketPrice = &price
@@ -280,7 +280,7 @@ func flagPriceDoubts(c *catalog) {
 	for bi := range c.boxes {
 		box := &c.boxes[bi]
 		pi, ok := packs[strings.ToLower(box.SetCode)+"|"+packKind(box.ProductType)]
-		if !ok || box.MarketPrice == nil || c.products[pi].MarketPrice == nil { // deriveBoxType: 2+ packs
+		if !ok || box.MarketPrice == nil || c.products[pi].MarketPrice == nil || box.PacksPerBox == 0 {
 			continue
 		}
 		pack := &c.products[pi]

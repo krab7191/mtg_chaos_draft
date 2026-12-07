@@ -38,8 +38,10 @@ type SearchResult struct {
 	ReleasedAt  string   `json:"releasedAt"`
 	ProductType string   `json:"productType"`
 	MarketPrice *float64 `json:"marketPrice"`
-	// PacksPerBox is set only for booster boxes.
-	PacksPerBox int `json:"packsPerBox,omitempty"`
+	// Box: a booster box. PacksPerBox is its verified pack count (see
+	// verifiedBoxPacks); 0 when not verified yet.
+	Box         bool `json:"box,omitempty"`
+	PacksPerBox int  `json:"packsPerBox,omitempty"`
 	// TCGURL is the product's TCGplayer page, where known (cheapest packs).
 	TCGURL string `json:"tcgUrl,omitempty"`
 	// NoSales: MarketPrice is only the average asking price (no recent

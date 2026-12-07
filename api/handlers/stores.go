@@ -366,7 +366,7 @@ func newPackIndex(products []SearchResult) *packIndex {
 
 // match returns the pack a listing title names, if it clearly names one
 // single booster pack of a known set, or the booster box of one (then the
-// result has PacksPerBox set).
+// result has Box set).
 func (idx *packIndex) match(title string) (SearchResult, bool) {
 	t := coreSetYear.ReplaceAllString(setKey(title), " magic $1 ")
 	t = strings.ReplaceAll(t, " spiderman ", " spider man ") // "Marvel's Spiderman"
@@ -626,7 +626,7 @@ func offersWithMarket(offers []db.Offer, products []SearchResult) []Deal {
 			continue
 		}
 		d := Deal{Offer: o, SetName: p.SetName, ProductType: p.ProductType, ReleasedAt: p.ReleasedAt, MarketPrice: *p.MarketPrice, TCGURL: tcgLink(o.MTGStocksID)}
-		d.Delivered, d.CostsIncluded = delivered(o.Price, o.Store, p.PacksPerBox > 0)
+		d.Delivered, d.CostsIncluded = delivered(o.Price, o.Store, p.Box)
 		d.PacksPerBox = p.PacksPerBox
 		d.Discount = 1 - d.Delivered / *p.MarketPrice
 		// More than maxOverMarket× the market price is almost always a wrong

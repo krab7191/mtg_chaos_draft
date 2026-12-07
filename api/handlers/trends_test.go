@@ -171,8 +171,13 @@ func TestSummarize_Edges(t *testing.T) {
 	if !tr.LastDay.Equal(day("2025-06-03")) {
 		t.Errorf("last price day: %v", tr.LastDay)
 	}
-	if tr.Low != 6.5 || tr.ReleasePrice != 7 {
-		t.Errorf("late history: low %v release %v", tr.Low, tr.ReleasePrice)
+	if tr.Low != 6.5 || tr.ReleasePrice != 7 || !tr.ReleasePriceDay.Equal(day("2025-06-01")) {
+		t.Errorf("late history: low %v release %v from %v", tr.Low, tr.ReleasePrice, tr.ReleasePriceDay)
+	}
+	// Preorder prices before release don't count: the release price starts on release day.
+	rel = day("2025-06-02")
+	if tr = summarize(series("2025-06-01", 9, 7, 8), &rel, day("2026-01-01"), defaultFloorRules["regular"]); !tr.ReleasePriceDay.Equal(rel) {
+		t.Errorf("from release: %v", tr.ReleasePriceDay)
 	}
 }
 

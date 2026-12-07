@@ -13,10 +13,10 @@ func boxCatalog() []SearchResult {
 	return []SearchResult{
 		{MTGStocksID: 1, SetName: "Test Set", ProductType: "Draft Booster", ReleasedAt: "2020-01-01", MarketPrice: m(5)},
 		{MTGStocksID: 2, SetName: "Test Set", ProductType: "Collector Booster", ReleasedAt: "2020-01-01", MarketPrice: m(25)},
-		{MTGStocksID: 10, SetName: "Test Set", ProductType: "Draft Booster Box", PacksPerBox: 36, ReleasedAt: "2020-01-01", MarketPrice: m(150)},
-		{MTGStocksID: 11, SetName: "Test Set", ProductType: "Collector Booster Box", PacksPerBox: 12, ReleasedAt: "2020-01-01", MarketPrice: m(400)},
+		{MTGStocksID: 10, SetName: "Test Set", ProductType: "Draft Booster Box", Box: true, PacksPerBox: 36, ReleasedAt: "2020-01-01", MarketPrice: m(150)},
+		{MTGStocksID: 11, SetName: "Test Set", ProductType: "Collector Booster Box", Box: true, PacksPerBox: 12, ReleasedAt: "2020-01-01", MarketPrice: m(400)},
 		{MTGStocksID: 20, SetName: "Masters 25", ProductType: "Booster Pack", ReleasedAt: "2018-03-16", MarketPrice: m(12)},
-		{MTGStocksID: 21, SetName: "Masters 25", ProductType: "Booster Box", PacksPerBox: 24, ReleasedAt: "2018-03-16", MarketPrice: m(300)},
+		{MTGStocksID: 21, SetName: "Masters 25", ProductType: "Booster Box", Box: true, PacksPerBox: 24, ReleasedAt: "2018-03-16", MarketPrice: m(300)},
 		{MTGStocksID: 30, SetName: "Other Set", ProductType: "Play Booster", ReleasedAt: "2024-01-01", MarketPrice: m(5)},
 	}
 }

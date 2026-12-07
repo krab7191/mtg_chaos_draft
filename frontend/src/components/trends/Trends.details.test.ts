@@ -117,15 +117,18 @@ describe('Trends rows', () => {
       pack(4, { trend: trend({ signal: 'rising', change365: 0.3 }), watch: { mtgstocksId: 4, dropAlert: 0.3 } }),
     ], { thresholds: { ...thresholds, trendWindow: 45 } });
     await act(() => fireEvent.click(button(container, 'Single packs')));
-    expect(Array.from(container.querySelectorAll('thead th')).map(text)[4]).toBe('45 days');
-    const [, price1, since1, low1, change1] = cellsOf(container, 1);
-    expect([price1, since1, low1, change1]).toEqual(['$4.50', '—', '—', '—']);
+    expect(Array.from(container.querySelectorAll('thead th')).map(text)[5]).toBe('45 days');
+    const [, price1, since1, life1, low1, change1] = cellsOf(container, 1);
+    expect([price1, since1, life1, low1, change1]).toEqual(['$4.50', '—', '—', '—', '—']);
     expect(container.querySelector('#trend-2 td:nth-child(3)')?.getAttribute('title')).toBe('Not released yet');
     expect(container.querySelector('#trend-3 td:nth-child(3)')?.getAttribute('title')).toBeNull();
-    expect(cellsOf(container, 2).slice(2, 4)).toEqual(['—', '$100.00 at the low']);
-    expect(cellsOf(container, 3).slice(3, 5)).toEqual(['$100.00 +2% above', '—']);
+    expect(cellsOf(container, 2).slice(2, 5)).toEqual(['—', '—', '$100.00 at the low']);
+    expect(cellsOf(container, 3).slice(4, 6)).toEqual(['$100.00 +2% above', '—']);
     expect(text(container.querySelector('#trend-3 .signal')?.parentElement)).toContain('+30% in a year');
     expect(text(container.querySelector('#trend-4 .signal')?.parentElement)).not.toContain('in a year');
+    expect(text(container.querySelector('#trend-4 .signal')?.parentElement)).toContain('−2% in 30 days');
+    expect(container.querySelector('#trend-4 .signal')?.getAttribute('title')).toMatch(/^Up 5%\+ over the last 30 days\. No proven edge/);
+    expect(text(container.querySelector('#trend-3 .signal')?.parentElement)).not.toContain('in 30 days');
     expect((container.querySelector('#trend-4 .watch__drop input') as HTMLInputElement).value).toBe('30');
     expect(text(container.querySelector('#trend-4 .watch__box .sr-only'))).toBe('Watch Set 4 Play Booster');
   });
@@ -372,5 +375,29 @@ describe('Trends price dates and backtest results', () => {
     expect(container.querySelector('#trend-2 .price')?.classList.contains('tone--great')).toBe(true);
     expect(container.querySelector('#trend-3 .price')).toBeNull();
     expect(text(container.querySelector('.explain'))).toContain('Price colour: how the price compares with its lowest of the last 6 months');
+  });
+
+  it('shows where each product is in its lifecycle', async () => {
+    const lifecycle = { month: 5, stage: 'bottom' as const, typical: { median: 0.86, lo: 0.72, hi: 0.95, n: 98 }, ratio: 1.2,
+      bottomFrom: 3, bottomTo: 16, fromYear: 2021, toYear: 2026 };
+    const { container } = await mount([row(1, { lifecycle }), row(2)]);
+    const cell = container.querySelector('#trend-1 td.lifecycle');
+    expect(text(cell)).toBe('Month 5 · usual bottom months1.20× release · usual 0.86×');
+    expect(cell?.querySelector('.sub')?.className).not.toMatch(/tone--/);
+    expect(cell?.querySelector('span')?.getAttribute('title')).toContain('Pricier than most at this age');
+    expect(text(container.querySelector('#trend-2 td.lifecycle'))).toBe('—');
+    expect(text(container.querySelector('.explain'))).toContain("Lifecycle: months since release, against the usual life of a set's price");
+  });
+
+  it('labels a change that only runs from a late start of our history', async () => {
+    const { container } = await mount([
+      row(1, { releasedAt: '2019-01-19', trend: trend({ releasePriceDay: '2021-06-08T00:00:00Z', dropFromRelease: -0.4 }) }),
+      row(2, { trend: trend({ releasePriceDay: '2026-01-01T00:00:00Z' }) }),
+    ]);
+    const cell = container.querySelector('#trend-1 td:nth-child(3)');
+    expect(text(cell)).toBe('+40% since Jun 2021');
+    expect(cell?.getAttribute('title')).toContain('Our price history starts 2021-06-08');
+    expect(text(container.querySelector('#trend-2 td:nth-child(3)'))).toBe('−20%');
+    expect(container.querySelector('#trend-2 td:nth-child(3)')?.getAttribute('title')).toBeNull();
   });
 });

@@ -50,6 +50,13 @@ const button = (c: HTMLElement, label: string) =>
   Array.from(c.querySelectorAll('button')).find(b => b.textContent?.includes(label)) as HTMLButtonElement;
 
 describe('Trends page', () => {
+  it('shows no per-pack price for a box whose pack count is not verified', async () => {
+    const { container } = await mount([row(1, { box: true, packsPerBox: undefined })]);
+    expect(names(container)).toEqual(['Set 1']);
+    expect(container.textContent).toContain('pack count not verified yet');
+    expect(container.textContent).not.toContain('/ pack');
+  });
+
   it('shows boxes by default with per-pack prices, and switches to single packs', async () => {
     const { container } = await mount([row(1), row(2, { packsPerBox: undefined, productType: 'Play Booster', trend: trend({ current: 4.5 }) })]);
     expect(names(container)).toEqual(['Set 1']);

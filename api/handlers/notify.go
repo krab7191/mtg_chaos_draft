@@ -88,11 +88,17 @@ func alertMessage(a watchedAlert, reason string) (title, body string) {
 		return "New low: " + name,
 			fmt.Sprintf("%s, %s. Its weekly price broke below its previous low ($%.2f).", price, since, t.PrevLow)
 	}
-	if reason == AlertClimbing || reason == AlertRising {
-		move := "still rising"
-		if reason == AlertClimbing && t.Change365 != nil {
+	if reason == AlertClimbing {
+		move := "not falling"
+		if t.Change365 != nil {
 			move = fmt.Sprintf("up %.0f%% in a year and not falling", *t.Change365*100)
-		} else if t.Change30 != nil {
+		}
+		return "Climbing: " + name,
+			fmt.Sprintf("%s, %s. Prices like this have tended to keep rising: if you want it, waiting rarely pays.", price, move)
+	}
+	if reason == AlertRising {
+		move := "rising"
+		if t.Change30 != nil {
 			move = fmt.Sprintf("up %.0f%% over 30 days", *t.Change30*100)
 		}
 		return "Rising: " + name,
@@ -201,8 +207,11 @@ func alertLine(a watchedAlert, reason string) string {
 	if reason == AlertNewLow {
 		return fmt.Sprintf("▼ %s: new low at $%.2f, below its previous low of $%.2f", name, t.Current, t.PrevLow)
 	}
-	if reason == AlertClimbing || reason == AlertRising {
-		return fmt.Sprintf("↗ %s: $%.2f, still rising: waiting rarely pays", name, t.Current)
+	if reason == AlertClimbing {
+		return fmt.Sprintf("↗ %s: $%.2f, climbing: waiting rarely pays", name, t.Current)
+	}
+	if reason == AlertRising {
+		return fmt.Sprintf("↑ %s: $%.2f, rising: waiting rarely pays", name, t.Current)
 	}
 	if reason == AlertDrop && a.watch.DropAlert != nil {
 		return fmt.Sprintf("↓ %s: $%.2f, %s (alert -%.0f%%)", name, t.Current, since, *a.watch.DropAlert*100)

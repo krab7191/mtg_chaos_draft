@@ -1,13 +1,13 @@
-// Best deals: rank every buyable pack by what you get for your money, with
-// shipping, and whether waiting would likely make it cheaper.
+// Best deals: rank every buyable pack by how much cheaper buying it now is
+// than paying the market price in 3 months, with shipping.
 //
-//   score = contents ÷ (price + shipping per pack) × timing
+//   score = market × (1 + expected 3-month change) ÷ (price + shipping) − 1
 //
-// timing (from the API) is 1 + the median 3-month price change for packs with
-// the same signal on real histories.
+// The expected change (from the API) is the record of a proven buy signal,
+// else of the pack's lifecycle stage, else a new set's usual slide.
 
 import { applyFilters, type OfferFilters, type StoreOffer, type StoreCosts } from './deals';
-import type { Signal } from './trends';
+import { STAGE_LABEL, type Signal, type RowLifecycle } from './trends';
 
 export interface Candidate {
   mtgstocksId: number;
@@ -22,9 +22,15 @@ export interface Candidate {
   /** With the store's confirmed shipping and tax, when known (else the page estimates shipping). */
   delivered?: number;
   market: number;
+  /** Sellable cards inside (0 without pull-rate data): shown, not scored. */
   contents: number;
   signal: Signal | '';
-  timing: number;
+  /** Expected price change over 3 months, and what it's based on. */
+  expected: number;
+  expectedFrom: 'signal' | 'stage' | '';
+  lifecycle?: RowLifecycle;
+  /** How far the market price is over its 6-month low. */
+  aboveRecentLow?: number;
   evChange?: number;
 }
 
@@ -49,8 +55,9 @@ export interface Ranked extends Candidate {
   delivered: number;
   /** delivered is confirmed (shipping and tax from the store's checkout). */
   confirmed: boolean;
-  /** Dollars of cards per dollar delivered. */
-  perDollar: number;
+  /** The likely market price in 3 months. */
+  later: number;
+  /** How much cheaper than `later` this buy is (negative: dearer). */
   score: number;
 }
 
@@ -70,8 +77,8 @@ export function rank(candidates: Candidate[], filters: OfferFilters, ship: Shipp
     .map(c => {
       const confirmed = c.delivered != null;
       const delivered = c.delivered ?? c.price + perPack(c.store);
-      const perDollar = c.contents / delivered;
-      return { ...c, delivered, confirmed, perDollar, score: perDollar * c.timing };
+      const later = c.market * (1 + c.expected);
+      return { ...c, delivered, confirmed, later, score: later / delivered - 1 };
     })
     .sort((a, b) => b.score - a.score);
 }
@@ -128,23 +135,40 @@ export function topPicks(ranked: Ranked[], n = 3): Ranked[] {
 // The epsilon keeps float noise (1.045 − 1 = 0.04499…) from rounding down.
 const pctText = (f: number) => `${Math.round(Math.abs(f) * 100 + 1e-9)}%`;
 
+const signed = (f: number) => `${f < 0 ? '−' : '+'}${pctText(f)}`;
+
+/** The headline: how this buy compares with paying market in 3 months. */
+export function verdict(r: Ranked): string {
+  // Stryker disable next-line EqualityOperator: a score of exactly 0 reads the same either way
+  return r.score >= 0
+    ? `${pctText(r.score)} under the likely market price in 3 months ($${r.later.toFixed(2)})`
+    : `${pctText(r.score)} over the likely market price in 3 months ($${r.later.toFixed(2)}): waiting may pay`;
+}
+
 /** Why a pick is there, in plain words. */
 export function reasons(r: Ranked): string[] {
-  const out = [`$${r.perDollar.toFixed(2)} of cards per $1: contents $${r.contents.toFixed(2)} for $${r.delivered.toFixed(2)} delivered`];
+  const out = [verdict(r)];
   // Against the market price: the confirmed delivered price where known.
   const under = 1 - (r.confirmed ? r.delivered : r.price) / r.market;
   // (TCGplayer's own candidate is at market: 0% under.)
   // Stryker disable next-line EqualityOperator: no float price lands exactly 1% under
-  if (under >= 0.01) out.push(`${pctText(under)} under TCGplayer's market price ($${r.market.toFixed(2)})`);
-  const move = r.timing - 1;
-  if (r.signal === 'climbing') out.push(`↗ Climbing: packs like this were up ~${pctText(move)} 3 months later, so waiting rarely pays`);
-  else if (r.signal === 'new') out.push(`New set: usually ~${pctText(move)} cheaper 3 months on, so it gets marked down a little`);
-  else if (r.signal === 'floor') out.push('◆ Possible floor: near its low');
-  else if (r.signal) out.push(`Price ${r.signal}: typical 3-month change for that is ${move >= 0 ? '+' : '−'}${pctText(move)}`);
-  const ev = r.evChange ?? 0;
-  if (Math.abs(ev) >= 0.01) {
+  if (under >= 0.01) out.push(`${pctText(under)} under TCGplayer's market price ($${r.market.toFixed(2)}) today`);
+  const move = r.expected;
+  const l = r.lifecycle;
+  if (r.expectedFrom === 'signal' && r.signal === 'climbing') out.push(`↗ Climbing: packs like this were up ~${pctText(move)} 3 months later, so waiting rarely pays`);
+  else if (r.expectedFrom === 'signal' && r.signal === 'rising') out.push(`↑ Rising: Collector packs like this were up ~${pctText(move)} 3 months later`);
+  else if (r.expectedFrom === 'signal' && r.signal === 'new') out.push(`New set: usually ~${pctText(move)} cheaper 3 months on`);
+  else if (r.expectedFrom === 'stage' && l?.ahead) {
+    out.push(`Month ${l.month}, ${STAGE_LABEL[l.stage]}: packs at this stage moved ${signed(l.ahead.change)} over the next 3 months ` +
+      `(up ${Math.round(l.ahead.up * 100)}% of the time)`);
+  } else out.push('No price outlook: not enough history, so this counts as no change');
+  const above = r.aboveRecentLow;
+  if (above != null) out.push(above < 0.01 ? 'At its lowest of the last 6 months' : `${pctText(above)} over its lowest of the last 6 months`);
+  // Stryker disable next-line EqualityOperator: contents are never exactly 0 when set
+  if (r.contents > 0) {
+    const ev = r.evChange ?? 0;
     // Stryker disable next-line EqualityOperator: ev is never 0 here
-    out.push(`Contents ${ev > 0 ? '↑' : '↓'}${pctText(ev)} over 2 weeks`);
+    out.push(`Sellable cards inside: $${r.contents.toFixed(2)}${Math.abs(ev) >= 0.01 ? ` (${ev > 0 ? '↑' : '↓'}${pctText(ev)} over 2 weeks)` : ''}`);
   }
   return out;
 }

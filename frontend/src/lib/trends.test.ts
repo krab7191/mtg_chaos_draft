@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { SIGNALS, vsUsualText, dropAlertFrom, ruleKindName, backtestRows, watchAllMessage, perPack, money, pct, age, evText, contentsTone, valueTone, filterRows, windowFor, yearsLabel, mutedStock, alertText, alertsFor, watchFeedback, stockNote, describeRule, isBox, backtestFindings, pricesAsOf, staleNote, BUY_SIGNALS, priceTone, priceToneText, provenFor, unprovenSignal, signalTable, type FloorRule, type SignalRecord, type TrendRow, type Trend } from './trends';
+import { SIGNALS, vsUsualText, dropAlertFrom, ruleKindName, backtestRows, watchAllMessage, perPack, money, pct, age, evText, contentsTone, valueTone, filterRows, windowFor, yearsLabel, mutedStock, alertText, alertsFor, watchFeedback, stockNote, describeRule, isBox, backtestFindings, pricesAsOf, staleNote, BUY_SIGNALS, lifecycleText, lateStart, type RowLifecycle, priceTone, priceToneText, provenFor, unprovenSignal, signalTable, type FloorRule, type SignalRecord, type TrendRow, type Trend } from './trends';
 
 const trend = (over: Partial<Trend> = {}): Trend => ({
   current: 120, low: 100, lowDay: '2026-03-01', aboveLow: 0.2, change30: -0.02, releasePrice: 150,
@@ -17,6 +17,9 @@ describe('trends helpers', () => {
     expect(perPack(row({ packsPerBox: undefined, trend: null, marketPrice: 4 }))).toBe(4);
     expect(perPack(row({ trend: null, marketPrice: null }))).toBeNull();
     expect(isBox(row({ packsPerBox: 0 }))).toBe(false);
+    // A box whose pack count isn't verified yet: still a box, no per-pack price.
+    expect(isBox(row({ box: true, packsPerBox: undefined }))).toBe(true);
+    expect(perPack(row({ box: true, packsPerBox: undefined }))).toBeNull();
   });
 
   it('formats money and signed percentages', () => {
@@ -162,8 +165,8 @@ describe('trends helpers', () => {
     expect(SIGNALS).toEqual({
       floor:    { label: 'Possible floor', icon: '◆', hint: 'Fell a lot since release, then held steady near its low' },
       climbing: { label: 'Climbing', icon: '↗', hint: 'Up 25%+ over the past year and not falling: waiting has rarely paid off' },
-      falling:  { label: 'Falling', icon: '↓', hint: 'Still dropping' },
-      rising:   { label: 'Rising', icon: '↑', hint: 'Climbing' },
+      falling:  { label: 'Falling', icon: '↓', hint: 'Down 5%+ over the last 30 days' },
+      rising:   { label: 'Rising', icon: '↑', hint: 'Up 5%+ over the last 30 days' },
       stable:   { label: 'Stable', icon: '–', hint: 'Not moving much' },
       new:      { label: 'New', icon: '★', hint: 'Just released: hype prices' },
       preorder: { label: 'Preorder', icon: '…', hint: 'Not released yet' },
@@ -304,7 +307,11 @@ describe('trends page helpers', () => {
     expect(unprovenSignal(row({ trend: trend({ signal: 'climbing' }) }), ['climbing'])).toBe(false);
     expect(unprovenSignal(row({ trend: trend({ signal: 'stable' }) }), [])).toBe(false);
     expect(unprovenSignal(row({ trend: null }), [])).toBe(false);
-    expect(alertText(row({ trend: trend({ current: 50 }) }), 'climbing')).toBe('$50.00, still rising: waiting rarely pays');
+    expect(alertText(row({ trend: trend({ current: 50, change365: 0.3 }) }), 'climbing')).toBe('$50.00, +30% in a year and not falling: waiting rarely pays');
+    expect(alertText(row({ trend: trend({ current: 50, change365: undefined }) }), 'climbing')).toBe('$50.00, not falling: waiting rarely pays');
+    expect(alertText(row({ trend: trend({ current: 50, change30: 0.07 }) }), 'rising')).toBe('$50.00, +7% over 30 days: waiting rarely pays');
+    expect(alertText(row({ trend: trend({ current: 50, change30: null }) }), 'rising')).toBe('$50.00, rising: waiting rarely pays');
+    expect(SIGNALS.rising.hint).not.toMatch(/climbing/i);
   });
 
   it('lays out signal track records with a verdict, in a fixed order', () => {
@@ -337,5 +344,54 @@ describe('trends page helpers', () => {
     expect(priceToneText(trend({ aboveRecentLow: 0.004, recentLow: 10 }))).toBe('At its lowest of the last 6 months (7-day median)');
     expect(priceToneText(trend({ aboveRecentLow: 0.42, recentLow: 10 }))).toBe('42% above its lowest of the last 6 months ($10.00, 7-day median)');
     expect(priceToneText(trend({}))).toBe('At its lowest of the last 6 months (7-day median)');
+  });
+
+  it('words a lifecycle: stage, price against the usual at that age, and where the curve comes from', () => {
+    const l = (over: Partial<RowLifecycle> = {}): RowLifecycle => ({
+      month: 5, stage: 'bottom', typical: { median: 0.86, lo: 0.72, hi: 0.95, n: 98 }, ratio: 0.7,
+      bottomFrom: 3, bottomTo: 16, fromYear: 2021, toYear: 2026, ahead: { change: 0.013, up: 0.56, n: 1164 }, ...over,
+    });
+    const cheap = lifecycleText(l(), '2025-02-14');
+    expect(cheap.label).toBe('Month 5 · usual bottom months');
+    expect(cheap.sub).toBe('0.70× release · usual 0.86×');
+    expect(cheap.title).toBe('Month 5 since release. Products like this have usually hit their lowest price between months 3 and 16 ' +
+      '(the middle half of them). Over the next 3 months, products at this stage moved +1.3% (median), rising 56% of the time. ' +
+      'At this age they usually sell at 0.72×–0.95× their release price (median 0.86×). ' +
+      'This one is at 0.70×. Cheaper than most at this age; in the past such packs went on to rise less, not more. ' +
+      'From 2021–2026 releases other than 2025. Typical moves, not a forecast: sets vary a lot.');
+    const pricey = lifecycleText(l({ ratio: 1.2, stage: 'past' }), '2025-02-14');
+    expect(pricey.label).toBe('Month 5 · past the usual bottom');
+    expect(pricey.title).toContain('Pricier than most at this age; in the past such packs kept rising more.');
+    const falling = lifecycleText(l({ ratio: 0.9, stage: 'falling', ahead: { change: -0.04, up: 0.36, n: 238 } }), '2025-02-14');
+    expect(falling.label).toBe('Month 5 · before the usual bottom');
+    expect(falling.title).toContain('moved −4.0% (median), rising 36% of the time.');
+    expect(falling.title).not.toContain('than most');
+    // The middle half's edges count as usual.
+    expect(lifecycleText(l({ ratio: 0.72 }), undefined).title).not.toContain('than most');
+    expect(lifecycleText(l({ ratio: 0.95 }), undefined).title).not.toContain('than most');
+    expect(lifecycleText(l({ ahead: undefined }), undefined).title).not.toContain('next 3 months');
+    const noRatio = lifecycleText(l({ ratio: undefined }), '2019-01-19');
+    expect(noRatio.sub).toBe('usual 0.86× release');
+    expect(noRatio.title).toContain("doesn't start at release");
+    expect(noRatio.title).toContain('From 2021–2026 releases. ');
+    const old = lifecycleText(l({ typical: undefined, ratio: undefined }), undefined);
+    expect(old.sub).toBeNull();
+    expect(old.title).not.toContain('At this age');
+  });
+
+  it('says when "since release" only runs from a later start of our price history', () => {
+    const t = (releasePriceDay?: string) => trend({ releasePriceDay });
+    expect(lateStart(t('2021-06-08T00:00:00Z'), '2019-01-19')).toEqual({
+      since: 'since Jun 2021',
+      title: 'Our price history starts 2021-06-08, 29 months after release: this is the change since then, not since release.',
+    });
+    expect(lateStart(t('2026-08-20'), '2026-07-30')?.title).toContain(', 3 weeks after release');
+    expect(lateStart(t('2026-09-28'), '2026-07-30')?.title).toContain(', 9 weeks after release'); // 60 days
+    expect(lateStart(t('2026-09-29'), '2026-07-30')?.title).toContain(', 2 months after release'); // 61 days
+    expect(lateStart(t('2026-08-12'), '2026-07-30')).toBeNull(); // within 2 weeks: from release
+    expect(lateStart(t('2026-08-13'), '2026-07-30')).toBeNull(); // exactly 2 weeks
+    expect(lateStart(t('2026-08-14'), '2026-07-30')?.since).toBe('since Aug 2026');
+    expect(lateStart(t(undefined), '2026-07-30')).toBeNull();
+    expect(lateStart(t('2026-08-20'), undefined)).toBeNull();
   });
 });

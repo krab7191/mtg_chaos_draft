@@ -39,7 +39,7 @@ const (
 	btBaselineDay  = 90   // the plain alternative: buy this many days after release
 	// backtestVersion: bumped when a run starts recording something new, so
 	// the next check runs it again instead of waiting a quarter.
-	backtestVersion = 2
+	backtestVersion = 3 // 2: signal records; 3: lifecycle curves
 	backtestEvery   = 90 * 24 * time.Hour
 )
 
@@ -162,6 +162,7 @@ func LoadFloorRules(ctx context.Context, pool *pgxpool.Pool) error {
 	var last BacktestSummary
 	if json.Unmarshal(raw, &last) == nil {
 		setProven(last.Signals)
+		setLifecycle(last.Lifecycle)
 	}
 	return nil
 }
@@ -425,6 +426,9 @@ type BacktestSummary struct {
 	Kinds   map[string]BacktestKind `json:"kinds"`
 	// Signals: every signal's track record by kind (see signals.go).
 	Signals map[string]map[string]SignalRecord `json:"signals,omitempty"`
+	// Lifecycle: the usual price curve by kind, over all release years
+	// ("all") and without each one (see lifecycle.go).
+	Lifecycle map[string]map[string]*LifecycleCurve `json:"lifecycle,omitempty"`
 }
 
 // RunBacktest re-tunes the floor rules on the stored price history and
@@ -454,21 +458,29 @@ func RunBacktest(ctx context.Context, pool *pgxpool.Pool) (*BacktestSummary, err
 
 	windows := []int{14, 28}
 	summary := &BacktestSummary{RanAt: time.Now().UTC(), Version: backtestVersion, Kinds: map[string]BacktestKind{},
-		Signals: map[string]map[string]SignalRecord{}}
+		Signals: map[string]map[string]SignalRecord{}, Lifecycle: map[string]map[string]*LifecycleCurve{}}
 	for kind, list := range byKind {
 		rule := ruleFor(list[0].ProductType)
 		var sps []sigProduct
+		var lps []lcProduct
 		for _, p := range list {
 			rel, _ := time.Parse("2006-01-02", p.ReleasedAt)
 			if pts := history[p.MTGStocksID]; len(pts) > 0 {
 				sps = append(sps, sigProduct{id: p.MTGStocksID, released: rel, points: pts, rule: rule})
+				if lp, ok := newLCProduct(pts, rel); ok {
+					lps = append(lps, lp)
+				}
 			}
 		}
 		if recs := signalRecords(sps); len(recs) > 0 {
 			summary.Signals[kind] = recs
 		}
+		if curves := lifecycleCurves(lps); len(curves) > 0 {
+			summary.Lifecycle[kind] = curves
+		}
 	}
 	setProven(summary.Signals)
+	setLifecycle(summary.Lifecycle)
 	var proposals []string
 	rules := activeRules()
 	for kind, current := range rules {

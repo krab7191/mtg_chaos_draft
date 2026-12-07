@@ -12,7 +12,7 @@
     "type": "Booster Box",
     "name": "Booster Display",
     "id": 13905,
-    "packs": 36,
+    "packs": 30,
     "price": 176.59
   },
   {
@@ -28,7 +28,7 @@
     "type": "Play Booster Box",
     "name": "Play Booster Display",
     "id": 12558,
-    "packs": 36,
+    "packs": 30,
     "price": 132.31
   },
   {
@@ -44,7 +44,7 @@
     "type": "Play Booster Box",
     "name": "Play Booster Display",
     "id": 11700,
-    "packs": 36,
+    "packs": 30,
     "price": 98.26
   },
   {
@@ -68,7 +68,7 @@
     "type": "Play Booster Box",
     "name": "Play Booster Display",
     "id": 11725,
-    "packs": 36,
+    "packs": 30,
     "price": 144.98
   },
   {
@@ -84,7 +84,7 @@
     "type": "Play Booster Box",
     "name": "Play Booster Display",
     "id": 10961,
-    "packs": 36,
+    "packs": 30,
     "price": 104.69
   },
   {
@@ -100,7 +100,7 @@
     "type": "Play Booster Box",
     "name": "Play Booster Display",
     "id": 9110,
-    "packs": 36,
+    "packs": 30,
     "price": 110.72
   },
   {
@@ -116,7 +116,7 @@
     "type": "Play Booster Box",
     "name": "Play Booster Display",
     "id": 8921,
-    "packs": 36,
+    "packs": 30,
     "price": 192.21
   },
   {
@@ -132,7 +132,7 @@
     "type": "Play Booster Box",
     "name": "Play Booster Display",
     "id": 8891,
-    "packs": 36,
+    "packs": 30,
     "price": 253.26
   },
   {
@@ -148,7 +148,7 @@
     "type": "Play Booster Box",
     "name": "Play Booster Display",
     "id": 8924,
-    "packs": 36,
+    "packs": 30,
     "price": 158.71
   },
   {
@@ -164,7 +164,7 @@
     "type": "Play Booster Box",
     "name": "Play Booster Display",
     "id": 8615,
-    "packs": 36,
+    "packs": 30,
     "price": 103.05
   },
   {
@@ -276,7 +276,7 @@
     "type": "Booster Box",
     "name": "Booster Display",
     "id": 7824,
-    "packs": 36,
+    "packs": 24,
     "price": 305.15
   },
   {
@@ -292,7 +292,7 @@
     "type": "Play Booster Box",
     "name": "Play Booster Display",
     "id": 10628,
-    "packs": 36,
+    "packs": 30,
     "price": 121.52
   },
   {
@@ -332,7 +332,7 @@
     "type": "Booster Box",
     "name": "Beyond Booster Display",
     "id": 7250,
-    "packs": 36,
+    "packs": 24,
     "price": 150.85
   },
   {
@@ -372,7 +372,7 @@
     "type": "Set Booster Box",
     "name": "Set Booster Box",
     "id": 5053,
-    "packs": 30,
+    "packs": 24,
     "price": 664.62
   },
   {
@@ -380,7 +380,7 @@
     "type": "Collector Booster Box",
     "name": "Collector Booster Box",
     "id": 5052,
-    "packs": 12,
+    "packs": 4,
     "price": 584.97
   },
   {
@@ -388,7 +388,7 @@
     "type": "Draft Booster Box",
     "name": "Draft Booster Box",
     "id": 5075,
-    "packs": 36,
+    "packs": 24,
     "price": 536
   },
   {
@@ -412,7 +412,7 @@
     "type": "Jumpstart Booster Box",
     "name": "Jumpstart Vol. 2 Booster Display",
     "id": 5949,
-    "packs": 24,
+    "packs": 18,
     "price": 323.89
   },
   {
@@ -444,7 +444,7 @@
     "type": "Booster Box",
     "name": "Booster Display",
     "id": 13301,
-    "packs": 36,
+    "packs": 24,
     "price": 468.63
   },
   {
@@ -460,7 +460,7 @@
     "type": "Play Booster Box",
     "name": "Play Booster Display",
     "id": 13047,
-    "packs": 36,
+    "packs": 30,
     "price": 106
   },
   {
@@ -476,7 +476,7 @@
     "type": "Play Booster Box",
     "name": "Play Booster Display",
     "id": 12546,
-    "packs": 36,
+    "packs": 30,
     "price": 117.78
   },
   {
@@ -492,7 +492,7 @@
     "type": "Play Booster Box",
     "name": "Play Booster Display",
     "id": 11185,
-    "packs": 36,
+    "packs": 30,
     "price": 101.62
   },
   {
@@ -556,7 +556,7 @@
     "type": "Booster Box",
     "name": "Epilogue Booster Display",
     "id": 5154,
-    "packs": 36,
+    "packs": 24,
     "price": 102.08
   },
   {
@@ -588,7 +588,7 @@
     "type": "Jumpstart Booster Box",
     "name": "Jumpstart Booster Display",
     "id": 4822,
-    "packs": 24,
+    "packs": 18,
     "price": 156.91
   },
   {
@@ -620,7 +620,7 @@
     "type": "Jumpstart Booster Box",
     "name": "Jumpstart Booster Display",
     "id": 4493,
-    "packs": 24,
+    "packs": 18,
     "price": 171.15
   },
   {
@@ -628,7 +628,7 @@
     "type": "Booster Box",
     "name": "Booster Display",
     "id": 4271,
-    "packs": 36,
+    "packs": 24,
     "price": 186.35
   },
   {
@@ -660,7 +660,7 @@
     "type": "Jumpstart Booster Box",
     "name": "Jumpstart Booster Display",
     "id": 4226,
-    "packs": 24,
+    "packs": 18,
     "price": 98.26
   },
   {
@@ -692,7 +692,7 @@
     "type": "Jumpstart Booster Box",
     "name": "Jumpstart Booster Display",
     "id": 3805,
-    "packs": 24,
+    "packs": 18,
     "price": 92.41
   },
   {
@@ -700,7 +700,7 @@
     "type": "Draft Booster Box",
     "name": "Draft Booster Box",
     "id": 3405,
-    "packs": 36,
+    "packs": 24,
     "price": 481.75
   },
   {
@@ -708,7 +708,7 @@
     "type": "Collector Booster Box",
     "name": "Collector Booster Display",
     "id": 3402,
-    "packs": 12,
+    "packs": 4,
     "price": 474.27
   },
   {
@@ -724,7 +724,7 @@
     "type": "Set Booster Box",
     "name": "Set Booster Box",
     "id": 3169,
-    "packs": 30,
+    "packs": 18,
     "price": 346.64
   },
   {
@@ -732,7 +732,7 @@
     "type": "Draft Booster Box",
     "name": "Draft Booster Box",
     "id": 3174,
-    "packs": 36,
+    "packs": 24,
     "price": 295.17
   },
   {
@@ -804,7 +804,7 @@
     "type": "Draft Booster Box",
     "name": "Draft Booster Box",
     "id": 2877,
-    "packs": 36,
+    "packs": 24,
     "price": 265.21
   },
   {
@@ -972,7 +972,7 @@
     "type": "Draft Booster Box",
     "name": "Draft Booster Box",
     "id": 73,
-    "packs": 36,
+    "packs": 24,
     "price": 287.39
   },
   {
@@ -1004,7 +1004,7 @@
     "type": "Booster Box",
     "name": "Booster Box",
     "id": 107,
-    "packs": 36,
+    "packs": 24,
     "price": 964.18
   },
   {
@@ -1012,7 +1012,7 @@
     "type": "Booster Box",
     "name": "Booster Box",
     "id": 253,
-    "packs": 36,
+    "packs": 24,
     "price": 121.29
   },
   {
@@ -1060,7 +1060,7 @@
     "type": "Booster Box",
     "name": "Booster Box [Convention Exclusive]",
     "id": 377,
-    "packs": 36,
+    "packs": 24,
     "price": 351.18
   },
   {
@@ -1068,7 +1068,7 @@
     "type": "Booster Box",
     "name": "Booster Box [Retail Exclusive]",
     "id": 386,
-    "packs": 36,
+    "packs": 24,
     "price": 422.76
   },
   {
@@ -1108,7 +1108,7 @@
     "type": "Booster Box",
     "name": "Booster Box",
     "id": 533,
-    "packs": 36,
+    "packs": 24,
     "price": 518.48
   },
   {
@@ -1156,7 +1156,7 @@
     "type": "Booster Box",
     "name": "Booster Box",
     "id": 342,
-    "packs": 36,
+    "packs": 24,
     "price": 299.01
   },
   {
@@ -1180,7 +1180,7 @@
     "type": "Booster Box",
     "name": "Booster Box",
     "id": 245,
-    "packs": 36,
+    "packs": 24,
     "price": 351.6
   },
   {
@@ -1212,7 +1212,7 @@
     "type": "Booster Box",
     "name": "Booster Box",
     "id": 355,
-    "packs": 36,
+    "packs": 24,
     "price": 375.66
   },
   {
@@ -1252,7 +1252,7 @@
     "type": "Booster Box",
     "name": "Booster Box",
     "id": 168,
-    "packs": 36,
+    "packs": 24,
     "price": 628.77
   },
   {
@@ -1292,7 +1292,7 @@
     "type": "Booster Box",
     "name": "Booster Box",
     "id": 346,
-    "packs": 36,
+    "packs": 24,
     "price": 451.45
   },
   {
@@ -1372,7 +1372,7 @@
     "type": "Booster Box",
     "name": "Booster Box",
     "id": 351,
-    "packs": 36,
+    "packs": 24,
     "price": 501.34
   },
   {
@@ -1812,7 +1812,7 @@
     "type": "Booster Box",
     "name": "Booster Box",
     "id": 413,
-    "packs": 36,
+    "packs": 60,
     "price": 29999.92
   },
   {
@@ -1844,7 +1844,7 @@
     "type": "Booster Box",
     "name": "Booster Box",
     "id": 495,
-    "packs": 36,
+    "packs": 48,
     "price": 1504.99
   },
   {
@@ -1924,7 +1924,7 @@
     "type": "Booster Box",
     "name": "Booster Box",
     "id": 14,
-    "packs": 36,
+    "packs": 45,
     "price": 1999.99
   },
   {
@@ -1932,7 +1932,7 @@
     "type": "Booster Box",
     "name": "Booster Box",
     "id": 227,
-    "packs": 36,
+    "packs": 60,
     "price": 550.46
   },
   {
@@ -1940,7 +1940,7 @@
     "type": "Booster Box",
     "name": "Booster Box",
     "id": 67,
-    "packs": 36,
+    "packs": 45,
     "price": 758.89
   },
   {
@@ -1964,7 +1964,7 @@
     "type": "Booster Box",
     "name": "Booster Box",
     "id": 183,
-    "packs": 36,
+    "packs": 60,
     "price": 571.11
   },
   {
@@ -1972,7 +1972,7 @@
     "type": "Booster Box",
     "name": "Booster Box",
     "id": 503,
-    "packs": 36,
+    "packs": 60,
     "price": 6300
   },
   {
@@ -1996,7 +1996,7 @@
     "type": "Booster Box",
     "name": "Booster Box",
     "id": 19,
-    "packs": 36,
+    "packs": 60,
     "price": 59999.99
   },
   {
@@ -2004,7 +2004,7 @@
     "type": "Booster Box",
     "name": "Booster Box",
     "id": 56,
-    "packs": 36,
+    "packs": 60,
     "price": null
   },
   {

@@ -15,27 +15,45 @@ import (
 )
 
 // Best deals: every buyable single pack (in-stock store listings, plus
-// TCGplayer at its market price), scored on what you get for your money now
-// and whether waiting would likely make it cheaper. The page adds shipping,
+// TCGplayer at its market price), scored on how much cheaper buying it now
+// is than paying the market price in 3 months. The page adds shipping,
 // applies the viewer's filters and picks the top 3 from different sets.
 //
-//	score = contents ÷ (price + shipping per pack) × timing
+//	score = market × (1 + expected 3-month change) ÷ (price + shipping) − 1
 //
-// timing is 1 + the median price change over the following 90 days for packs
-// with the same signal, measured on real histories (2019–2026, every 14 days,
-// TestRealHistories data): buying a climber now beats buying it later; a new
-// set is usually cheaper in 3 months. Small-sample cases (dips) aren't used.
-var timingFactors = map[string]map[Signal]float64{
-	"collector": {SignalClimbing: 1.12, SignalRising: 1.077, SignalFloor: 1.035, SignalStable: 1.032, SignalFalling: 1.028, SignalNew: 0.952},
-	"regular":   {SignalClimbing: 1.082, SignalRising: 1.035, SignalFloor: 1.032, SignalStable: 1.021, SignalFalling: 1.045, SignalNew: 0.935},
+// The expected change is, in order: the move after a proven buy signal
+// (climbing; rising for Collector), the record of the product's lifecycle
+// stage (see lifecycle.go), or for a new set the move after release.
+// The contents value is shown, not scored: sealed is bought to keep.
+
+// signalAhead: the median price change over the 90 days after a signal,
+// measured on real histories (2019–2026, every 14 days, TestRealHistories
+// data). Only used for proven signals and new sets.
+var signalAhead = map[string]map[Signal]float64{
+	"collector": {SignalClimbing: 0.12, SignalRising: 0.077, SignalNew: -0.048},
+	"regular":   {SignalClimbing: 0.082, SignalRising: 0.035, SignalNew: -0.065},
 }
 
-// timingFor is a pack's timing factor (1 without a signal).
-func timingFor(productType string, s Signal) float64 {
-	if f, ok := timingFactors[ruleKind(productType)][s]; ok {
-		return f
+// Where an expected change comes from.
+const (
+	FromSignal = "signal"
+	FromStage  = "stage"
+)
+
+// expectedChange: a product's expected 3-month price change and where it
+// comes from ("" when nothing is known: 0).
+func expectedChange(productType string, t *Trend, l *RowLifecycle) (float64, string) {
+	kind := ruleKind(productType)
+	if t != nil && (t.Signal == SignalClimbing || t.Signal == SignalRising) && isProven(productType, string(t.Signal)) {
+		return signalAhead[kind][t.Signal], FromSignal
 	}
-	return 1
+	if l != nil && l.Ahead != nil {
+		return l.Ahead.Change, FromStage
+	}
+	if t != nil && t.Signal == SignalNew {
+		return signalAhead[kind][SignalNew], FromSignal
+	}
+	return 0, ""
 }
 
 // shippingDefaults: rough per-order shipping to the US, editable on the page.
@@ -58,10 +76,25 @@ type Candidate struct {
 	// known (see storeCosts); the page estimates the rest.
 	Delivered *float64 `json:"delivered,omitempty"`
 	Market    float64  `json:"market"`
-	Contents  float64  `json:"contents"`
+	Contents  float64  `json:"contents"` // 0 without pull-rate data
 	Signal    Signal   `json:"signal"`
-	Timing    float64  `json:"timing"`
-	EVChange  *float64 `json:"evChange,omitempty"`
+	// Expected: the expected price change over 3 months; ExpectedFrom says
+	// what it's based on (FromSignal, FromStage, or "" for none).
+	Expected     float64       `json:"expected"`
+	ExpectedFrom string        `json:"expectedFrom"`
+	Lifecycle    *RowLifecycle `json:"lifecycle,omitempty"`
+	// AboveRecentLow: how far the market price is over its 6-month low.
+	AboveRecentLow *float64 `json:"aboveRecentLow,omitempty"`
+	EVChange       *float64 `json:"evChange,omitempty"`
+}
+
+// score: how much cheaper buying now is than paying market in 3 months.
+func (c Candidate) score() float64 {
+	price := c.Price
+	if c.Delivered != nil {
+		price = *c.Delivered
+	}
+	return c.Market*(1+c.Expected)/price - 1
 }
 
 // BestDeals lists scoring candidates (GET /api/best-deals).
@@ -72,15 +105,13 @@ func (h *TrendsHandler) BestDeals(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	today := h.now().UTC().Truncate(24 * time.Hour)
-	// Released, sales-backed single packs with a contents value.
+	// Released, sales-backed single packs.
 	var packs []SearchResult
 	for _, p := range trackedProducts(c) {
-		if p.PacksPerBox > 0 || p.MarketPrice == nil || *p.MarketPrice <= 0 || p.PriceDoubt != "" || p.ReleasedAt > today.Format(time.DateOnly) {
+		if p.Box || p.MarketPrice == nil || *p.MarketPrice <= 0 || p.PriceDoubt != "" || p.ReleasedAt > today.Format(time.DateOnly) {
 			continue
 		}
-		if packValue(p.MTGStocksID) > 0 {
-			packs = append(packs, p)
-		}
+		packs = append(packs, p)
 	}
 	rows, err := h.rows(r.Context(), c, packs, nil, time.Time{}, today)
 	if err != nil {
@@ -103,10 +134,12 @@ func (h *TrendsHandler) BestDeals(w http.ResponseWriter, r *http.Request) {
 	for _, row := range rows {
 		p := row.SearchResult
 		base := Candidate{MTGStocksID: p.MTGStocksID, SetName: p.SetName, ProductType: p.ProductType, ReleasedAt: p.ReleasedAt,
-			Market: *p.MarketPrice, Contents: packValue(p.MTGStocksID), Timing: 1}
+			Market: *p.MarketPrice, Contents: packValue(p.MTGStocksID), Lifecycle: row.Lifecycle}
+		base.Expected, base.ExpectedFrom = expectedChange(p.ProductType, row.Trend, row.Lifecycle)
 		if row.Trend != nil {
 			base.Signal = row.Trend.Signal
-			base.Timing = timingFor(p.ProductType, row.Trend.Signal)
+			above := row.Trend.AboveRecentLow
+			base.AboveRecentLow = &above
 		}
 		if row.EV != nil {
 			base.EVChange = row.EV.Change
@@ -125,17 +158,14 @@ func (h *TrendsHandler) BestDeals(w http.ResponseWriter, r *http.Request) {
 			out = append(out, cand)
 		}
 	}
-	// Best first by contents per dollar before shipping (the page re-ranks).
-	sort.SliceStable(out, func(i, j int) bool {
-		return out[i].Contents/out[i].Price*out[i].Timing > out[j].Contents/out[j].Price*out[j].Timing
-	})
+	// Best first before shipping (the page re-ranks with it).
+	sort.SliceStable(out, func(i, j int) bool { return out[i].score() > out[j].score() })
 	resp := struct {
-		Candidates []Candidate                   `json:"candidates"`
-		Shipping   map[string]float64            `json:"shipping"`
-		Confirmed  map[string]StoreCosts         `json:"confirmed"`
-		AsOf       string                        `json:"asOf"`
-		Timing     map[string]map[Signal]float64 `json:"timing"`
-	}{out, shippingDefaults, storeCosts, today.Format(time.DateOnly), timingFactors}
+		Candidates []Candidate           `json:"candidates"`
+		Shipping   map[string]float64    `json:"shipping"`
+		Confirmed  map[string]StoreCosts `json:"confirmed"`
+		AsOf       string                `json:"asOf"`
+	}{out, shippingDefaults, storeCosts, today.Format(time.DateOnly)}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(resp)
 }

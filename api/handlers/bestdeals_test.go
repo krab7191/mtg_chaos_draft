@@ -16,9 +16,8 @@ import (
 )
 
 type bestResp struct {
-	Candidates []Candidate                   `json:"candidates"`
-	Shipping   map[string]float64            `json:"shipping"`
-	Timing     map[string]map[Signal]float64 `json:"timing"`
+	Candidates []Candidate        `json:"candidates"`
+	Shipping   map[string]float64 `json:"shipping"`
 }
 
 func getBest(t *testing.T, h *TrendsHandler) (int, bestResp) {
@@ -35,7 +34,7 @@ func TestBestDeals(t *testing.T) {
 	pool := testhelper.Pool(t)
 	resetContents(t)
 	// Contents values: pack 1 (Test Set Draft, market $4.50) $6; pack 4 (Another
-	// Set Draft, $3.00) $3; pack 2 (Collector, $8) none -> left out.
+	// Set Draft, $3.00) $3; pack 2 (Collector, $8) none: still a candidate.
 	contentsMu.Lock()
 	contentsValue = map[int]float64{1: 6, 4: 3}
 	contentsMu.Unlock()
@@ -48,53 +47,62 @@ func TestBestDeals(t *testing.T) {
 	if code != 200 {
 		t.Fatalf("status %d", code)
 	}
-	if len(b.Candidates) != 3 { // TCGplayer for packs 1 and 4, plus the in-stock CardTrader listing
+	if len(b.Candidates) != 4 { // TCGplayer for packs 1, 2 and 4, plus the in-stock CardTrader listing
 		t.Fatalf("candidates: %+v", b.Candidates)
 	}
 	top := b.Candidates[0]
-	if top.Store != "CardTrader" || top.Price != 3 || top.Language != "it" || top.Contents != 6 || top.Market != 4.5 {
-		t.Errorf("best first: %+v", top)
+	if top.Store != "CardTrader" || top.Price != 3 || top.Language != "it" || top.Contents != 6 || top.Market != 4.5 || top.Expected != 0 || top.ExpectedFrom != "" {
+		t.Errorf("best first (a third under market): %+v", top)
 	}
 	for _, c := range b.Candidates {
-		if c.MTGStocksID == 2 {
-			t.Error("a pack without a contents value can't be scored")
+		if c.MTGStocksID == 2 && c.Contents != 0 {
+			t.Errorf("no pull-rate data: contents 0, %+v", c)
 		}
 		if c.Store == "TCGplayer" && (c.Price != c.Market || c.Language != "en") {
 			t.Errorf("TCGplayer candidate: %+v", c)
 		}
 	}
-	if b.Shipping["CardTrader"] != 5 || b.Timing["regular"][SignalClimbing] == 0 {
-		t.Errorf("defaults: %+v %+v", b.Shipping, b.Timing)
+	if b.Shipping["CardTrader"] != 5 {
+		t.Errorf("defaults: %+v", b.Shipping)
 	}
 }
 
-// Ranked by contents per dollar times the timing factor: pack 4 ($4 of
-// contents at $3, stable ×1.021) edges out pack 1 at TCGplayer ($6 at $4.50).
-func TestBestDeals_RankedWithTiming(t *testing.T) {
+// Ranked by how much cheaper buying now is than paying market in 3 months:
+// the CardTrader listing ($3 against $4.50, at the bottom stage: -5%) first,
+// then pack 4 at market (past the bottom: +10%), the Collector pack (no
+// curve: 0), and pack 1 at market (-5%).
+func TestBestDeals_RankedByExpectedChange(t *testing.T) {
+	restoreRules(t)
 	ctx := trendsDB(t)
 	pool := testhelper.Pool(t)
 	resetContents(t)
-	contentsMu.Lock()
-	contentsValue = map[int]float64{1: 6, 4: 4}
-	contentsMu.Unlock()
-	_ = db.StoreHistory(ctx, pool, 4, series("2023-06-01", repeat(3, 215)...)) // flat to 2024-01-01: stable
+	setLifecycle(map[string]map[string]*LifecycleCurve{"regular": {"all": {BottomFrom: 3, BottomTo: 14, FromYear: 2021, ToYear: 2023,
+		Ahead: map[string]StageAhead{StageBottom: {Change: -0.05, Up: 0.4, N: 99}, StagePast: {Change: 0.1, Up: 0.7, N: 99}}}}})
+	_ = db.StoreHistory(ctx, pool, 4, series("2023-06-01", repeat(3, 215)...))
 	_ = db.ReplaceStoreOffers(ctx, pool, "CardTrader", []db.Offer{
 		{URL: "ct-1", MTGStocksID: 1, Title: "Test Set Draft Booster · Italian · ships from IT", Price: 3, Available: true, Language: "it"},
 	})
 	_, b := getBest(t, newTestTrendsHandler(t))
 	var order []string
 	for _, c := range b.Candidates {
-		order = append(order, fmt.Sprintf("%s %d", c.Store, c.MTGStocksID))
+		order = append(order, fmt.Sprintf("%s %d %+.2f %s", c.Store, c.MTGStocksID, c.Expected, c.ExpectedFrom))
 	}
-	if strings.Join(order, ", ") != "CardTrader 1, TCGplayer 4, TCGplayer 1" {
+	if strings.Join(order, ", ") != "CardTrader 1 -0.05 stage, TCGplayer 4 +0.10 stage, TCGplayer 2 +0.00 , TCGplayer 1 -0.05 stage" {
 		t.Errorf("order: %v", order)
 	}
-	if b.Candidates[1].Signal != SignalStable || b.Candidates[1].Timing != timingFor("Draft Booster", SignalStable) {
-		t.Errorf("pack 4 timing: %+v", b.Candidates[1])
+	if c := b.Candidates[1]; c.Lifecycle == nil || c.Lifecycle.Stage != StagePast || c.AboveRecentLow == nil || *c.AboveRecentLow != 0 {
+		t.Errorf("pack 4: %+v", c)
+	}
+	if math.Abs(b.Candidates[0].score()-(4.5*0.95/3-1)) > 1e-9 {
+		t.Errorf("score: %v", b.Candidates[0].score())
+	}
+	delivered := 4.0
+	if s := (Candidate{Market: 4, Price: 3, Delivered: &delivered}).score(); s != 0 {
+		t.Errorf("delivered price counts: %v", s)
 	}
 }
 
-// Only released, priced single packs with a contents value: released today
+// Only released, priced single packs: released today
 // counts; boxes, unpriced and future packs don't.
 func TestBestDeals_Candidates(t *testing.T) {
 	trendsDB(t)
@@ -121,15 +129,32 @@ func TestBestDeals_Candidates(t *testing.T) {
 	}
 }
 
-func TestTimingFor(t *testing.T) {
-	if f := timingFor("Collector Booster", SignalClimbing); math.Abs(f-1.12) > 1e-9 {
-		t.Errorf("collector climbing: %v", f)
+// A proven signal's record first, then the lifecycle stage's, then a new
+// set's slide after release; nothing known is 0.
+func TestExpectedChange(t *testing.T) {
+	restoreRules(t)
+	stage := &RowLifecycle{Stage: StagePast, Ahead: &StageAhead{Change: 0.06}}
+	cases := []struct {
+		kind string
+		t    *Trend
+		l    *RowLifecycle
+		want float64
+		from string
+	}{
+		{"Play Booster", &Trend{Signal: SignalClimbing}, stage, 0.082, FromSignal},
+		{"Play Booster", &Trend{Signal: SignalRising}, stage, 0.06, FromStage}, // not proven for regular
+		{"Collector Booster", &Trend{Signal: SignalRising}, stage, 0.077, FromSignal},
+		{"Play Booster", &Trend{Signal: SignalFloor}, stage, 0.06, FromStage},
+		{"Play Booster", &Trend{Signal: SignalNew}, nil, -0.065, FromSignal},
+		{"Play Booster", &Trend{Signal: SignalNew}, &RowLifecycle{Stage: StageFalling}, -0.065, FromSignal}, // no record for the stage
+		{"Play Booster", &Trend{Signal: SignalStable}, nil, 0, ""},
+		{"Play Booster", nil, nil, 0, ""},
 	}
-	if f := timingFor("Play Booster", SignalNew); math.Abs(f-0.935) > 1e-9 {
-		t.Errorf("new set: %v", f)
-	}
-	if f := timingFor("Play Booster", SignalPreorder); f != 1 {
-		t.Errorf("no factor: %v", f)
+	for _, c := range cases {
+		got, from := expectedChange(c.kind, c.t, c.l)
+		if math.Abs(got-c.want) > 1e-9 || from != c.from {
+			t.Errorf("%s %+v: %v %q, want %v %q", c.kind, c.t, got, from, c.want, c.from)
+		}
 	}
 }
 

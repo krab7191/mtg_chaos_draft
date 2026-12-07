@@ -278,7 +278,7 @@ func TestNotifyTestEndpoint(t *testing.T) {
 }
 
 func TestAlertTextForNewLow(t *testing.T) {
-	p := SearchResult{SetName: "Bloomburrow", ProductType: "Play Booster Box", PacksPerBox: 36}
+	p := SearchResult{SetName: "Bloomburrow", ProductType: "Play Booster Box", Box: true, PacksPerBox: 36}
 	tr := &Trend{Current: 108, PrevLow: 112.5, DropFromRelease: 0.4}
 	title, body := alertMessage(watchedAlert{product: p, trend: tr}, AlertNewLow)
 	if title != "New low: Bloomburrow Play Booster Box" || !strings.Contains(body, "previous low ($112.50)") {
@@ -293,7 +293,7 @@ func TestAlertTextForNewLow(t *testing.T) {
 // Each alert's wording, for a box (per-pack price too). A deal message needs a
 // deal; another alert on a pack that also has a deal keeps its own wording.
 func TestAlertMessages(t *testing.T) {
-	p := SearchResult{SetName: "Bloomburrow", ProductType: "Play Booster Box", PacksPerBox: 36}
+	p := SearchResult{SetName: "Bloomburrow", ProductType: "Play Booster Box", Box: true, PacksPerBox: 36}
 	usual, vs, drop := 150.0, -0.28, 0.3
 	tr := &Trend{Current: 108, Low: 100, DropFromRelease: 0.4, Usual: &usual, VsUsual: &vs}
 	deal := &Deal{Offer: db.Offer{Store: "S", Price: 90, URL: "u"}, Discount: 0.2, MarketPrice: 112.5}
@@ -320,15 +320,18 @@ func TestAlertMessages(t *testing.T) {
 		{a, AlertDeal, "Deal: Bloomburrow Play Booster Box",
 			"$90.00 + shipping & tax at S, 20% under TCG market ($112.50). u",
 			"$ Bloomburrow Play Booster Box: $90.00 + shipping & tax at S, 20% under market"},
-		{climbing, AlertClimbing, "Rising: Bloomburrow Play Booster Box",
+		{climbing, AlertClimbing, "Climbing: Bloomburrow Play Booster Box",
 			"$108.00 ($3.00/pack), up 30% in a year and not falling. Prices like this have tended to keep rising: if you want it, waiting rarely pays.",
-			"↗ Bloomburrow Play Booster Box: $108.00, still rising: waiting rarely pays"},
+			"↗ Bloomburrow Play Booster Box: $108.00, climbing: waiting rarely pays"},
 		{climbing, AlertRising, "Rising: Bloomburrow Play Booster Box",
 			"$108.00 ($3.00/pack), up 6% over 30 days. Prices like this have tended to keep rising: if you want it, waiting rarely pays.",
-			"↗ Bloomburrow Play Booster Box: $108.00, still rising: waiting rarely pays"},
-		{a, AlertClimbing, "Rising: Bloomburrow Play Booster Box",
-			"$108.00 ($3.00/pack), still rising. Prices like this have tended to keep rising: if you want it, waiting rarely pays.",
-			"↗ Bloomburrow Play Booster Box: $108.00, still rising: waiting rarely pays"},
+			"↑ Bloomburrow Play Booster Box: $108.00, rising: waiting rarely pays"},
+		{a, AlertClimbing, "Climbing: Bloomburrow Play Booster Box",
+			"$108.00 ($3.00/pack), not falling. Prices like this have tended to keep rising: if you want it, waiting rarely pays.",
+			"↗ Bloomburrow Play Booster Box: $108.00, climbing: waiting rarely pays"},
+		{a, AlertRising, "Rising: Bloomburrow Play Booster Box",
+			"$108.00 ($3.00/pack), rising. Prices like this have tended to keep rising: if you want it, waiting rarely pays.",
+			"↑ Bloomburrow Play Booster Box: $108.00, rising: waiting rarely pays"},
 		{noDeal, AlertDeal, "Possible floor: Bloomburrow Play Booster Box",
 			"$108.00 ($3.00/pack), -40% since release. Steady near its low ($100.00) for 14 days.",
 			"◆ Bloomburrow Play Booster Box: possible floor at $108.00, -40% since release"},

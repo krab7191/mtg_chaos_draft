@@ -8,7 +8,7 @@
   import { toast } from '../../lib/toast.svelte';
   import { withinMax } from '../../lib/filters.svelte';
   import {
-    SIGNALS, dropAlertFrom, ruleKindName, backtestRows, backtestFindings, type BacktestSummary, pricesAsOf, staleNote, provenFor, unprovenSignal, signalTable, priceTone, priceToneText, watchAllMessage, evText, contentsTone, filterRows, YEAR_OPTIONS, yearsLabel, windowFor, isBox, perPack, money, pct, age, alertText, alertsFor, watchFeedback, stockNote, describeRule, groupBySet, MUTE_AT_STOCK, mutedStock,
+    SIGNALS, dropAlertFrom, ruleKindName, backtestRows, backtestFindings, type BacktestSummary, pricesAsOf, staleNote, provenFor, unprovenSignal, signalTable, priceTone, priceToneText, lifecycleText, lateStart, watchAllMessage, evText, contentsTone, filterRows, YEAR_OPTIONS, yearsLabel, windowFor, isBox, perPack, money, pct, age, alertText, alertsFor, watchFeedback, stockNote, describeRule, groupBySet, MUTE_AT_STOCK, mutedStock,
     type TrendRow, type TrendsResponse, type PricePoint, type KindFilter, type ShowFilter, type RuleProposal,
   } from '../../lib/trends';
 
@@ -272,6 +272,7 @@
           <th>Set</th>
           <th class="num">Price</th>
           <th class="num" title="Price now (7-day median) against the first week after release">Since release</th>
+          <th title="Months since release, and where that usually is in a set's price life: sets slide after release, bottom out, then mostly climb">Lifecycle</th>
           <th class="num" title="Lowest 7-day median price since release: one odd day can't set it">Low since release</th>
           <th class="num" title="Change in the 7-day median price">{th?.trendWindow ?? 30} days</th>
           <th class="num" title="Value of the cards inside that sell as singles ($0.50+, basic lands excluded; pull rates × card prices), and its 2-week change">Contents</th>
@@ -300,6 +301,7 @@
         {#each rows as r (r.mtgstocksId)}
           {@const t = r.trend}
           {@const s = t ? SIGNALS[t.signal] : null}
+          {@const late = t && t.signal !== 'preorder' ? lateStart(t, r.releasedAt) : null}
           <tr id="trend-{r.mtgstocksId}" class:open={open === r.mtgstocksId} class:alerting={r.alerts.length > 0}>
             <td class="name">
               <button class="link" aria-expanded={open === r.mtgstocksId} onclick={() => toggle(r)}>{r.setName}</button>
@@ -308,13 +310,20 @@
             </td>
             <td class="num">
               {#if priceTone(t)}<span class="price tone--{priceTone(t)}" title={priceToneText(t!)}>{money(t!.current)}</span>{:else}{money(t?.current ?? r.marketPrice)}{/if}
-              {#if isBox(r)}<span class="sub">{money(perPack(r))} / pack · {r.packsPerBox} packs</span>{/if}
+              {#if isBox(r)}<span class="sub">{#if r.packsPerBox}{money(perPack(r))} / pack · {r.packsPerBox} packs{:else}pack count not verified yet{/if}</span>{/if}
               {#if r.priceDoubt}<span class="doubt" title={r.priceDoubt}>⚠ prices disagree</span>{/if}
               {#if staleNote(r, asOf)}<span class="doubt" title="This product's price stopped updating">{staleNote(r, asOf)}</span>{/if}
             </td>
             <!-- Preorders have no release price yet: their change is only since listing. -->
-            <td class="num" title={t?.signal === 'preorder' ? 'Not released yet' : undefined}>
+            <td class="num" title={t?.signal === 'preorder' ? 'Not released yet' : late?.title}>
               {t && t.signal !== 'preorder' ? pct(-t.dropFromRelease) : '—'}
+              {#if late}<span class="sub">{late.since}</span>{/if}
+            </td>
+            <td class="lifecycle">
+              {#if r.lifecycle}
+                {@const l = lifecycleText(r.lifecycle, r.releasedAt)}
+                <span title={l.title}>{l.label}</span>{#if l.sub}<span class="sub">{l.sub}</span>{/if}
+              {:else}—{/if}
             </td>
             <td class="num">
               {t ? money(t.low) : '—'}
@@ -333,6 +342,7 @@
                   title={unproven ? `${s.hint}. No proven edge: in the backtest, buying when this appeared did no better than a typical day for packs this age, so it doesn't alert` : s.hint}
                 ><span aria-hidden="true">{s.icon}</span> {s.label}</span>
                 {#if t!.signal === 'climbing' && t!.change365 != null}<span class="sub">{pct(t!.change365)} in a year</span>{/if}
+                {#if t!.signal === 'rising' && t!.change30 != null}<span class="sub">{pct(t!.change30)} in 30 days</span>{/if}
                 {#if mutedStock(r, provenFor(r, data?.proven)) != null}
                   <span class="sub" title="Alerts are muted once you have {MUTE_AT_STOCK}+ packs">alert muted · you own {mutedStock(r, provenFor(r, data?.proven))}</span>
                 {/if}
@@ -366,7 +376,7 @@
           </tr>
           {#if open === r.mtgstocksId}
             <tr class="detail">
-              <td colspan={canEdit ? 9 : 8}>
+              <td colspan={canEdit ? 10 : 9}>
                 <div class="detail__inner">
                   {#if history[r.mtgstocksId]}
                     <PriceChart
@@ -427,6 +437,14 @@
       <li><strong>◆ Possible floor</strong>, regular packs and boxes: {describeRule(th.floorRules.regular)}.</li>
       <li><strong>◆ Possible floor</strong>, Collector packs and boxes: {describeRule(th.floorRules.collector)}.
         Collector prices often don't drop much after release, so this rule doesn't require a drop.</li>
+      <li><strong>Lifecycle</strong>: months since release, against the usual life of a set's price, built from
+        this server's history of every product whose prices start at release (regular and Collector separately, each set
+        compared with a curve built without its own release year). Sets usually slide after release, bottom out (the
+        hover gives the usual months), then climb. The cell shows this product's price as a
+        multiple of its release price next to the usual multiple at that age. Tested on release years each curve wasn't
+        built from, the stage held up (before the usual bottom prices mostly kept falling over the next 3 months; past it
+        they mostly rose), but the exact multiples didn't, and being cheaper than most at its age didn't mean a bargain
+        (those packs went on to rise less). The hover shows the stage's record and the usual range.</li>
       <li><strong>Price colour</strong>: how the price compares with its lowest of the last 6 months (7-day
         median). <span class="tone--great">Green</span>: at it or within 3%; <span class="tone--good">light green</span>: within
         10%; plain: within 20%; <span class="tone--high">yellow</span>: 20–35% over; <span class="tone--higher">orange</span>:
@@ -568,6 +586,7 @@
   .detail__inner { position: sticky; left: 1rem; max-width: calc(100vw - 4.25rem); }
 
   .signal--unproven { opacity: 0.55; }
+  .lifecycle { font-size: 0.85rem; white-space: nowrap; cursor: help; }
   .records { border-collapse: collapse; margin: 0.6rem 0; font-size: 0.78rem; }
   .records caption { text-align: left; font-weight: 600; color: var(--color-text); padding-bottom: 0.25rem; }
   .records th, .records td { padding: 0.2rem 0.6rem; border-bottom: 1px solid var(--color-border); text-align: left; }

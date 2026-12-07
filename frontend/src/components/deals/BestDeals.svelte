@@ -4,7 +4,7 @@
   import { money } from '../../lib/trends';
   import { languageLabel, confirmedNote } from '../../lib/deals';
   import { filters } from '../../lib/filters.svelte';
-  import { rank, topPicks, reasons, withLive, toCheck, shippingSettings, shippingCost, packsPerOrder, type BestDealsResponse, type ShippingSettings, type LiveOffer } from '../../lib/bestdeals';
+  import { rank, topPicks, reasons, verdict, withLive, toCheck, shippingSettings, shippingCost, packsPerOrder, type BestDealsResponse, type ShippingSettings, type LiveOffer } from '../../lib/bestdeals';
   import Spinner from '../Spinner.svelte';
 
   let data = $state<BestDealsResponse | null>(null);
@@ -120,7 +120,7 @@
           {#each runnersUp as p (p.mtgstocksId + p.store + p.url)}
             <li>
               {p.setName} {p.productType}{languageLabel(p.language) ? ` (${languageLabel(p.language)})` : ''} —
-              {money(p.delivered)}{p.confirmed ? ' delivered' : ''} at {p.store}, ${p.perDollar.toFixed(2)} of cards per $1
+              {money(p.delivered)}{p.confirmed ? ' delivered' : ''} at {p.store}: {verdict(p)}
             </li>
           {/each}
         </ol>
@@ -131,11 +131,15 @@
       <summary>How these are picked · shipping</summary>
       <p class="note">
         Every in-stock pack (Card Kingdom, CardTrader, and TCGplayer at its market price) is scored on
-        <strong>contents ÷ (price + shipping per pack)</strong>, then adjusted by its price signal: how much packs with that
-        signal moved over the following 3 months in 2019–2026 price histories (measured once, Nov 2026: climbing ones
-        rose ~8–12%; new sets fell ~5–6%).
+        <strong>how much cheaper it is now, delivered, than the market price is likely to be in 3 months</strong>. The
+        likely change comes from, in order: a proven buy signal (climbing; rising for Collector packs), with how such packs
+        moved over the next 3 months in 2019–2026 price histories; else the pack's lifecycle stage, with how packs at that
+        stage moved over the next 3 months on this server's history (before the usual bottom mostly down, past it mostly
+        up); else, for a new set, its usual slide. So a store discount counts most, and buying a pack that's likely to fall
+        anyway counts less. These are typical moves, not promises.
         The top 3 are from different sets. Unreleased sets, products without real sales and listings far above market are
-        left out. Contents count only cards worth $0.50+ (what sells as a single); bulk and basic lands add nothing.
+        left out. The value of the sellable cards inside ($0.50+, no basic lands) is shown but not scored: sealed is bought
+        to keep.
       </p>
       <p class="note">Language and max price come from the filter bar at the top of the page.</p>
       <div class="ship">

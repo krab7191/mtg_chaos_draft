@@ -224,8 +224,12 @@ type Trend struct {
 	Change365 *float64 `json:"change365,omitempty"`
 	// ReleasePrice is the first price on or after release; DropFromRelease
 	// how far below it the price is now (negative when above).
-	ReleasePrice    float64 `json:"releasePrice"`
-	DropFromRelease float64 `json:"dropFromRelease"`
+	ReleasePrice float64 `json:"releasePrice"`
+	// ReleasePriceDay is the first price day ReleasePrice is taken from: for
+	// products whose history starts well after release, the change is only
+	// since then.
+	ReleasePriceDay time.Time `json:"releasePriceDay"`
+	DropFromRelease float64   `json:"dropFromRelease"`
 	// Band is the spread between the highest and lowest price over the
 	// rule's window, as a fraction of the lowest; nil without the history.
 	Band        *float64   `json:"band"`
@@ -383,7 +387,7 @@ func summarize(points []db.PricePoint, released *time.Time, today time.Time, rul
 		t.Change365 = &change
 	}
 
-	t.ReleasePrice = firstWeekPrice(since)
+	t.ReleasePrice, t.ReleasePriceDay = firstWeekPrice(since), since[0].Day
 	t.DropFromRelease = 1 - level/t.ReleasePrice
 
 	// Band over the rule's window, if history covers it.
@@ -475,6 +479,8 @@ type trendRow struct {
 	// Stock is how many packs of this set and pack type are in the
 	// collection (a box row counts loose packs of the kind it holds).
 	Stock int `json:"stock"`
+	// Lifecycle: where it is in the usual life of a set's price.
+	Lifecycle *RowLifecycle `json:"lifecycle,omitempty"`
 }
 
 // packKind normalizes a product type to the pack it is or holds, so boxes,
@@ -746,7 +752,8 @@ func (h *TrendsHandler) rows(ctx context.Context, c *catalog, products []SearchR
 		if rel, err := time.Parse("2006-01-02", p.ReleasedAt); err == nil {
 			released = &rel
 		}
-		row := trendRow{SearchResult: p, Trend: summarize(history[p.MTGStocksID], released, today, ruleFor(p.ProductType)), Stock: stock.of(p)}
+		row := trendRow{SearchResult: p, Trend: summarize(history[p.MTGStocksID], released, today, ruleFor(p.ProductType)), Stock: stock.of(p),
+			Lifecycle: lifecycleFor(history[p.MTGStocksID], released, today, p.ProductType)}
 		if wt, ok := watches[p.MTGStocksID]; ok {
 			row.Watch = &wt
 		}
@@ -810,7 +817,7 @@ func (h *TrendsHandler) Cheapest(w http.ResponseWriter, r *http.Request) {
 	}
 	var packs []SearchResult
 	for _, p := range trackedProducts(c) {
-		if p.PacksPerBox > 0 || p.MarketPrice == nil || *p.MarketPrice <= 0 {
+		if p.Box || p.MarketPrice == nil || *p.MarketPrice <= 0 {
 			continue
 		}
 		if !before.IsZero() {

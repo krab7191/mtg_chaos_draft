@@ -8,7 +8,7 @@ afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); clearFilters(); l
 
 const cand = (id: number, over: Partial<Candidate> = {}): Candidate => ({
   mtgstocksId: id, setName: `Set ${id}`, productType: 'Booster Pack', releasedAt: '2007-01-01', store: 'Card Kingdom',
-  url: `https://ck/${id}`, title: 't', language: 'en', price: 10, market: 12, contents: 30 - id, signal: 'stable', timing: 1, ...over,
+  url: `https://ck/${id}`, title: 't', language: 'en', price: 10, market: 13 - id / 10, contents: 12, signal: 'stable', expected: 0, expectedFrom: '', ...over,
 });
 
 /** Every live-store listing still there, unchanged. */
@@ -47,7 +47,7 @@ describe('BestDeals', () => {
     await waitFor(() => expect(container.textContent).toContain('prices checked live'));
     expect(fetchMock).toHaveBeenCalledWith('/api/best-deals/live?ids=1,2,3,4,5');
     expect(names(container)).toEqual(['Set 1 Booster Pack French', 'Set 2 Booster Pack', 'Set 3 Booster Pack']);
-    expect(container.querySelector('.pick__why')?.textContent).toContain('of cards per $1');
+    expect(container.querySelector('.pick__why')?.textContent).toContain('under the likely market price in 3 months');
     expect(container.querySelector('.pick__buy a')?.getAttribute('href')).toBe('https://ck/1');
     expect(container.querySelector('.runners')?.textContent).toContain('Set 4');
   });
@@ -110,8 +110,8 @@ describe('BestDeals live check', () => {
     const mixed: BestDealsResponse = {
       // 10 foreign CardTrader packs on top, then English ones further down.
       candidates: [
-        ...Array.from({ length: 10 }, (_, i) => cand(i + 1, { store: 'CardTrader', language: 'ja', contents: 50 - i })),
-        cand(11, { store: 'CardTrader', contents: 20 }), cand(12, { contents: 19 }), cand(13, { contents: 18 }),
+        ...Array.from({ length: 10 }, (_, i) => cand(i + 1, { store: 'CardTrader', language: 'ja', market: 50 - i })),
+        cand(11, { store: 'CardTrader', market: 20 }), cand(12, { market: 19 }), cand(13, { market: 18 }),
       ],
       shipping: { 'Card Kingdom': 0, CardTrader: 0, TCGplayer: 0 }, asOf: '2026-11-19',
     };
@@ -184,8 +184,8 @@ describe('BestDeals, details', () => {
     expect(Array.from(container.querySelectorAll('.pick__rank')).map(text)).toEqual(['1', '2', '3']);
     expect(text(container.querySelector('.pick__buy'))).toBe('$12.33 at Card Kingdom ($10.00 + about $2.33 shipping)');
     expect(Array.from(container.querySelectorAll('.runners li')).map(text)).toEqual([
-      'Set 4 Booster Pack (Japanese) — $12.33 at Card Kingdom, $2.11 of cards per $1',
-      'Set 5 Booster Pack — $12.33 at Card Kingdom, $2.03 of cards per $1',
+      'Set 4 Booster Pack (Japanese) — $12.33 at Card Kingdom: 2% under the likely market price in 3 months ($12.60)',
+      'Set 5 Booster Pack — $12.33 at Card Kingdom: 1% under the likely market price in 3 months ($12.50)',
     ]);
   });
 
@@ -227,9 +227,9 @@ describe('BestDeals, details', () => {
 
   it("labels a confirmed runner-up's price delivered", async () => {
     const ck = { 'Card Kingdom': { shippingPerOrder: 9.07, packsPerOrder: 3, taxRate: 0.075 } };
-    const cands = [1, 2, 3].map(i => cand(i, { store: 'TCGplayer', contents: 40 })).concat(cand(4, { price: 6.49, delivered: 10.23, contents: 12 }));
+    const cands = [1, 2, 3].map(i => cand(i, { store: 'TCGplayer', market: 40 })).concat(cand(4, { price: 6.49, delivered: 10.23, market: 12 }));
     const { container } = mount({ ...resp, confirmed: ck, candidates: cands });
     await waitFor(() => expect(container.querySelectorAll('.runners li')).toHaveLength(1));
-    expect(text(container.querySelector('.runners li'))).toBe('Set 4 Booster Pack — $10.23 delivered at Card Kingdom, $1.17 of cards per $1');
+    expect(text(container.querySelector('.runners li'))).toBe('Set 4 Booster Pack — $10.23 delivered at Card Kingdom: 17% under the likely market price in 3 months ($12.00)');
   });
 });

@@ -244,7 +244,7 @@ func TestFlagPriceDoubts_CheapBox(t *testing.T) {
 	pack, box := 10.0, 36.0 // $1 a pack in the box: 10% of the loose pack
 	c := &catalog{
 		products: []SearchResult{{SetCode: "S", ProductType: "Play Booster", MarketPrice: &pack}},
-		boxes:    []SearchResult{{SetCode: "S", ProductType: "Play Booster Box", PacksPerBox: 36, MarketPrice: &box}},
+		boxes:    []SearchResult{{SetCode: "S", ProductType: "Play Booster Box", Box: true, PacksPerBox: 36, MarketPrice: &box}},
 	}
 	flagPriceDoubts(c)
 	if got := c.boxes[0].PriceDoubt; got != "box price ($36, $1.00 a pack) is only 10% of its single pack's ($10.00): one of the two is likely wrong" {

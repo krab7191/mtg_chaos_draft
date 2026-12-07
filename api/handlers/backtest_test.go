@@ -24,6 +24,9 @@ func restoreRules(t *testing.T) {
 		provenMu.Lock()
 		proven = cloneProven(defaultProven)
 		provenMu.Unlock()
+		lifecycleMu.Lock()
+		lifecycle = map[string]map[string]*LifecycleCurve{}
+		lifecycleMu.Unlock()
 	})
 }
 
@@ -219,6 +222,9 @@ func TestRunBacktest_ProposesAClearlyBetterRule(t *testing.T) {
 	}
 	if summary.Version != backtestVersion || len(summary.Signals["regular"]) == 0 || summary.Signals["regular"]["new"].Onsets != 32 {
 		t.Errorf("signal records: v%d %+v", summary.Version, summary.Signals)
+	}
+	if c := summary.Lifecycle["regular"]["all"]; c == nil || c.Products != 32 {
+		t.Errorf("lifecycle curve: %+v", summary.Lifecycle)
 	}
 	if col := summary.Kinds["collector"]; col.Proposed || !strings.Contains(col.Note, "only 0 products") {
 		t.Errorf("collector with no data: %+v", col)
@@ -505,14 +511,14 @@ func TestLoadFloorRules_ProvenSignalsFromLastRun(t *testing.T) {
 	if _, err := pool.Exec(ctx, `TRUNCATE floor_rules, backtest_runs`); err != nil {
 		t.Fatal(err)
 	}
-	_ = db.RecordBacktest(ctx, pool, []byte(`{"version":2}`))
+	_ = db.RecordBacktest(ctx, pool, []byte(`{"version":3}`))
 	if err := LoadFloorRules(ctx, pool); err != nil {
 		t.Fatal(err)
 	}
 	if !isProven("Play Booster", "climbing") || isProven("Play Booster", "floor") {
 		t.Errorf("defaults: %v", provenSignals())
 	}
-	_ = db.RecordBacktest(ctx, pool, []byte(`{"version":2,"signals":{"regular":{"floor":{"buy":true,"proven":true},"climbing":{"buy":true}}}}`))
+	_ = db.RecordBacktest(ctx, pool, []byte(`{"version":3,"signals":{"regular":{"floor":{"buy":true,"proven":true},"climbing":{"buy":true}}}}`))
 	if err := LoadFloorRules(ctx, pool); err != nil {
 		t.Fatal(err)
 	}

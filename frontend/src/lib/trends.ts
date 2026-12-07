@@ -15,6 +15,8 @@ export interface Trend {
   /** Change over the past year (absent without a year of history). */
   change365?: number;
   releasePrice: number;
+  /** First price day the release price comes from (later than release when our history starts late). */
+  releasePriceDay?: string;
   dropFromRelease: number;
   band: number | null;
   /** The 7-day median price broke below its previous low (prevLow). */
@@ -55,6 +57,8 @@ export interface TrendRow {
   marketPrice: number | null;
   /** Why the price looks wrong (box and pack prices disagree); no alerts or colours then. */
   priceDoubt?: string;
+  /** A booster box; packsPerBox is its verified pack count, absent until verified. */
+  box?: boolean;
   packsPerBox?: number;
   trend: Trend | null;
   watch: Watch | null;
@@ -64,6 +68,8 @@ export interface TrendRow {
   ev?: { value: number; change?: number; day: string };
   /** Packs of this set and kind in the collection (loose packs for a box row). */
   stock?: number;
+  /** Where it is in the usual life of a set's price (see api lifecycle.go). */
+  lifecycle?: RowLifecycle;
 }
 
 export interface FloorRule {
@@ -202,20 +208,22 @@ export interface PricePoint { day: string; price: number }
 export const SIGNALS: Record<Signal, { label: string; icon: string; hint: string }> = {
   floor:    { label: 'Possible floor', icon: '◆', hint: 'Fell a lot since release, then held steady near its low' },
   climbing: { label: 'Climbing',       icon: '↗', hint: "Up 25%+ over the past year and not falling: waiting has rarely paid off" },
-  falling:  { label: 'Falling',        icon: '↓', hint: 'Still dropping' },
-  rising:   { label: 'Rising',         icon: '↑', hint: 'Climbing' },
+  falling:  { label: 'Falling',        icon: '↓', hint: 'Down 5%+ over the last 30 days' },
+  rising:   { label: 'Rising',         icon: '↑', hint: 'Up 5%+ over the last 30 days' },
   stable:   { label: 'Stable',         icon: '–', hint: 'Not moving much' },
   new:      { label: 'New',            icon: '★', hint: 'Just released: hype prices' },
   preorder: { label: 'Preorder',       icon: '…', hint: 'Not released yet' },
 };
 
-export const isBox = (r: TrendRow) => (r.packsPerBox ?? 0) > 0;
+export const isBox = (r: TrendRow) => r.box === true || (r.packsPerBox ?? 0) > 0;
 
-/** Price per pack: a box's price split over its packs, or the pack's price. */
+/** Price per pack: a box's price split over its verified pack count, or the
+ *  pack's price; null for a box whose count isn't verified (never guessed). */
 export function perPack(r: TrendRow): number | null {
   const price = r.trend?.current ?? r.marketPrice;
   if (price == null) return null;
-  return isBox(r) ? price / r.packsPerBox! : price;
+  if (!isBox(r)) return price;
+  return r.packsPerBox ? price / r.packsPerBox : null;
 }
 
 export const money = (n: number | null | undefined) => (n == null ? '—' : `$${n.toFixed(2)}`);
@@ -301,7 +309,8 @@ export function alertText(r: TrendRow, reason: AlertReason): string {
   }
   const t = r.trend!;
   if (reason === 'floor') return `possible floor at ${money(t.current)}, ${pct(-t.dropFromRelease)} since release`;
-  if (reason === 'climbing' || reason === 'rising') return `${money(t.current)}, still rising: waiting rarely pays`;
+  if (reason === 'climbing') return `${money(t.current)}, ${t.change365 != null ? `${pct(t.change365)} in a year and ` : ''}not falling: waiting rarely pays`;
+  if (reason === 'rising') return `${money(t.current)}, ${t.change30 != null ? `${pct(t.change30)} over 30 days: ` : 'rising: '}waiting rarely pays`;
   if (reason === 'dip') return `${money(t.current)}, ${Math.round(-(t.vsUsual ?? 0) * 100)}% under its usual ${money(t.usual)}`;
   if (reason === 'new_low') return `new low at ${money(t.current)}, below its previous low of ${money(t.prevLow)}`;
   return `${pct(-t.dropFromRelease)} since release, past your ${pct(-(r.watch?.dropAlert ?? 0))} alert`;
@@ -370,7 +379,79 @@ export function evText(r: TrendRow): { value: string; change: string | null } | 
  *  worth: great (20%+ under) · good (1–20% under) · even (anything else).
  *  Sealed packs usually cost more than their sellable cards, so being over
  *  isn't a warning, just the usual: only under is called out. */
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** When our price history starts more than 2 weeks after release, the
+ *  "since release" change is only since then: say from when, and why. */
+export function lateStart(t: Trend, releasedAt: string | undefined): { since: string; title: string } | null {
+  if (!t.releasePriceDay || !releasedAt) return null;
+  const days = (Date.parse(t.releasePriceDay.slice(0, 10)) - Date.parse(releasedAt)) / 86_400_000;
+  if (!(days > 14)) return null;
+  const [y, m] = t.releasePriceDay.slice(0, 7).split('-');
+  const since = `since ${MONTHS[Number(m) - 1]} ${y}`;
+  const gap = days < 61 ? `${Math.round(days / 7)} weeks` : `${Math.round(days / 30.44)} months`;
+  return {
+    since,
+    title: `Our price history starts ${t.releasePriceDay.slice(0, 10)}, ${gap} after release: this is the change since then, not since release.`,
+  };
+}
+
 export type ValueTone = 'great' | 'good' | 'even';
+
+/** The usual price at one age, as a multiple of the release price: median and middle half. */
+export interface LifecyclePoint { median: number; lo: number; hi: number; n: number }
+
+export interface RowLifecycle {
+  month: number;
+  /** Before the months products usually bottom out, in them, or after. */
+  stage: 'falling' | 'bottom' | 'past';
+  typical?: LifecyclePoint;
+  /** This product's price over its release price; absent when its history doesn't start at release. */
+  ratio?: number;
+  bottomFrom: number; bottomTo: number;
+  fromYear: number; toYear: number;
+  /** How products at this stage moved over the next 3 months: median change and share that rose. */
+  ahead?: { change: number; up: number; n: number };
+}
+
+export const STAGE_LABEL: Record<RowLifecycle['stage'], string> = {
+  falling: 'before the usual bottom', bottom: 'usual bottom months', past: 'past the usual bottom',
+};
+
+const times = (n: number) => `${n.toFixed(2)}×`;
+
+/** The Lifecycle cell: stage, how this price compares with the usual one at its age, and why.
+ *  Not coloured: being cheaper than most at its age hasn't meant a bargain (those rose less after). */
+export function lifecycleText(l: RowLifecycle, released: string | undefined): {
+  label: string; sub: string | null; title: string;
+} {
+  const label = `Month ${l.month} · ${STAGE_LABEL[l.stage]}`;
+  const year = released ? Number(released.slice(0, 4)) : null;
+  const span = `${l.fromYear}–${l.toYear} releases${year != null && year >= l.fromYear && year <= l.toYear ? ` other than ${year}` : ''}`;
+  let title = `Month ${l.month} since release. Products like this have usually hit their lowest price between months ` +
+    `${l.bottomFrom} and ${l.bottomTo} (the middle half of them).`;
+  if (l.ahead) {
+    const c = l.ahead.change;
+    title += ` Over the next 3 months, products at this stage moved ${c < 0 ? '−' : '+'}${Math.abs(c * 100).toFixed(1)}% ` +
+      `(median), rising ${Math.round(l.ahead.up * 100)}% of the time.`;
+  }
+  let sub: string | null = null;
+  if (l.typical) {
+    const t = l.typical;
+    title += ` At this age they usually sell at ${times(t.lo)}–${times(t.hi)} their release price (median ${times(t.median)}).`;
+    if (l.ratio != null) {
+      title += ` This one is at ${times(l.ratio)}.`;
+      sub = `${times(l.ratio)} release · usual ${times(t.median)}`;
+      if (l.ratio < t.lo) title += ' Cheaper than most at this age; in the past such packs went on to rise less, not more.';
+      if (l.ratio > t.hi) title += ' Pricier than most at this age; in the past such packs kept rising more.';
+    } else {
+      sub = `usual ${times(t.median)} release`;
+      title += " This one's price history doesn't start at release, so it can't be compared.";
+    }
+  }
+  title += ` From ${span}. Typical moves, not a forecast: sets vary a lot.`;
+  return { label, sub, title };
+}
 
 /** How a price compares with the lowest it's been in about 6 months: from
  *  green (at it) to red (60%+ over it). What it could have been had for
