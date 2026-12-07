@@ -66,6 +66,10 @@ input, select, textarea {
 .tone--great { color: var(--tone-great); font-weight: 600; }
 .tone--good { color: var(--tone-good); }
 .tone--even { color: var(--color-text); }
+/* Trends prices vs their 6-month low: the further over, the hotter. */
+.tone--high { color: var(--tone-high); }
+.tone--higher { color: var(--tone-higher); }
+.tone--highest { color: var(--color-danger); font-weight: 600; }
 
 /* Long tables: the wrapper scrolls (both ways) within one screen below the
    nav bar, so the header row stays in view all the way down. */

@@ -279,7 +279,7 @@ func TestNewLow_MinimumHistory(t *testing.T) {
 // A drop alert fires exactly at its threshold.
 func TestAlertsFor_DropAtThreshold(t *testing.T) {
 	drop := 0.3
-	alerts := alertsFor(&Trend{DropFromRelease: 0.3}, &db.Watch{DropAlert: &drop}, 0)
+	alerts := alertsFor(&Trend{DropFromRelease: 0.3}, &db.Watch{DropAlert: &drop}, 0, "Play Booster")
 	if !slices.Contains(alerts, AlertDrop) {
 		t.Errorf("at the threshold: %v", alerts)
 	}
@@ -312,25 +312,26 @@ func TestTrendsList_YearsRange(t *testing.T) {
 }
 
 func TestAlertsFor(t *testing.T) {
+	proveAll(t)
 	drop := 0.3
 	floor := &Trend{Signal: SignalFloor, DropFromRelease: 0.35}
-	if got := alertsFor(floor, &db.Watch{DropAlert: &drop}, 0); strings.Join(got, ",") != "floor,drop" {
+	if got := alertsFor(floor, &db.Watch{DropAlert: &drop}, 0, "Play Booster"); strings.Join(got, ",") != "floor,drop" {
 		t.Errorf("both: %v", got)
 	}
-	if got := alertsFor(&Trend{Signal: SignalFalling, DropFromRelease: 0.1}, &db.Watch{DropAlert: &drop}, 0); len(got) != 0 {
+	if got := alertsFor(&Trend{Signal: SignalFalling, DropFromRelease: 0.1}, &db.Watch{DropAlert: &drop}, 0, "Play Booster"); len(got) != 0 {
 		t.Errorf("none: %v", got)
 	}
-	if got := alertsFor(floor, nil, 0); len(got) != 0 {
+	if got := alertsFor(floor, nil, 0, "Play Booster"); len(got) != 0 {
 		t.Errorf("unwatched: %v", got)
 	}
-	if got := alertsFor(nil, &db.Watch{}, 0); len(got) != 0 {
+	if got := alertsFor(nil, &db.Watch{}, 0, "Play Booster"); len(got) != 0 {
 		t.Errorf("no trend: %v", got)
 	}
 	// 20+ packs in the collection mute the alerts; 19 don't.
-	if got := alertsFor(floor, &db.Watch{DropAlert: &drop}, 19); len(got) != 2 {
+	if got := alertsFor(floor, &db.Watch{DropAlert: &drop}, 19, "Play Booster"); len(got) != 2 {
 		t.Errorf("19 in stock: %v", got)
 	}
-	if got := alertsFor(floor, &db.Watch{DropAlert: &drop}, 20); len(got) != 0 {
+	if got := alertsFor(floor, &db.Watch{DropAlert: &drop}, 20, "Play Booster"); len(got) != 0 {
 		t.Errorf("20 in stock should mute: %v", got)
 	}
 }
@@ -866,6 +867,7 @@ func TestLoadFloorRules_ReplacesDefaultsSeededWithoutMetrics(t *testing.T) {
 }
 
 func TestNewLow(t *testing.T) {
+	proveAll(t)
 	rel := day("2025-01-01")
 	today := day("2026-01-01")
 	// Settled around $6 for months, then broke clearly lower in the last week.
@@ -874,7 +876,7 @@ func TestNewLow(t *testing.T) {
 	if !tr.NewLow || math.Abs(tr.PrevLow-6) > 1e-9 {
 		t.Errorf("break below $6: newLow=%v prev=%v", tr.NewLow, tr.PrevLow)
 	}
-	if got := alertsFor(tr, &db.Watch{}, 0); !slices.Contains(got, AlertNewLow) {
+	if got := alertsFor(tr, &db.Watch{}, 0, "Play Booster"); !slices.Contains(got, AlertNewLow) {
 		t.Errorf("alerts: %v", got)
 	}
 	// One cheap sale isn't a new low: the weekly average barely moves.
@@ -894,6 +896,7 @@ func TestNewLow(t *testing.T) {
 }
 
 func TestDipBelowUsual(t *testing.T) {
+	proveAll(t)
 	rel := day("2020-01-01")
 	// Steady at $10 for years, then the last week at $8: 20% under usual.
 	prices := append(repeat(10, 1000), repeat(8, 10)...)
@@ -903,7 +906,7 @@ func TestDipBelowUsual(t *testing.T) {
 	if !tr.Dip || tr.Usual == nil || *tr.Usual != 10 || math.Abs(*tr.VsUsual+0.2) > 1e-9 {
 		t.Fatalf("dip: %v usual %v vs %v", tr.Dip, tr.Usual, tr.VsUsual)
 	}
-	if got := alertsFor(tr, &db.Watch{}, 0); !slices.Contains(got, AlertDip) {
+	if got := alertsFor(tr, &db.Watch{}, 0, "Play Booster"); !slices.Contains(got, AlertDip) {
 		t.Errorf("alerts: %v", got)
 	}
 	// 10% under: noted, not a dip.
@@ -1005,5 +1008,22 @@ func TestRows_DoubtfulPricesRaiseNoAlerts(t *testing.T) {
 	rows, err := NewTrendsHandler(pool).rows(ctx, c, c.products[:1], watches, time.Time{}, day("2024-01-01"))
 	if err != nil || len(rows) != 1 || len(rows[0].Alerts) != 0 || rows[0].PriceDoubt == "" {
 		t.Errorf("rows: %+v %v", rows, err)
+	}
+}
+
+// The recent low looks back about 6 months only: an old low from years ago
+// doesn't make every older pack look expensive.
+func TestSummarize_RecentLow(t *testing.T) {
+	rel := day("2024-01-01")
+	prices := append(append(append(repeat(5, 150), repeat(10, 200)...), repeat(8, 50)...), repeat(12, 20)...)
+	pts := series("2024-01-01", prices...)
+	tr := summarize(pts, &rel, pts[len(pts)-1].Day, defaultFloorRules["regular"])
+	if tr.Low != 5 || tr.RecentLow != 8 || math.Abs(tr.AboveRecentLow-0.5) > 1e-9 {
+		t.Errorf("low %v, recent low %v, above it %v", tr.Low, tr.RecentLow, tr.AboveRecentLow)
+	}
+	// At its recent low: 0 above.
+	flat := series("2024-01-01", repeat(7, 30)...)
+	if tr := summarize(flat, &rel, flat[29].Day, defaultFloorRules["regular"]); tr.RecentLow != 7 || tr.AboveRecentLow != 0 {
+		t.Errorf("flat: %+v", tr)
 	}
 }

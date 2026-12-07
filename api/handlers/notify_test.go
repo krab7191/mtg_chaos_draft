@@ -58,6 +58,7 @@ func seedFloor(t *testing.T, ctx context.Context, price float64) {
 }
 
 func TestNotifyAlerts_SendsOncePerAlertAndAgainAfterItClears(t *testing.T) {
+	proveAll(t)
 	ctx := trendsDB(t)
 	pool := testhelper.Pool(t)
 	ntfy := newFakeNtfy(t)
@@ -111,6 +112,7 @@ func TestNotifyAlerts_SendsOncePerAlertAndAgainAfterItClears(t *testing.T) {
 }
 
 func TestNotifyAlerts_SingleAlertGetsItsOwnMessage(t *testing.T) {
+	proveAll(t)
 	ctx := trendsDB(t)
 	pool := testhelper.Pool(t)
 	ntfy := newFakeNtfy(t)
@@ -128,6 +130,7 @@ func TestNotifyAlerts_SingleAlertGetsItsOwnMessage(t *testing.T) {
 }
 
 func TestNotifyAlerts_MutedWithPlentyInStock(t *testing.T) {
+	proveAll(t)
 	ctx := trendsDB(t)
 	pool := testhelper.Pool(t)
 	ntfy := newFakeNtfy(t)
@@ -162,6 +165,7 @@ func TestNotifyAlerts_MutedWithPlentyInStock(t *testing.T) {
 }
 
 func TestWatching_MarksExistingAlertsSeen(t *testing.T) {
+	proveAll(t)
 	ctx := trendsDB(t)
 	pool := testhelper.Pool(t)
 	ntfy := newFakeNtfy(t)
@@ -200,6 +204,7 @@ func TestWatching_MarksExistingAlertsSeen(t *testing.T) {
 }
 
 func TestNotifyAlerts_RetriesFailedSends(t *testing.T) {
+	proveAll(t)
 	ctx := trendsDB(t)
 	pool := testhelper.Pool(t)
 	ntfy := newFakeNtfy(t)
@@ -295,6 +300,9 @@ func TestAlertMessages(t *testing.T) {
 	a := watchedAlert{product: p, trend: tr, watch: db.Watch{DropAlert: &drop}, deal: deal}
 	noDeal := a
 	noDeal.deal = nil
+	year, month := 0.3, 0.06
+	climbing := a
+	climbing.trend = &Trend{Current: 108, Change365: &year, Change30: &month}
 	for _, tc := range []struct {
 		a                 watchedAlert
 		reason            string
@@ -312,6 +320,15 @@ func TestAlertMessages(t *testing.T) {
 		{a, AlertDeal, "Deal: Bloomburrow Play Booster Box",
 			"$90.00 + shipping & tax at S, 20% under TCG market ($112.50). u",
 			"$ Bloomburrow Play Booster Box: $90.00 + shipping & tax at S, 20% under market"},
+		{climbing, AlertClimbing, "Rising: Bloomburrow Play Booster Box",
+			"$108.00 ($3.00/pack), up 30% in a year and not falling. Prices like this have tended to keep rising: if you want it, waiting rarely pays.",
+			"↗ Bloomburrow Play Booster Box: $108.00, still rising: waiting rarely pays"},
+		{climbing, AlertRising, "Rising: Bloomburrow Play Booster Box",
+			"$108.00 ($3.00/pack), up 6% over 30 days. Prices like this have tended to keep rising: if you want it, waiting rarely pays.",
+			"↗ Bloomburrow Play Booster Box: $108.00, still rising: waiting rarely pays"},
+		{a, AlertClimbing, "Rising: Bloomburrow Play Booster Box",
+			"$108.00 ($3.00/pack), still rising. Prices like this have tended to keep rising: if you want it, waiting rarely pays.",
+			"↗ Bloomburrow Play Booster Box: $108.00, still rising: waiting rarely pays"},
 		{noDeal, AlertDeal, "Possible floor: Bloomburrow Play Booster Box",
 			"$108.00 ($3.00/pack), -40% since release. Steady near its low ($100.00) for 14 days.",
 			"◆ Bloomburrow Play Booster Box: possible floor at $108.00, -40% since release"},
@@ -346,6 +363,7 @@ func TestSendNotification_Status(t *testing.T) {
 
 // Every watched product's alerts are remembered, not just the first one's.
 func TestNotifyAlerts_RemembersEveryProduct(t *testing.T) {
+	proveAll(t)
 	ctx := trendsDB(t)
 	pool := testhelper.Pool(t)
 	newFakeNtfy(t)

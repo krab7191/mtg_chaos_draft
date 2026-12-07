@@ -320,6 +320,57 @@ describe('Trends price dates and backtest results', () => {
   it('says when there are no backtest results yet', async () => {
     const { container } = await mount([row(1)]);
     expect(text(container.querySelector('.explain'))).toContain('No backtest results on this server yet.');
+    expect(text(container.querySelector('.explain'))).toContain('climbing proved itself for every product, rising for Collector products');
     expect(container.querySelector('.asof')).toBeNull();
+  });
+
+  it("fades buy signals without a proven edge, doesn't alert on them, and shows every signal's record", async () => {
+    const rec = (over: object) => ({ onsets: 105, products: 56, hit5: 0.52, typicalHit5: 0.52, saved: 0.091, typicalSaved: 0.078, buy: true, proven: false, ...over });
+    const watch = (id: number) => ({ mtgstocksId: id, dropAlert: null });
+    const { container } = await mount([
+      row(1, { trend: trend({ signal: 'floor' }), watch: watch(1), stock: 25 }),
+      row(2, { trend: trend({ signal: 'climbing', change365: 0.3 }), watch: watch(2), stock: 25 }),
+      row(3, { trend: trend({ signal: 'stable' }) }),
+    ], {
+      proven: { regular: ['climbing'], collector: ['climbing', 'rising'] },
+      lastBacktest: '2026-12-06T00:00:00Z',
+      lastBacktestSummary: { ranAt: '2026-12-06T00:00:00Z', kinds: {}, signals: { regular: {
+        climbing: rec({ hit5: 0.68, typicalHit5: 0.63, saved: 0.053, typicalSaved: 0.058, proven: true, onsets: 333, products: 119 }),
+        floor: rec({}),
+        new: rec({ buy: false, hit5: 0.02, typicalHit5: 0.12 }),
+      } } },
+    });
+    expect(container.querySelector('#trend-1 .signal')?.classList.contains('signal--unproven')).toBe(true);
+    expect(container.querySelector('#trend-1 .signal')?.getAttribute('title')).toContain('No proven edge');
+    expect(container.querySelector('#trend-2 .signal')?.classList.contains('signal--unproven')).toBe(false);
+    expect(container.querySelector('#trend-3 .signal')?.classList.contains('signal--unproven')).toBe(false);
+    // Muted by stock only where it would otherwise alert: the proven climb.
+    expect(text(container.querySelector('#trend-1'))).not.toContain('alert muted');
+    expect(text(container.querySelector('#trend-2'))).toContain('alert muted · you own 25');
+    const table = container.querySelector('.explain table.records');
+    expect(text(table?.querySelector('caption'))).toContain('when the signal appeared');
+    const rows = Array.from(table?.querySelectorAll('tbody tr') ?? []).map(r => Array.from(r.querySelectorAll('td')).map(text));
+    expect(rows).toEqual([
+      ['↗ Climbing', '68%', '63%', '5%', '6%', '333× on 119', 'Proven: alerts'],
+      ['◆ Possible floor', '52%', '52%', '9%', '8%', '105× on 56', 'No proven edge: no alerts'],
+      ['★ New', '2%', '12%', '9%', '8%', '105× on 56', 'Buying then was worse than usual'],
+    ]);
+    expect(table?.querySelector('tbody tr')?.classList.contains('proven')).toBe(true);
+    expect(container.querySelectorAll('.explain table.records')).toHaveLength(1); // no collector records
+  });
+
+  it('colours prices by their 6-month low, and leaves new releases plain', async () => {
+    const { container } = await mount([
+      row(1, { trend: trend({ current: 150, aboveRecentLow: 0.7, recentLow: 88 }) }),
+      row(2, { trend: trend({ aboveRecentLow: 0 }) }),
+      row(3, { trend: trend({ signal: 'new', aboveRecentLow: 0.7 }) }),
+    ]);
+    const price = container.querySelector('#trend-1 .price');
+    expect(price?.classList.contains('tone--highest')).toBe(true);
+    expect(text(price)).toBe('$150.00');
+    expect(price?.getAttribute('title')).toBe('70% above its lowest of the last 6 months ($88.00, 7-day median)');
+    expect(container.querySelector('#trend-2 .price')?.classList.contains('tone--great')).toBe(true);
+    expect(container.querySelector('#trend-3 .price')).toBeNull();
+    expect(text(container.querySelector('.explain'))).toContain('Price colour: how the price compares with its lowest of the last 6 months');
   });
 });

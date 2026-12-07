@@ -8,6 +8,9 @@ export interface Trend {
   low: number;
   lowDay: string;
   aboveLow: number;
+  /** Lowest 7-day median of about the last 6 months, and how far the price is above it. */
+  recentLow?: number;
+  aboveRecentLow?: number;
   change30: number | null;
   /** Change over the past year (absent without a year of history). */
   change365?: number;
@@ -33,7 +36,7 @@ export interface Trend {
 
 export interface Watch { mtgstocksId: number; dropAlert: number | null }
 
-export type AlertReason = 'floor' | 'drop' | 'new_low' | 'deal' | 'dip';
+export type AlertReason = 'floor' | 'climbing' | 'rising' | 'drop' | 'new_low' | 'deal' | 'dip';
 
 /** The best store listing well under market (see lib/deals). */
 export interface RowDeal {
@@ -120,7 +123,11 @@ export interface BacktestKind {
   note?: string;
 }
 
-export interface BacktestSummary { ranAt: string; kinds: Record<string, BacktestKind> }
+export interface BacktestSummary {
+  ranAt: string; kinds: Record<string, BacktestKind>;
+  /** By kind: every signal's track record. */
+  signals?: Record<string, Record<string, SignalRecord>>;
+}
 
 /** A backtest's findings in words, regular first: what floor alerts did on
  *  sets they weren't tuned on, against simply waiting. */
@@ -146,8 +153,38 @@ export function backtestFindings(s: BacktestSummary): string[] {
     });
 }
 
+/** How buying when a signal appeared went, against a typical day for products that age (see api signals.go). */
+export interface SignalRecord {
+  onsets: number; products: number;
+  /** Share of appearances within 5% of the next 6 months' lowest price, and the same on a typical day. */
+  hit5: number; typicalHit5: number;
+  /** How much cheaper it got within 6 months on average, and the same on a typical day. */
+  saved: number; typicalSaved: number;
+  buy: boolean; proven: boolean;
+}
+
+/** Signal names for people, in table order. */
+export const SIGNAL_RECORD_NAMES: [string, string][] = [
+  ['climbing', '↗ Climbing'], ['rising', '↑ Rising'], ['floor', '◆ Possible floor'], ['dip', '▽ Below usual'],
+  ['new_low', '▼ New low'], ['stable', '– Stable'], ['falling', '↓ Falling'], ['new', '★ New'],
+];
+
+/** A kind's signal records as table rows: name, record, verdict. */
+export function signalTable(records: Record<string, SignalRecord> | undefined): { name: string; r: SignalRecord; verdict: string }[] {
+  if (!records) return [];
+  return SIGNAL_RECORD_NAMES.filter(([k]) => records[k]).map(([k, name]) => {
+    const r = records[k];
+    const verdict = r.buy
+      ? (r.proven ? 'Proven: alerts' : 'No proven edge: no alerts')
+      : (r.hit5 < r.typicalHit5 ? 'Buying then was worse than usual' : 'Describes the price, not a buy signal');
+    return { name, r, verdict };
+  });
+}
+
 export interface TrendsResponse {
   products: TrendRow[];
+  /** By kind (regular, collector): the buy signals that proved themselves and may alert. */
+  proven?: Record<string, string[]>;
   /** Floor rules the quarterly backtest suggests, awaiting a decision. */
   proposals?: RuleProposal[];
   lastBacktest?: string | null;
@@ -264,6 +301,7 @@ export function alertText(r: TrendRow, reason: AlertReason): string {
   }
   const t = r.trend!;
   if (reason === 'floor') return `possible floor at ${money(t.current)}, ${pct(-t.dropFromRelease)} since release`;
+  if (reason === 'climbing' || reason === 'rising') return `${money(t.current)}, still rising: waiting rarely pays`;
   if (reason === 'dip') return `${money(t.current)}, ${Math.round(-(t.vsUsual ?? 0) * 100)}% under its usual ${money(t.usual)}`;
   if (reason === 'new_low') return `new low at ${money(t.current)}, below its previous low of ${money(t.prevLow)}`;
   return `${pct(-t.dropFromRelease)} since release, past your ${pct(-(r.watch?.dropAlert ?? 0))} alert`;
@@ -272,22 +310,38 @@ export function alertText(r: TrendRow, reason: AlertReason): string {
 /** With this many packs in the collection, alerts are muted (mirrors the API). */
 export const MUTE_AT_STOCK = 20;
 
+/** Buy signals and alerts, each raising an alert only once the backtest
+ *  proved it (buying when it appeared beat a typical day for products that age). */
+export const BUY_SIGNALS = ['floor', 'climbing', 'rising', 'dip', 'new_low'];
+
+/** The proven buy signals for a row's kind (regular or Collector). */
+export function provenFor(r: Pick<TrendRow, 'productType'>, proven: Record<string, string[]> | undefined): string[] {
+  return proven?.[r.productType.toLowerCase().includes('collector') ? 'collector' : 'regular'] ?? [];
+}
+
 /** Why a watched product needs attention right now (mirrors the API's rule). */
-export function alertsFor(t: Trend | null, w: Watch | null, stock = 0, deal: RowDeal | null = null): AlertReason[] {
+export function alertsFor(t: Trend | null, w: Watch | null, stock = 0, deal: RowDeal | null = null, proven: string[] = []): AlertReason[] {
   if (!w || stock >= MUTE_AT_STOCK) return [];
+  const signal = t && (t.signal === 'floor' || t.signal === 'climbing' || t.signal === 'rising') && proven.includes(t.signal) ? t.signal : null;
   return [
-    ...(t?.signal === 'floor' ? ['floor' as const] : []),
+    ...(signal ? [signal] : []),
     ...(t && w.dropAlert != null && t.dropFromRelease >= w.dropAlert ? ['drop' as const] : []),
-    ...(t?.newLow ? ['new_low' as const] : []),
-    ...(t?.dip ? ['dip' as const] : []),
+    ...(t?.newLow && proven.includes('new_low') ? ['new_low' as const] : []),
+    ...(t?.dip && proven.includes('dip') ? ['dip' as const] : []),
     ...(deal ? ['deal' as const] : []),
   ];
 }
 
 /** Packs in stock when that is what silences a watched product's alerts; null otherwise. */
-export function mutedStock(r: TrendRow): number | null {
+export function mutedStock(r: TrendRow, proven: string[] = []): number | null {
   const n = r.stock ?? 0;
-  return n >= MUTE_AT_STOCK && alertsFor(r.trend, r.watch, 0, r.deal ?? null).length > 0 ? n : null;
+  return n >= MUTE_AT_STOCK && alertsFor(r.trend, r.watch, 0, r.deal ?? null, proven).length > 0 ? n : null;
+}
+
+/** Whether a row's signal is a buy signal without a proven edge. */
+export function unprovenSignal(r: TrendRow, proven: string[]): boolean {
+  const s = r.trend?.signal;
+  return s != null && BUY_SIGNALS.includes(s) && !proven.includes(s);
 }
 
 /** Feedback right after starting to watch: would it alert now, and why? */
@@ -317,6 +371,26 @@ export function evText(r: TrendRow): { value: string; change: string | null } | 
  *  Sealed packs usually cost more than their sellable cards, so being over
  *  isn't a warning, just the usual: only under is called out. */
 export type ValueTone = 'great' | 'good' | 'even';
+
+/** How a price compares with the lowest it's been in about 6 months: from
+ *  green (at it) to red (60%+ over it). What it could have been had for
+ *  lately, not a forecast. */
+export type PriceTone = ValueTone | 'high' | 'higher' | 'highest';
+export const PRICE_TONES: [number, PriceTone][] = [[0.03, 'great'], [0.1, 'good'], [0.2, 'even'], [0.35, 'high'], [0.6, 'higher']];
+
+/** A row's price colour, or null before release, while new, or without the measure. */
+export function priceTone(t: Trend | null): PriceTone | null {
+  if (!t || t.aboveRecentLow == null || t.signal === 'preorder' || t.signal === 'new') return null;
+  return PRICE_TONES.find(([max]) => t.aboveRecentLow! <= max)?.[1] ?? 'highest';
+}
+
+/** The price colour's reason, for its tooltip. */
+export function priceToneText(t: Trend): string {
+  const over = t.aboveRecentLow ?? 0;
+  return over < 0.005
+    ? 'At its lowest of the last 6 months (7-day median)'
+    : `${Math.round(over * 100)}% above its lowest of the last 6 months (${money(t.recentLow)}, 7-day median)`;
+}
 
 export function valueTone(price: number | null | undefined, contents: number | null | undefined): ValueTone | null {
   if (price == null || contents == null || contents <= 0) return null;

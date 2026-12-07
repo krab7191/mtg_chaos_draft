@@ -37,7 +37,10 @@ const (
 	btMinCoverage  = 0.40 // a rule must fire on at least this share of products
 	btMargin       = 0.03 // a proposal must beat the current score by this
 	btBaselineDay  = 90   // the plain alternative: buy this many days after release
-	backtestEvery  = 90 * 24 * time.Hour
+	// backtestVersion: bumped when a run starts recording something new, so
+	// the next check runs it again instead of waiting a quarter.
+	backtestVersion = 2
+	backtestEvery   = 90 * 24 * time.Hour
 )
 
 var btGrid = func() []FloorRule {
@@ -150,6 +153,15 @@ func LoadFloorRules(ctx context.Context, pool *pgxpool.Pool) error {
 			}
 			setRule(kind, r)
 		}
+	}
+	// The last backtest's signal records decide which buy signals may alert.
+	_, raw, err := db.LastBacktest(ctx, pool)
+	if err != nil {
+		return err
+	}
+	var last BacktestSummary
+	if json.Unmarshal(raw, &last) == nil {
+		setProven(last.Signals)
 	}
 	return nil
 }
@@ -408,8 +420,11 @@ type BacktestKind struct {
 
 // BacktestSummary is what one run found.
 type BacktestSummary struct {
-	RanAt time.Time               `json:"ranAt"`
-	Kinds map[string]BacktestKind `json:"kinds"`
+	RanAt   time.Time               `json:"ranAt"`
+	Version int                     `json:"version"`
+	Kinds   map[string]BacktestKind `json:"kinds"`
+	// Signals: every signal's track record by kind (see signals.go).
+	Signals map[string]map[string]SignalRecord `json:"signals,omitempty"`
 }
 
 // RunBacktest re-tunes the floor rules on the stored price history and
@@ -438,7 +453,22 @@ func RunBacktest(ctx context.Context, pool *pgxpool.Pool) (*BacktestSummary, err
 	}
 
 	windows := []int{14, 28}
-	summary := &BacktestSummary{RanAt: time.Now().UTC(), Kinds: map[string]BacktestKind{}}
+	summary := &BacktestSummary{RanAt: time.Now().UTC(), Version: backtestVersion, Kinds: map[string]BacktestKind{},
+		Signals: map[string]map[string]SignalRecord{}}
+	for kind, list := range byKind {
+		rule := ruleFor(list[0].ProductType)
+		var sps []sigProduct
+		for _, p := range list {
+			rel, _ := time.Parse("2006-01-02", p.ReleasedAt)
+			if pts := history[p.MTGStocksID]; len(pts) > 0 {
+				sps = append(sps, sigProduct{id: p.MTGStocksID, released: rel, points: pts, rule: rule})
+			}
+		}
+		if recs := signalRecords(sps); len(recs) > 0 {
+			summary.Signals[kind] = recs
+		}
+	}
+	setProven(summary.Signals)
 	var proposals []string
 	rules := activeRules()
 	for kind, current := range rules {
@@ -491,9 +521,16 @@ func RunBacktest(ctx context.Context, pool *pgxpool.Pool) (*BacktestSummary, err
 // MaybeRunBacktest runs the backtest when the last run is a quarter old (or
 // it never ran), once price history is fully backfilled.
 func MaybeRunBacktest(ctx context.Context, pool *pgxpool.Pool) error {
-	last, _, err := db.LastBacktest(ctx, pool)
-	if err != nil || time.Since(last) < backtestEvery {
+	last, raw, err := db.LastBacktest(ctx, pool)
+	if err != nil {
 		return err
+	}
+	var prev struct {
+		Version int `json:"version"`
+	}
+	_ = json.Unmarshal(raw, &prev)
+	if time.Since(last) < backtestEvery && prev.Version >= backtestVersion {
+		return nil
 	}
 	c, err := getCatalog()
 	if err != nil {

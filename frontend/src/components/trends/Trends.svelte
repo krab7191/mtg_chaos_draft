@@ -8,7 +8,7 @@
   import { toast } from '../../lib/toast.svelte';
   import { withinMax } from '../../lib/filters.svelte';
   import {
-    SIGNALS, dropAlertFrom, ruleKindName, backtestRows, backtestFindings, type BacktestSummary, pricesAsOf, staleNote, watchAllMessage, evText, contentsTone, filterRows, YEAR_OPTIONS, yearsLabel, windowFor, isBox, perPack, money, pct, age, alertText, alertsFor, watchFeedback, stockNote, describeRule, groupBySet, MUTE_AT_STOCK, mutedStock,
+    SIGNALS, dropAlertFrom, ruleKindName, backtestRows, backtestFindings, type BacktestSummary, pricesAsOf, staleNote, provenFor, unprovenSignal, signalTable, priceTone, priceToneText, watchAllMessage, evText, contentsTone, filterRows, YEAR_OPTIONS, yearsLabel, windowFor, isBox, perPack, money, pct, age, alertText, alertsFor, watchFeedback, stockNote, describeRule, groupBySet, MUTE_AT_STOCK, mutedStock,
     type TrendRow, type TrendsResponse, type PricePoint, type KindFilter, type ShowFilter, type RuleProposal,
   } from '../../lib/trends';
 
@@ -90,7 +90,7 @@
     const hadAlert = r.alerts.length > 0;
     r.watch = watch ? { mtgstocksId: r.mtgstocksId, dropAlert } : null;
     // Recompute this row's alerts locally; the next load confirms them.
-    r.alerts = alertsFor(r.trend, r.watch, r.stock, r.deal);
+    r.alerts = alertsFor(r.trend, r.watch, r.stock, r.deal, provenFor(r, data?.proven));
     // Say right away whether it would alert: on a new watch, or when a
     // changed drop alert starts firing.
     if (watch && (!wasWatched || (!hadAlert && r.alerts.length > 0))) {
@@ -111,7 +111,7 @@
     if (!ok) return;
     for (const r of targets) {
       r.watch = watch ? { mtgstocksId: r.mtgstocksId, dropAlert: null } : null;
-      r.alerts = alertsFor(r.trend, r.watch, r.stock, r.deal);
+      r.alerts = alertsFor(r.trend, r.watch, r.stock, r.deal, provenFor(r, data?.proven));
     }
     const m = watchAllMessage(watch, targets.length, targets.filter(r => r.alerts.length > 0).length);
     toast.show(m.msg, m.type);
@@ -307,7 +307,7 @@
               <span class="sub">{r.releasedAt ? `${r.releasedAt} · ${age(r.releasedAt)}` : 'release date unknown'}</span>
             </td>
             <td class="num">
-              {money(t?.current ?? r.marketPrice)}
+              {#if priceTone(t)}<span class="price tone--{priceTone(t)}" title={priceToneText(t!)}>{money(t!.current)}</span>{:else}{money(t?.current ?? r.marketPrice)}{/if}
               {#if isBox(r)}<span class="sub">{money(perPack(r))} / pack · {r.packsPerBox} packs</span>{/if}
               {#if r.priceDoubt}<span class="doubt" title={r.priceDoubt}>⚠ prices disagree</span>{/if}
               {#if staleNote(r, asOf)}<span class="doubt" title="This product's price stopped updating">{staleNote(r, asOf)}</span>{/if}
@@ -328,10 +328,13 @@
             </td>
             <td>
               {#if s}
-                <span class="signal signal--{t!.signal}" title={s.hint}><span aria-hidden="true">{s.icon}</span> {s.label}</span>
+                {@const unproven = unprovenSignal(r, provenFor(r, data?.proven))}
+                <span class="signal signal--{t!.signal}" class:signal--unproven={unproven}
+                  title={unproven ? `${s.hint}. No proven edge: in the backtest, buying when this appeared did no better than a typical day for packs this age, so it doesn't alert` : s.hint}
+                ><span aria-hidden="true">{s.icon}</span> {s.label}</span>
                 {#if t!.signal === 'climbing' && t!.change365 != null}<span class="sub">{pct(t!.change365)} in a year</span>{/if}
-                {#if mutedStock(r) != null}
-                  <span class="sub" title="Alerts are muted once you have {MUTE_AT_STOCK}+ packs">alert muted · you own {mutedStock(r)}</span>
+                {#if mutedStock(r, provenFor(r, data?.proven)) != null}
+                  <span class="sub" title="Alerts are muted once you have {MUTE_AT_STOCK}+ packs">alert muted · you own {mutedStock(r, provenFor(r, data?.proven))}</span>
                 {/if}
               {:else}
                 <span class="muted">no history yet</span>
@@ -390,14 +393,50 @@
   <details class="explain">
     <summary>How the signals work</summary>
     <ul>
+      <li><strong>Only proven signals alert.</strong> The backtest replays every product's price history and notes
+        each time a signal appeared, then asks: how close was that day's price to the lowest price of the next
+        6 months? It compares that with a typical day for products the same age, because age alone moves prices a lot
+        (new sets fall for months, older ones drift up). A buy signal raises alerts only when it clearly beat a typical
+        day. The others still show, faded, because what they describe is true; it just hasn't been a better time to buy.
+        {#if data?.lastBacktestSummary?.signals}
+          {#each ['regular', 'collector'] as kind}
+            {#if signalTable(data.lastBacktestSummary.signals[kind]).length}
+              <table class="records">
+                <caption>{ruleKindName(kind)}: when the signal appeared</caption>
+                <thead><tr><th>Signal</th><th class="num">Within 5% of the 6-month low</th><th class="num">Typical day</th><th class="num">Still to save, avg</th><th class="num">Typical day</th><th class="num">Seen</th><th></th></tr></thead>
+                <tbody>
+                  {#each signalTable(data.lastBacktestSummary.signals[kind]) as row}
+                    <tr class:proven={row.r.proven}>
+                      <td>{row.name}</td>
+                      <td class="num">{Math.round(row.r.hit5 * 100)}%</td>
+                      <td class="num">{Math.round(row.r.typicalHit5 * 100)}%</td>
+                      <td class="num">{Math.round(row.r.saved * 100)}%</td>
+                      <td class="num">{Math.round(row.r.typicalSaved * 100)}%</td>
+                      <td class="num">{row.r.onsets}× on {row.r.products}</td>
+                      <td>{row.verdict}</td>
+                    </tr>
+                  {/each}
+                </tbody>
+              </table>
+            {/if}
+          {/each}
+        {:else}
+          Until the server's backtest has run, the results from 2019–2026 price histories apply: climbing proved
+          itself for every product, rising for Collector products; possible floors, dips and new lows didn't.
+        {/if}</li>
       <li><strong>◆ Possible floor</strong>, regular packs and boxes: {describeRule(th.floorRules.regular)}.</li>
       <li><strong>◆ Possible floor</strong>, Collector packs and boxes: {describeRule(th.floorRules.collector)}.
         Collector prices often don't drop much after release, so this rule doesn't require a drop.</li>
+      <li><strong>Price colour</strong>: how the price compares with its lowest of the last 6 months (7-day
+        median). <span class="tone--great">Green</span>: at it or within 3%; <span class="tone--good">light green</span>: within
+        10%; plain: within 20%; <span class="tone--high">yellow</span>: 20–35% over; <span class="tone--higher">orange</span>:
+        35–60%; <span class="tone--highest">red</span>: 60%+ over. It says what it could have been had for lately, not where
+        it's going: a climbing pack can be red and still get pricier. New releases aren't coloured.</li>
       <li>The price measures here (since release, the low, the {th.trendWindow}-day change and the floor rules) use
         7-day median prices, so one odd day can't set a low or move a change. The Price column is the latest day's.</li>
       <li>The floor rules are backtested on this server's price history: tuned for alerts that land within 5% of the
         eventual low, scored on release years the tuning didn't see, and compared with simply buying a while after
-        release. Watched products that hit a floor raise an alert.
+        release.
         {#if data?.lastBacktestSummary}
           <ul class="findings">
             {#each backtestFindings(data.lastBacktestSummary) as line}<li>{line}</li>{/each}
@@ -528,6 +567,12 @@
      and in view while the table scrolls sideways. */
   .detail__inner { position: sticky; left: 1rem; max-width: calc(100vw - 4.25rem); }
 
+  .signal--unproven { opacity: 0.55; }
+  .records { border-collapse: collapse; margin: 0.6rem 0; font-size: 0.78rem; }
+  .records caption { text-align: left; font-weight: 600; color: var(--color-text); padding-bottom: 0.25rem; }
+  .records th, .records td { padding: 0.2rem 0.6rem; border-bottom: 1px solid var(--color-border); text-align: left; }
+  .records .num { text-align: right; }
+  .records tr.proven td { color: var(--color-text); }
   .asof { font-size: 0.78rem; color: var(--color-text-muted); margin: 0.5rem 0; }
   .explain { margin-top: 1rem; font-size: 0.85rem; color: var(--color-text-muted); }
   .explain summary { cursor: pointer; }

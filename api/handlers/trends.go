@@ -214,7 +214,12 @@ type Trend struct {
 	PrevLow  float64   `json:"prevLow"`
 	LastDay  time.Time `json:"lastDay"`  // day of the latest price
 	AboveLow float64   `json:"aboveLow"` // fraction above the low
-	Change30 *float64  `json:"change30"` // fraction over trendWindow; nil without enough history
+	// RecentLow: the lowest 7-day median over the last recentLowDays (since
+	// release); AboveRecentLow how far the price is above it. What it could
+	// have been had for lately: the page colours prices by it.
+	RecentLow      float64  `json:"recentLow"`
+	AboveRecentLow float64  `json:"aboveRecentLow"`
+	Change30       *float64 `json:"change30"` // fraction over trendWindow; nil without enough history
 	// Change365 is the change over the past year; nil without a year of history.
 	Change365 *float64 `json:"change365,omitempty"`
 	// ReleasePrice is the first price on or after release; DropFromRelease
@@ -299,6 +304,9 @@ func priceOn(points []db.PricePoint, day time.Time) (float64, bool) {
 // for good, or move a change by several percent.
 const smoothDays = 7
 
+// recentLowDays: the window for RecentLow, about 6 months.
+const recentLowDays = 182
+
 // smooth returns each day's median price over the smoothDays ending that day.
 func smooth(points []db.PricePoint) []db.PricePoint {
 	out := make([]db.PricePoint, len(points))
@@ -357,6 +365,14 @@ func summarize(points []db.PricePoint, released *time.Time, today time.Time, rul
 		}
 	}
 	t.AboveLow = level/t.Low - 1
+	from := last.Day.AddDate(0, 0, -recentLowDays)
+	t.RecentLow = level
+	for _, p := range smSince {
+		if p.Day.After(from) && p.Price < t.RecentLow {
+			t.RecentLow = p.Price
+		}
+	}
+	t.AboveRecentLow = level/t.RecentLow - 1
 
 	if before, ok := priceOn(sm, last.Day.AddDate(0, 0, -trendWindow)); ok && before > 0 {
 		change := level/before - 1
@@ -558,21 +574,27 @@ const muteAtStock = 20
 
 // alertsFor lists why a watched product needs attention, given how many
 // packs of it the collection holds.
-func alertsFor(t *Trend, w *db.Watch, stock int) []string {
+// Buy signals (a floor, climbing, rising, a dip, a new low) alert only once
+// the backtest has shown that buying when they appear beats a typical day
+// for products that age (see signals.go).
+func alertsFor(t *Trend, w *db.Watch, stock int, productType string) []string {
 	alerts := []string{}
 	if t == nil || w == nil || stock >= muteAtStock {
 		return alerts
 	}
-	if t.Signal == SignalFloor {
-		alerts = append(alerts, AlertFloor)
+	switch t.Signal {
+	case SignalFloor, SignalClimbing, SignalRising:
+		if isProven(productType, string(t.Signal)) {
+			alerts = append(alerts, string(t.Signal))
+		}
 	}
 	if w.DropAlert != nil && t.DropFromRelease >= *w.DropAlert {
 		alerts = append(alerts, AlertDrop)
 	}
-	if t.NewLow {
+	if t.NewLow && isProven(productType, AlertNewLow) {
 		alerts = append(alerts, AlertNewLow)
 	}
-	if t.Dip {
+	if t.Dip && isProven(productType, AlertDip) {
 		alerts = append(alerts, AlertDip)
 	}
 	return alerts
@@ -585,6 +607,8 @@ type trendsResponse struct {
 	// LastBacktest is when the backtest last ran (null if never), and what it found.
 	LastBacktest        *time.Time      `json:"lastBacktest"`
 	LastBacktestSummary json.RawMessage `json:"lastBacktestSummary,omitempty"`
+	// Proven: by rule kind, the buy signals that may alert (see signals.go).
+	Proven map[string][]string `json:"proven"`
 	// Notifications says whether phone alerts (ntfy) are set up.
 	Notifications bool `json:"notifications"`
 	Backfilled    int  `json:"backfilled"`
@@ -660,7 +684,7 @@ func (h *TrendsHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	resp := trendsResponse{Products: rows, Tracked: len(all), Notifications: notificationsOn()}
+	resp := trendsResponse{Products: rows, Tracked: len(all), Notifications: notificationsOn(), Proven: provenSignals()}
 	for _, p := range all {
 		if done[p.MTGStocksID] {
 			resp.Backfilled++
@@ -726,7 +750,7 @@ func (h *TrendsHandler) rows(ctx context.Context, c *catalog, products []SearchR
 		if wt, ok := watches[p.MTGStocksID]; ok {
 			row.Watch = &wt
 		}
-		row.Alerts = alertsFor(row.Trend, row.Watch, row.Stock)
+		row.Alerts = alertsFor(row.Trend, row.Watch, row.Stock, p.ProductType)
 		row.Deal = deals[p.MTGStocksID]
 		row.Alerts = withDealAlert(row.Alerts, row.Watch, row.Deal, row.Stock)
 		if p.PriceDoubt != "" { // nothing is alerted on prices that don't add up

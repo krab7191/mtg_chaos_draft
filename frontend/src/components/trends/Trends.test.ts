@@ -20,8 +20,10 @@ const thresholds = { newSetDays: 45, trendWindow: 30, trendMove: 0.05, floorRule
   regular: { minAge: 150, drop: 0.1, window: 14, band: 0.12, near: 0.1 },
   collector: { minAge: 150, drop: 0, window: 14, band: 0.08, near: 0.2 },
 } };
+// Most tests are about alerts, not which signals proved themselves: all may alert.
+const allProven = { regular: ['floor', 'climbing', 'rising', 'dip', 'new_low'], collector: ['floor', 'climbing', 'rising', 'dip', 'new_low'] };
 const response = (products: TrendRow[], over: Partial<TrendsResponse> = {}): TrendsResponse =>
-  ({ products, notifications: false, backfilled: 10, tracked: 10, thresholds, ...over });
+  ({ products, notifications: false, backfilled: 10, tracked: 10, thresholds, proven: allProven, ...over });
 
 const ok = (body: unknown, status = 200) => ({ ok: true, status, json: async () => body, text: async () => '' });
 

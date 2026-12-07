@@ -21,6 +21,9 @@ func restoreRules(t *testing.T) {
 		for k, r := range defaultFloorRules {
 			setRule(k, r)
 		}
+		provenMu.Lock()
+		proven = cloneProven(defaultProven)
+		provenMu.Unlock()
 	})
 }
 
@@ -214,6 +217,9 @@ func TestRunBacktest_ProposesAClearlyBetterRule(t *testing.T) {
 	if reg.BaselineDay != btBaselineDay || reg.BaselineMetrics.Products != 32 {
 		t.Errorf("baseline: %+v", reg.BaselineMetrics)
 	}
+	if summary.Version != backtestVersion || len(summary.Signals["regular"]) == 0 || summary.Signals["regular"]["new"].Onsets != 32 {
+		t.Errorf("signal records: v%d %+v", summary.Version, summary.Signals)
+	}
 	if col := summary.Kinds["collector"]; col.Proposed || !strings.Contains(col.Note, "only 0 products") {
 		t.Errorf("collector with no data: %+v", col)
 	}
@@ -347,6 +353,17 @@ func TestMaybeRunBacktest(t *testing.T) {
 	if runs != 1 {
 		t.Errorf("want 1 run, got %d", runs)
 	}
+	// A recent run from older code (an earlier version) runs again at once.
+	if _, err := pool.Exec(ctx, `UPDATE backtest_runs SET summary = '{"version":1}'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := MaybeRunBacktest(ctx, pool); err != nil {
+		t.Fatal(err)
+	}
+	_ = pool.QueryRow(ctx, `SELECT count(*) FROM backtest_runs`).Scan(&runs)
+	if runs != 2 {
+		t.Errorf("an older version should run again: %d runs", runs)
+	}
 	if err := MaybeRunBacktest(ctx, closedPool(t)); err == nil {
 		t.Error("db down should be an error")
 	}
@@ -475,5 +492,31 @@ func TestBaselineMetrics(t *testing.T) {
 	}
 	if late := baselineMetrics([]btProduct{newBTProduct("2024", btBaselineDay+1, repeat(5, 100), nil)}); late.Products != 0 {
 		t.Errorf("history starting after the baseline day: %+v", late)
+	}
+}
+
+// On startup, the last backtest's signal records decide which buy signals
+// alert; a run without records leaves the defaults.
+func TestLoadFloorRules_ProvenSignalsFromLastRun(t *testing.T) {
+	restoreRules(t)
+	ctx := context.Background()
+	pool := testhelper.Pool(t)
+	testhelper.Truncate(t, pool, "floor_rules", "backtest_runs")
+	if _, err := pool.Exec(ctx, `TRUNCATE floor_rules, backtest_runs`); err != nil {
+		t.Fatal(err)
+	}
+	_ = db.RecordBacktest(ctx, pool, []byte(`{"version":2}`))
+	if err := LoadFloorRules(ctx, pool); err != nil {
+		t.Fatal(err)
+	}
+	if !isProven("Play Booster", "climbing") || isProven("Play Booster", "floor") {
+		t.Errorf("defaults: %v", provenSignals())
+	}
+	_ = db.RecordBacktest(ctx, pool, []byte(`{"version":2,"signals":{"regular":{"floor":{"buy":true,"proven":true},"climbing":{"buy":true}}}}`))
+	if err := LoadFloorRules(ctx, pool); err != nil {
+		t.Fatal(err)
+	}
+	if !isProven("Play Booster", "floor") || isProven("Play Booster", "climbing") || !isProven("Collector Booster", "rising") {
+		t.Errorf("from the last run: %v", provenSignals())
 	}
 }
