@@ -293,6 +293,17 @@ func kindKey(kind string, box bool) string {
 // packIndex finds the catalog pack a store title names.
 type packIndex struct {
 	sets []*setPacks
+	byID map[int]SearchResult // every product, for stores matched by id
+}
+
+// product is the tracked product a verified store id maps to.
+func (idx *packIndex) product(storeIDs map[int]int, storeID int) (SearchResult, bool) {
+	id, ok := storeIDs[storeID]
+	if !ok {
+		return SearchResult{}, false
+	}
+	p, ok := idx.byID[id]
+	return p, ok
 }
 
 func packKindOf(productType string) string {
@@ -355,7 +366,10 @@ func newPackIndex(products []SearchResult) *packIndex {
 			sps[0].keys = append(sps[0].keys, k)
 		}
 	}
-	idx := &packIndex{}
+	idx := &packIndex{byID: map[int]SearchResult{}}
+	for _, p := range products {
+		idx.byID[p.MTGStocksID] = p
+	}
 	for _, sp := range bySet {
 		idx.sets = append(idx.sets, sp)
 	}
@@ -446,6 +460,7 @@ const cardKingdomName = "Card Kingdom"
 var cardKingdomURL = "https://api.cardkingdom.com/api/sealed_pricelist"
 
 type ckItem struct {
+	ID          int    `json:"id"`
 	URL         string `json:"url"`
 	Name        string `json:"name"`
 	PriceRetail string `json:"price_retail"`
@@ -481,7 +496,7 @@ func fetchCardKingdom(ctx context.Context, idx *packIndex) ([]db.Offer, int, err
 	}
 	var out []db.Offer
 	for _, it := range data.Data {
-		pack, ok := idx.match(it.Name)
+		pack, ok := idx.product(verifiedCardKingdom, it.ID)
 		if !ok {
 			continue
 		}
@@ -614,12 +629,14 @@ func offersWithMarket(offers []db.Offer, products []SearchResult) []Deal {
 		if !ok || p.MarketPrice == nil || *p.MarketPrice <= 0 || p.NoSales || p.PriceDoubt != "" {
 			continue
 		}
-		// Re-check stored listings against today's matcher, so a matcher fix
-		// hides bad matches saved earlier (e.g. a demo booster) at once.
-		// CardTrader titles end in " · <language> · ships from <country>".
-		name, _, _ := strings.Cut(o.Title, " · ")
-		if m, ok := idx.match(name); !ok || m.MTGStocksID != o.MTGStocksID {
-			continue
+		// Re-check stored listings of title-matched stores against today's
+		// matcher, so a matcher fix hides bad matches saved earlier (e.g. a
+		// demo booster) at once. Card Kingdom and CardTrader are matched by
+		// their own product ids (storeids.go) when read.
+		if o.Store != cardKingdomName && o.Store != cardTraderName {
+			if m, ok := idx.match(o.Title); !ok || m.MTGStocksID != o.MTGStocksID {
+				continue
+			}
 		}
 		// Not released yet: its "market" price is preorder hype. Not shown.
 		if p.ReleasedAt > today {

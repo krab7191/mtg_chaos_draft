@@ -775,19 +775,17 @@ func (h *TrendsHandler) rows(ctx context.Context, c *catalog, products []SearchR
 	return out, nil
 }
 
-// boxPacks maps each box among products to the single pack it holds (same
-// set, same kind: a Play Booster box to the Play Booster).
+// boxPacks maps each box among products to the single pack it holds, as
+// verified against MTGJSON's box contents (verifiedBoxes), when that pack is
+// in the catalog.
 func boxPacks(c *catalog, products []SearchResult) map[int]int {
-	packs := map[string]int{}
+	tracked := map[int]bool{}
 	for _, p := range c.products {
-		packs[strings.ToLower(p.SetCode)+"|"+packKind(p.ProductType)] = p.MTGStocksID
+		tracked[p.MTGStocksID] = true
 	}
 	out := map[int]int{}
 	for _, p := range products {
-		if p.PacksPerBox <= 0 {
-			continue
-		}
-		if id, ok := packs[strings.ToLower(p.SetCode)+"|"+packKind(p.ProductType)]; ok {
+		if id := verifiedBoxes[p.MTGStocksID].Pack; p.PacksPerBox > 0 && tracked[id] {
 			out[p.MTGStocksID] = id
 		}
 	}

@@ -185,7 +185,7 @@ func scanCardTrader(ctx context.Context, pool *pgxpool.Pool, ct *ctClient, c *ca
 			}
 			// Packs only for now: each product is a marketplace request every
 			// refresh, and boxes would add one per set.
-			if p, ok := idx.match(b.Name); ok && !p.Box && (strings.EqualFold(p.SetCode, e.Code) || normTitle(p.SetName) == normTitle(e.Name)) {
+			if p, ok := idx.product(verifiedCardTrader, b.ID); ok && !p.Box {
 				found = append(found, db.CTBlueprint{BlueprintID: b.ID, ExpansionID: e.ID, MTGStocksID: p.MTGStocksID, Name: b.Name})
 			}
 		}
@@ -209,9 +209,9 @@ func fetchCardTrader(ctx context.Context, pool *pgxpool.Pool, c *catalog, idx *p
 	}
 	var out []db.Offer
 	for _, b := range bps {
-		// Saved matches are re-checked against today's matcher, so a fix
-		// (e.g. demo packs aren't boosters) applies to sets already scanned.
-		if p, ok := idx.match(b.Name); !ok || p.MTGStocksID != b.MTGStocksID {
+		// Saved matches are re-checked against the verified ids, so a
+		// blueprint matched by title before (or since dropped) isn't read.
+		if p, ok := idx.product(verifiedCardTrader, b.BlueprintID); !ok || p.MTGStocksID != b.MTGStocksID {
 			continue
 		}
 		var byBlueprint map[string][]ctListing
@@ -304,7 +304,7 @@ func liveCardTrader(ctx context.Context, pool *pgxpool.Pool, idx *packIndex, ids
 		if !want[b.MTGStocksID] {
 			continue
 		}
-		if p, ok := idx.match(b.Name); !ok || p.MTGStocksID != b.MTGStocksID {
+		if p, ok := idx.product(verifiedCardTrader, b.BlueprintID); !ok || p.MTGStocksID != b.MTGStocksID {
 			continue
 		}
 		if e, ok := ctLiveSeen[b.BlueprintID]; ok && ctLiveClock().Sub(e.at) < ctLiveCache {

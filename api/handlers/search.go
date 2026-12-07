@@ -39,7 +39,7 @@ type SearchResult struct {
 	ProductType string   `json:"productType"`
 	MarketPrice *float64 `json:"marketPrice"`
 	// Box: a booster box. PacksPerBox is its verified pack count (see
-	// verifiedBoxPacks); 0 when not verified yet.
+	// verifiedBoxes); 0 when not verified yet.
 	Box         bool `json:"box,omitempty"`
 	PacksPerBox int  `json:"packsPerBox,omitempty"`
 	// TCGURL is the product's TCGplayer page, where known (cheapest packs).

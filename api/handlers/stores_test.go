@@ -222,8 +222,8 @@ func TestNotifyAlerts_Deal(t *testing.T) {
 
 const ckGolden = "testdata/cardkingdom_matches.golden.txt"
 
-// Card Kingdom's real sealed list (pack-like items, 2026-11-19) through the
-// matcher: every match is recorded, so matcher changes show up as a diff.
+// Card Kingdom's real sealed list (the whole feed, 2026-12-07) matched by
+// verified product id: every match is recorded, so changes show up as a diff.
 // Regenerate with: go test ./handlers -run TestCardKingdom_RealList -update
 func TestCardKingdom_RealList(t *testing.T) {
 	raw, err := os.ReadFile("testdata/cardkingdom_sealed.json.gz")
@@ -267,16 +267,20 @@ func TestCardKingdom_RealList(t *testing.T) {
 	if got != string(want) {
 		t.Errorf("Card Kingdom matches changed; review, then run with -update")
 	}
-	// Spot checks the user confirmed on the site.
+	// Spot check the user confirmed on the site (URL; the price is the feed's
+	// on 2026-12-07).
 	for _, o := range offers {
-		if o.Title == "Dragon's Maze Booster Pack" && (o.Price != 3.99 || !o.Available || o.URL != "https://www.cardkingdom.com/mtg-sealed/dragons-maze-booster-pack") {
+		if o.Title == "Dragon's Maze Booster Pack" && (o.Price != 4.99 || !o.Available || o.URL != "https://www.cardkingdom.com/mtg-sealed/dragons-maze-booster-pack") {
 			t.Errorf("Dragon's Maze: %+v", o)
 		}
 	}
+	// A variant listing only ever matches that same variant, never the
+	// regular product.
 	for _, l := range lines {
-		for _, bad := range []string{"Premium Foil", "VIP", "Special Edition"} {
-			if strings.Contains(l, bad) {
-				t.Errorf("not a regular pack: %s", l)
+		listing, product, _ := strings.Cut(l, " -> ")
+		for _, v := range []string{"Premium Foil", "VIP", "Special Edition", "Faction", "JAPANESE", "Vol. 2"} {
+			if strings.Contains(listing, v) != strings.Contains(product, v) {
+				t.Errorf("variant matched to another product: %s", l)
 			}
 		}
 	}
@@ -314,13 +318,14 @@ func TestCardKingdom_Failures(t *testing.T) {
 func TestRefreshStoreOffers_CardKingdom(t *testing.T) {
 	ctx := trendsDB(t)
 	pool := testhelper.Pool(t)
+	fakeStoreIDs(t)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(`{"meta":{"base_url":"https://ck.example/"},"data":[
-			{"url":"mtg-sealed/test-box","name":"Test Set Booster Box","price_retail":"99.99","qty_retail":1},
-			{"url":"mtg-sealed/test-free","name":"Test Set Draft Booster Pack","price_retail":"0","qty_retail":1},
-			{"url":"mtg-sealed/test-garbled","name":"Test Set Draft Booster Pack","price_retail":"n/a","qty_retail":1},
-			{"url":"mtg-sealed/another","name":"Another Set Booster Pack","price_retail":"2.49","qty_retail":12},
-			{"url":"mtg-sealed/test-sold-out","name":"Test Set Collector Booster Pack","price_retail":"9.99","qty_retail":0}]}`))
+			{"id":1009,"url":"mtg-sealed/test-box","name":"Test Set Booster Box","price_retail":"99.99","qty_retail":1},
+			{"id":1001,"url":"mtg-sealed/test-free","name":"Test Set Draft Booster Pack","price_retail":"0","qty_retail":1},
+			{"id":1001,"url":"mtg-sealed/test-garbled","name":"Test Set Draft Booster Pack","price_retail":"n/a","qty_retail":1},
+			{"id":1004,"url":"mtg-sealed/another","name":"Another Set Booster Pack","price_retail":"2.49","qty_retail":12},
+			{"id":1002,"url":"mtg-sealed/test-sold-out","name":"Test Set Collector Booster Pack","price_retail":"9.99","qty_retail":0}]}`))
 	}))
 	t.Cleanup(srv.Close)
 	orig := cardKingdomURL
@@ -440,8 +445,11 @@ func TestDeals_NoSalesIsNeverADeal(t *testing.T) {
 	}
 }
 
-// Listings saved under an older matcher are re-checked when shown: the demo
-// and sampler boosters the user saw disappear without waiting for a refresh.
+// Listings of title-matched stores saved under an older matcher are
+// re-checked when shown: the demo and sampler boosters the user saw disappear
+// without waiting for a refresh. Card Kingdom and CardTrader listings were
+// matched by verified id when read, so a title the matcher can't parse
+// (Jumpstart, Mystery Booster) still shows.
 func TestOffersWithMarket_RechecksStoredMatches(t *testing.T) {
 	c, _ := loadRealCatalog(t)
 	var eighth, ninth int
@@ -457,13 +465,14 @@ func TestOffersWithMarket_RechecksStoredMatches(t *testing.T) {
 		t.Fatal("8th/9th Edition packs not in the catalog")
 	}
 	offers := []db.Offer{
-		{Store: "CardTrader", URL: "a", MTGStocksID: eighth, Title: "Eighth Edition: Demo Game Booster · English · ships from US", Price: 2, Available: true},
-		{Store: "CardTrader", URL: "b", MTGStocksID: ninth, Title: "Ninth Edition Sampler Booster · English · ships from US", Price: 2, Available: true},
-		{Store: "CardTrader", URL: "c", MTGStocksID: eighth, Title: "Eighth Edition Booster · Italian · ships from IT", Price: 5, Available: true},
+		{Store: "Fake Store", URL: "a", MTGStocksID: eighth, Title: "Eighth Edition: Demo Game Booster", Price: 20, Available: true},
+		{Store: "Fake Store", URL: "b", MTGStocksID: ninth, Title: "Ninth Edition Sampler Booster", Price: 20, Available: true},
+		{Store: "Fake Store", URL: "c", MTGStocksID: eighth, Title: "Eighth Edition Booster Pack", Price: 25, Available: true},
+		{Store: "Card Kingdom", URL: "d", MTGStocksID: ninth, Title: "9th Edition Booster Pack (by id)", Price: 25, Available: true},
 	}
 	got := offersWithMarket(offers, c.products)
-	if len(got) != 1 || got[0].URL != "c" {
-		t.Errorf("want only the real 8th Edition booster, got %+v", got)
+	if len(got) != 2 || got[0].URL != "c" || got[1].URL != "d" {
+		t.Errorf("want the real 8th Edition booster and the id-matched listing, got %+v", got)
 	}
 }
 
@@ -483,7 +492,9 @@ func TestOffersWithMarket_DropsAbsurdPrices(t *testing.T) {
 }
 
 // Box and pack prices that don't add up are flagged (real catalog): MTGStocks'
-// LotR Collector "Booster Box" is priced like a case of 4.
+// Tempest box ($62,498) is 16.5× its 36 packs. LotR's tracked Collector box is
+// the regular one (not the Special Edition display, ~3× the price), so its
+// prices agree.
 func TestPriceDoubts_RealCatalog(t *testing.T) {
 	c, _ := loadRealCatalog(t)
 	find := func(list []SearchResult, set, typ string) SearchResult {
@@ -496,9 +507,15 @@ func TestPriceDoubts_RealCatalog(t *testing.T) {
 		return SearchResult{}
 	}
 	lotr := "The Lord of the Rings: Tales of Middle-earth"
-	box := find(c.boxes, lotr, "Collector Booster Box")
-	if !strings.Contains(box.PriceDoubt, "may be priced as a case") || find(c.products, lotr, "Collector Booster").PriceDoubt == "" {
-		t.Errorf("LotR collector: box %q", box.PriceDoubt)
+	if box := find(c.boxes, lotr, "Collector Booster Box"); box.MTGStocksID != 5064 || box.PacksPerBox != 12 || box.PriceDoubt != "" {
+		t.Errorf("LotR collector box: %+v", box)
+	}
+	if box := find(c.boxes, lotr, "Jumpstart Booster Box"); box.MTGStocksID != 5076 {
+		t.Errorf("LotR Jumpstart box: the original, not Vol. 2: %+v", box)
+	}
+	box := find(c.boxes, "Tempest", "Booster Box")
+	if !strings.Contains(box.PriceDoubt, "may be priced as a case") || find(c.products, "Tempest", "Booster Pack").PriceDoubt == "" {
+		t.Errorf("Tempest: box %q", box.PriceDoubt)
 	}
 	if d := find(c.boxes, "Bloomburrow", "Play Booster Box").PriceDoubt; d != "" {
 		t.Errorf("an ordinary box flagged: %q", d)
@@ -513,8 +530,8 @@ func TestPriceDoubts_RealCatalog(t *testing.T) {
 		t.Errorf("%d boxes flagged; expected a handful", n)
 	}
 	// Doubtful products show no store listings.
-	pack := find(c.products, lotr, "Collector Booster")
-	if got := offersWithMarket([]db.Offer{{Store: "S", URL: "u", MTGStocksID: pack.MTGStocksID, Title: lotr + " Collector Booster Pack", Price: 100, Available: true}}, c.products); len(got) != 0 {
+	pack := find(c.products, "Tempest", "Booster Pack")
+	if got := offersWithMarket([]db.Offer{{Store: "S", URL: "u", MTGStocksID: pack.MTGStocksID, Title: "Tempest Booster Pack", Price: 50, Available: true}}, c.products); len(got) != 0 {
 		t.Errorf("listings against a doubtful price: %+v", got)
 	}
 }

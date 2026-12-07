@@ -9,7 +9,7 @@ import (
 // single packs, so a box's price per pack can be compared with loose packs.
 
 // boxKinds maps the pack type a box holds to its label. How many packs a
-// box holds is never guessed: see verifiedBoxPacks.
+// box holds is never guessed: see verifiedBoxes.
 var boxKinds = []struct{ word, label string }{
 	{"collector", "Collector Booster Box"},
 	{"jumpstart", "Jumpstart Booster Box"},

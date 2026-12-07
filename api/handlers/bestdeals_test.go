@@ -136,8 +136,8 @@ func TestBestDeals_Boxes(t *testing.T) {
 	ctx := trendsDB(t)
 	pool := testhelper.Pool(t)
 	resetContents(t)
-	verifiedBoxPacks[990002] = 24
-	t.Cleanup(func() { delete(verifiedBoxPacks, 990002) })
+	verifiedBoxes[990002] = verifiedBox{Packs: 24, Pack: 1}
+	t.Cleanup(func() { delete(verifiedBoxes, 990002) })
 	contentsMu.Lock()
 	contentsValue = map[int]float64{1: 9}
 	contentsMu.Unlock()
@@ -356,11 +356,12 @@ func TestAlertLanguages_DealAlertsFollowThem(t *testing.T) {
 }
 
 func TestLiveCardKingdom(t *testing.T) {
+	fakeStoreIDs(t)
 	var n int
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		n++
 		_, _ = w.Write([]byte(`{"meta":{"base_url":"https://ck.example/"},"data":[
-			{"url":"mtg-sealed/another","name":"Another Set Booster Pack","price_retail":"2.49","qty_retail":3}]}`))
+			{"id":1004,"url":"mtg-sealed/another","name":"Another Set Booster Pack","price_retail":"2.49","qty_retail":3}]}`))
 	}))
 	defer srv.Close()
 	orig := cardKingdomURL

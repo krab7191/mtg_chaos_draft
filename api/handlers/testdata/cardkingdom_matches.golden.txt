@@ -56,6 +56,8 @@ Avacyn Restored Booster Box -> Avacyn Restored | Booster Box
 Avacyn Restored Booster Pack -> Avacyn Restored | Booster Pack
 Avatar: The Last Airbender Collector Booster Box -> Avatar: The Last Airbender | Collector Booster Box
 Avatar: The Last Airbender Collector Booster Pack -> Avatar: The Last Airbender | Collector Booster
+Avatar: The Last Airbender Jumpstart Booster Box -> Avatar: The Last Airbender | Jumpstart Booster Box
+Avatar: The Last Airbender Jumpstart Booster Pack -> Avatar: The Last Airbender | Jumpstart Booster
 Avatar: The Last Airbender Play Booster Box -> Avatar: The Last Airbender | Play Booster Box
 Avatar: The Last Airbender Play Booster Pack -> Avatar: The Last Airbender | Play Booster
 Battle for Zendikar Booster Box -> Battle for Zendikar | Booster Box
@@ -78,6 +80,22 @@ Chronicles Booster Box -> Chronicles | Booster Box
 Chronicles Booster Pack -> Chronicles | Booster Pack
 Coldsnap Booster Box -> Coldsnap | Booster Box
 Coldsnap Booster Pack -> Coldsnap | Booster Pack
+Commander Legends Collector Booster Box -> Commander Legends | Collector Booster Box
+Commander Legends Collector Booster Pack -> Commander Legends | Collector Booster
+Commander Legends Draft Booster Box -> Commander Legends | Draft Booster Box
+Commander Legends Draft Booster Pack -> Commander Legends | Draft Booster
+Commander Legends: Battle for Baldur's Gate Collector Booster Box -> Commander Legends: Battle for Baldur's Gate | Collector Booster Box
+Commander Legends: Battle for Baldur's Gate Collector Booster Pack -> Commander Legends: Battle for Baldur's Gate | Collector Booster
+Commander Legends: Battle for Baldur's Gate Draft Booster Box -> Commander Legends: Battle for Baldur's Gate | Draft Booster Box
+Commander Legends: Battle for Baldur's Gate Draft Booster Pack -> Commander Legends: Battle for Baldur's Gate | Draft Booster
+Commander Legends: Battle for Baldur's Gate Set Booster Box -> Commander Legends: Battle for Baldur's Gate | Set Booster Box
+Commander Legends: Battle for Baldur's Gate Set Booster Pack -> Commander Legends: Battle for Baldur's Gate | Set Booster
+Commander Masters Collector Booster Box -> Commander Masters | Collector Booster Box
+Commander Masters Collector Booster Pack -> Commander Masters | Collector Booster
+Commander Masters Draft Booster Box -> Commander Masters | Draft Booster Box
+Commander Masters Draft Booster Pack -> Commander Masters | Draft Booster
+Commander Masters Set Booster Box -> Commander Masters | Set Booster Box
+Commander Masters Set Booster Pack -> Commander Masters | Set Booster
 Conflux Booster Box -> Conflux | Booster Box
 Conflux Booster Pack -> Conflux | Booster Pack
 Conspiracy - Take the Crown Booster Box -> Conspiracy: Take the Crown | Booster Box
@@ -88,6 +106,10 @@ Core Set 2019 Booster Box -> Core Set 2019 | Booster Box
 Core Set 2019 Booster Pack -> Core Set 2019 | Booster Pack
 Core Set 2020 Booster Box -> Core Set 2020 | Booster Box
 Core Set 2020 Booster Pack -> Core Set 2020 | Booster Pack
+Core Set 2021 Collector Booster Box -> Core 2021 | Collector Booster Box
+Core Set 2021 Collector Booster Pack -> Core 2021 | Collector Booster
+Core Set 2021 Draft Booster Box -> Core 2021 | Booster Box
+Core Set 2021 Draft Booster Pack -> Core 2021 | Booster Pack
 Dark Ascension Booster Box -> Dark Ascension | Booster Box
 Dark Ascension Booster Pack -> Dark Ascension | Booster Pack
 Darksteel Booster Box -> Darksteel | Booster Box
@@ -104,6 +126,8 @@ Dominaria United Collector Booster Box -> Dominaria United | Collector Booster B
 Dominaria United Collector Booster Pack -> Dominaria United | Collector Booster
 Dominaria United Draft Booster Box -> Dominaria United | Draft Booster Box
 Dominaria United Draft Booster Pack -> Dominaria United | Draft Booster
+Dominaria United Jumpstart Booster Box -> Dominaria United | Jumpstart Booster Box
+Dominaria United Jumpstart Booster Pack -> Dominaria United | Jumpstart Booster
 Dominaria United Set Booster Box -> Dominaria United | Set Booster Box
 Dominaria United Set Booster Pack -> Dominaria United | Set Booster
 Double Masters 2022 Collector Booster Box -> Double Masters 2022 | Collector Booster Box
@@ -144,6 +168,8 @@ Final Fantasy Play Booster Box -> Universes Beyond: Final Fantasy | Play Booster
 Final Fantasy Play Booster Pack -> Universes Beyond: Final Fantasy | Play Booster
 Foundations Collector Booster Box -> Foundations | Collector Booster Box
 Foundations Collector Booster Pack -> Foundations | Collector Booster
+Foundations Jumpstart Booster Box -> Foundations | Jumpstart Booster Box
+Foundations Jumpstart Booster Pack -> Foundations | Jumpstart Booster
 Foundations Play Booster Box -> Foundations | Play Booster Box
 Foundations Play Booster Pack -> Foundations | Play Booster
 Future Sight Booster Box -> Future Sight | Booster Box
@@ -194,6 +220,10 @@ Journey into Nyx Booster Box -> Journey into Nyx | Booster Box
 Journey into Nyx Booster Pack -> Journey into Nyx | Booster Pack
 Judgment Booster Box -> Judgment | Booster Box
 Judgment Booster Pack -> Judgment | Booster Pack
+Jumpstart 2022 Booster Box -> Jumpstart 2022 | Booster Box
+Jumpstart 2022 Booster Pack -> Jumpstart 2022 | Booster Pack
+Jumpstart Booster Box -> Jumpstart | Booster Box
+Jumpstart Booster Pack -> Jumpstart | Booster Pack
 Kaladesh Booster Box -> Kaladesh | Booster Box
 Kaladesh Booster Pack -> Kaladesh | Booster Pack
 Kaldheim Collector Booster Box -> Kaldheim | Collector Booster Box
@@ -226,12 +256,18 @@ March of the Machine Collector Booster Box -> March of the Machine | Collector B
 March of the Machine Collector Booster Pack -> March of the Machine | Collector Booster
 March of the Machine Draft Booster Box -> March of the Machine | Draft Booster Box
 March of the Machine Draft Booster Pack -> March of the Machine | Draft Booster
+March of the Machine Jumpstart Booster Box -> March of the Machine | Jumpstart Booster Box
+March of the Machine Jumpstart Booster Pack -> March of the Machine | Jumpstart Booster
 March of the Machine Set Booster Box -> March of the Machine | Set Booster Box
 March of the Machine Set Booster Pack -> March of the Machine | Set Booster
 March of the Machine: The Aftermath Collector Booster Box -> March of the Machine: The Aftermath | Collector Booster Box
 March of the Machine: The Aftermath Collector Booster Pack -> March of the Machine: The Aftermath | Collector Booster
+March of the Machine: The Aftermath Epilogue Booster Box -> March of the Machine: The Aftermath | Booster Box
+March of the Machine: The Aftermath Epilogue Booster Pack -> March of the Machine: The Aftermath | Epilogue Booster Pack
 Marvel Super Heroes Collector Booster Box -> Marvel Super Heroes | Collector Booster Box
 Marvel Super Heroes Collector Booster Pack -> Marvel Super Heroes | Collector Booster
+Marvel Super Heroes Jumpstart Booster Box -> Marvel Super Heroes | Jumpstart Booster Box
+Marvel Super Heroes Jumpstart Booster Pack -> Marvel Super Heroes | Jumpstart Booster
 Marvel Super Heroes Play Booster Box -> Marvel Super Heroes | Play Booster Box
 Marvel Super Heroes Play Booster Pack -> Marvel Super Heroes | Play Booster
 Marvel's Spider-Man Collector Booster Box -> Marvel's Spider-Man | Collector Booster Box
@@ -246,9 +282,8 @@ Mirage Booster Box -> Mirage | Booster Box
 Mirage Booster Pack -> Mirage | Booster Pack
 Mirrodin Besieged Booster Box -> Mirrodin Besieged | Booster Box
 Mirrodin Besieged Booster Pack -> Mirrodin Besieged | Booster Pack
-Mirrodin Besieged Faction Booster Box -> Mirrodin Besieged | Booster Box
-Mirrodin Besieged Mirran Faction Booster Pack -> Mirrodin Besieged | Booster Pack
-Mirrodin Besieged Phyrexian Faction Booster Pack -> Mirrodin Besieged | Booster Pack
+Mirrodin Besieged Mirran Faction Booster Pack -> Mirrodin Besieged | Mirran Faction Booster Pack
+Mirrodin Besieged Phyrexian Faction Booster Pack -> Mirrodin Besieged | Phyrexian Faction Booster Pack
 Mirrodin Booster Box -> Mirrodin | Booster Box
 Mirrodin Booster Pack -> Mirrodin | Booster Pack
 Modern Horizons 2 Collector Booster Box -> Modern Horizons 2 | Collector Booster Box
@@ -275,6 +310,15 @@ Murders at Karlov Manor Collector Booster Box -> Murders at Karlov Manor | Colle
 Murders at Karlov Manor Collector Booster Pack -> Murders at Karlov Manor | Collector Booster
 Murders at Karlov Manor Play Booster Box -> Murders at Karlov Manor | Play Booster Box
 Murders at Karlov Manor Play Booster Pack -> Murders at Karlov Manor | Play Booster
+Mystery Booster 2 Booster Box -> Mystery Booster 2 | Booster Box
+Mystery Booster 2 Booster Pack -> Mystery Booster 2 | Booster Pack
+Mystery Booster Booster Box (Convention Edition - 2019) -> Mystery Booster: Playtest Cards | Booster Box
+Mystery Booster Booster Box (Retail Edition) -> Mystery Booster: Retail Exclusives | Booster Box
+Mystery Booster Booster Pack (Convention Edition - 2019) -> Mystery Booster: Playtest Cards | Mystery Booster Pack [Convention Edition]
+Mystery Booster Booster Pack (Convention Edition - 2021) -> Mystery Booster: Playtest Cards | Mystery Booster Pack [Convention Edition] (2021)
+Mystery Booster Booster Pack (Retail Edition) -> Mystery Booster: Retail Exclusives | Mystery Booster Pack [Retail Exclusive]
+Mystery Booster Commander Edition Booster Box -> Mystery Booster: Commander Edition | Booster Box
+Mystery Booster Commander Edition Booster Pack -> Mystery Booster: Commander Edition | Booster Pack
 Nemesis Booster Box -> Nemesis | Booster Box
 Nemesis Booster Pack -> Nemesis | Booster Pack
 New Phyrexia Booster Box -> New Phyrexia | Booster Box
@@ -293,6 +337,8 @@ Phyrexia: All Will Be One Collector Booster Box -> Phyrexia: All Will Be One | C
 Phyrexia: All Will Be One Collector Booster Pack -> Phyrexia: All Will Be One | Collector Booster
 Phyrexia: All Will Be One Draft Booster Box -> Phyrexia: All Will Be One | Draft Booster Box
 Phyrexia: All Will Be One Draft Booster Pack -> Phyrexia: All Will Be One | Draft Booster
+Phyrexia: All Will Be One Jumpstart Booster Box -> Phyrexia: All Will Be One | Jumpstart Booster Box
+Phyrexia: All Will Be One Jumpstart Booster Pack -> Phyrexia: All Will Be One | Jumpstart Booster
 Phyrexia: All Will Be One Set Booster Box -> Phyrexia: All Will Be One | Set Booster Box
 Phyrexia: All Will Be One Set Booster Pack -> Phyrexia: All Will Be One | Set Booster
 Planar Chaos Booster Box -> Planar Chaos | Booster Box
@@ -331,6 +377,7 @@ Scars of Mirrodin Booster Box -> Scars of Mirrodin | Booster Box
 Scars of Mirrodin Booster Pack -> Scars of Mirrodin | Booster Pack
 Scourge Booster Box -> Scourge | Booster Box
 Scourge Booster Pack -> Scourge | Booster Pack
+Secret Lair x MSCHF: The Zeta Set Booster Pack -> The Zeta Set | Set Booster
 Secrets of Strixhaven Collector Booster Box -> Secrets of Strixhaven | Collector Booster Box
 Secrets of Strixhaven Collector Booster Pack -> Secrets of Strixhaven | Collector Booster
 Secrets of Strixhaven Play Booster Box -> Secrets of Strixhaven | Play Booster Box
@@ -339,12 +386,14 @@ Shadowmoor Booster Box -> Shadowmoor | Booster Box
 Shadowmoor Booster Pack -> Shadowmoor | Booster Pack
 Shadows Over Innistrad Booster Box -> Shadows over Innistrad | Booster Box
 Shadows Over Innistrad Booster Pack -> Shadows over Innistrad | Booster Pack
+Shards of Alara Block Premium Foil Booster Pack -> Shards of Alara | Premium Foil Booster Pack
 Shards of Alara Booster Box -> Shards of Alara | Booster Box
 Shards of Alara Booster Pack -> Shards of Alara | Booster Pack
 Star Trek Collector Booster Box -> Star Trek | Collector Booster Box
 Star Trek Collector Booster Pack -> Star Trek | Collector Booster
 Star Trek Play Booster Box -> Star Trek | Play Booster Box
 Star Trek Play Booster Pack -> Star Trek | Play Booster
+Starter 1999 Booster Pack -> Starter 1999 | Booster Pack
 Streets of New Capenna Collector Booster Box -> Streets Of New Capenna | Collector Booster Box
 Streets of New Capenna Collector Booster Pack -> Streets Of New Capenna | Collector Booster
 Streets of New Capenna Draft Booster Box -> Streets Of New Capenna | Draft Booster Box
@@ -373,6 +422,8 @@ The Brothers' War Collector Booster Box -> The Brothers' War | Collector Booster
 The Brothers' War Collector Booster Pack -> The Brothers' War | Collector Booster
 The Brothers' War Draft Booster Box -> The Brothers' War | Draft Booster Box
 The Brothers' War Draft Booster Pack -> The Brothers' War | Draft Booster
+The Brothers' War Jumpstart Booster Box -> The Brothers' War | Jumpstart Booster Box
+The Brothers' War Jumpstart Booster Pack -> The Brothers' War | Jumpstart Booster
 The Brothers' War Set Booster Box -> The Brothers' War | Set Booster Box
 The Brothers' War Set Booster Pack -> The Brothers' War | Set Booster
 The Dark Booster Box -> The Dark | Booster Box
@@ -385,6 +436,8 @@ The Lord of the Rings: Tales of Middle-earth Collector Booster Box -> The Lord o
 The Lord of the Rings: Tales of Middle-earth Collector Booster Pack -> The Lord of the Rings: Tales of Middle-earth | Collector Booster
 The Lord of the Rings: Tales of Middle-earth Draft Booster Box -> The Lord of the Rings: Tales of Middle-earth | Draft Booster Box
 The Lord of the Rings: Tales of Middle-earth Draft Booster Pack -> The Lord of the Rings: Tales of Middle-earth | Draft Booster
+The Lord of the Rings: Tales of Middle-earth Jumpstart Booster Box -> The Lord of the Rings: Tales of Middle-earth | Jumpstart Booster Box
+The Lord of the Rings: Tales of Middle-earth Jumpstart Booster Pack -> The Lord of the Rings: Tales of Middle-earth | Jumpstart Booster
 The Lord of the Rings: Tales of Middle-earth Set Booster Box -> The Lord of the Rings: Tales of Middle-earth | Set Booster Box
 The Lord of the Rings: Tales of Middle-earth Set Booster Pack -> The Lord of the Rings: Tales of Middle-earth | Set Booster
 The Lost Caverns of Ixalan Collector Booster Box -> The Lost Caverns of Ixalan | Collector Booster Box
@@ -417,6 +470,8 @@ Unglued Booster Box -> Unglued | Booster Box
 Unglued Booster Pack -> Unglued | Booster Pack
 Unhinged Booster Box -> Unhinged | Booster Box
 Unhinged Booster Pack -> Unhinged | Booster Pack
+Universes Beyond: Assassin's Creed Beyond Booster Box -> Universes Beyond: Assassin's Creed | Booster Box
+Universes Beyond: Assassin's Creed Beyond Booster Pack -> Universes Beyond: Assassin's Creed | Beyond Booster Pack
 Universes Beyond: Assassin's Creed Collector Booster Box -> Universes Beyond: Assassin's Creed | Collector Booster Box
 Universes Beyond: Assassin's Creed Collector Booster Pack -> Universes Beyond: Assassin's Creed | Collector Booster
 Universes Beyond: Doctor Who Collector Booster Box -> Universes Beyond: Doctor Who | Collector Booster Box
@@ -435,9 +490,7 @@ Urza's Saga Booster Box -> Urza's Saga | Booster Box
 Urza's Saga Booster Pack -> Urza's Saga | Booster Pack
 Visions Booster Box -> Visions | Booster Box
 Visions Booster Pack -> Visions | Booster Pack
-War of the Spark Booster Box (Non-English JAPANESE) -> War of the Spark | Booster Box
 War of the Spark Booster Box -> War of the Spark | Booster Box
-War of the Spark Booster Pack (Non-English JAPANESE) -> War of the Spark | Booster Pack
 War of the Spark Booster Pack -> War of the Spark | Booster Pack
 Weatherlight Booster Box -> Weatherlight | Booster Box
 Weatherlight Booster Pack -> Weatherlight | Booster Pack

@@ -17,8 +17,22 @@ import (
 // fakeCardTrader serves expansions, blueprints and listings shaped like the
 // real API (from real responses, 2026-11-19). refuseFirst answers the first
 // request with 429.
+// fakeStoreIDs registers the fake catalog's store ids, as storeids.go does
+// for real products: Card Kingdom 1001/1002/1004 and CardTrader blueprints
+// 10/50/40 are packs 1 (Test Set draft), 2 (Test Set collector) and 4
+// (Another Set). Anything else, like CardTrader's "Six Card Booster" or a pack
+// filed under the wrong set, is unknown and skipped.
+func fakeStoreIDs(t *testing.T) {
+	t.Helper()
+	ck, ct := verifiedCardKingdom, verifiedCardTrader
+	verifiedCardKingdom = map[int]int{1001: 1, 1002: 2, 1004: 4}
+	verifiedCardTrader = map[int]int{10: 1, 50: 2, 40: 4}
+	t.Cleanup(func() { verifiedCardKingdom, verifiedCardTrader = ck, ct })
+}
+
 func fakeCardTrader(t *testing.T, refuseFirst bool) *atomic.Int32 {
 	t.Helper()
+	fakeStoreIDs(t)
 	var n atomic.Int32
 	var refused atomic.Bool
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -202,8 +216,8 @@ func TestLanguages(t *testing.T) {
 	ConfigureCardTrader("")
 }
 
-// A booster saved under an older, looser matcher is skipped once the matcher
-// rejects it: fixes apply to sets already scanned.
+// A booster saved under the old title matcher is skipped when its blueprint
+// isn't a verified id: no listings are read for it.
 func TestCardTrader_SavedMatchesAreRechecked(t *testing.T) {
 	ctx := ctDB(t)
 	pool := testhelper.Pool(t)
@@ -254,7 +268,7 @@ func TestCTOffers_EachFilter(t *testing.T) {
 	}
 }
 
-// A saved blueprint today's matcher maps elsewhere is skipped, not read.
+// A saved blueprint the verified ids map elsewhere is skipped, not read.
 func TestFetchCardTrader_SkipsStaleBlueprint(t *testing.T) {
 	ctx := ctDB(t)
 	pool := testhelper.Pool(t)

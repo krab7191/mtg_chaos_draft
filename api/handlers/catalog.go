@@ -9,7 +9,6 @@ import (
 	"log"
 	"net/http"
 	"slices"
-	"strings"
 	"sync"
 	"time"
 
@@ -180,7 +179,7 @@ func parseCatalog(raw []byte) (*catalog, error) {
 
 	c := &catalog{prices: make(map[int]float64), listingOnly: make(map[int]bool)}
 	type seenKey struct{ setCode, productType string }
-	seen := make(map[seenKey]bool)
+	seen := make(map[seenKey]int) // slot -> index in c.products
 
 	addProduct := func(s msSet, p msProduct) {
 		productType, ok := deriveProductType(p)
@@ -188,10 +187,13 @@ func parseCatalog(raw []byte) (*catalog, error) {
 			return
 		}
 		key := seenKey{s.Abbreviation, productType}
-		if seen[key] {
+		at, taken := seen[key]
+		// A slot holds one product: the first, unless a later one is the
+		// verified product for it (verifiedPacks), e.g. LotR's original
+		// Jumpstart pack over the Vol. 2 pack listed before it.
+		if taken && (!verifiedPacks[p.ID] || verifiedPacks[c.products[at].MTGStocksID]) {
 			return
 		}
-		seen[key] = true
 		result := SearchResult{
 			MTGStocksID: p.ID,
 			Name:        p.Name,
@@ -204,6 +206,11 @@ func parseCatalog(raw []byte) (*catalog, error) {
 			result.MarketPrice = &price
 			result.NoSales = c.listingOnly[p.ID]
 		}
+		if taken {
+			c.products[at] = result
+			return
+		}
+		seen[key] = len(c.products)
 		c.products = append(c.products, result)
 	}
 
@@ -238,17 +245,29 @@ func parseCatalog(raw []byte) (*catalog, error) {
 			addProduct(s, p)
 		}
 
-		// Booster boxes, one per set and kind.
-		seenBox := map[string]bool{}
+		// Booster boxes, one per set and kind. With several of one kind (a
+		// Special Edition or Vol. 2 display next to the regular box), the
+		// one with a verified pack count is the set's box; else the first.
+		pick := map[string]msProduct{}
+		var order []string
 		for _, p := range s.Products {
 			label, ok := deriveBoxType(p)
-			if !ok || seenBox[label] {
+			if !ok {
 				continue
 			}
-			seenBox[label] = true
+			prev, seen := pick[label]
+			if !seen {
+				order = append(order, label)
+			}
+			if !seen || (verifiedBoxes[p.ID].Packs > 0 && verifiedBoxes[prev.ID].Packs == 0) {
+				pick[label] = p
+			}
+		}
+		for _, label := range order {
+			p := pick[label]
 			box := SearchResult{
 				MTGStocksID: p.ID, Name: p.Name, SetName: s.Name, SetCode: s.Abbreviation,
-				ReleasedAt: s.Date, ProductType: label, Box: true, PacksPerBox: verifiedBoxPacks[p.ID],
+				ReleasedAt: s.Date, ProductType: label, Box: true, PacksPerBox: verifiedBoxes[p.ID].Packs,
 			}
 			if price, ok := c.prices[p.ID]; ok {
 				box.MarketPrice = &price
@@ -262,8 +281,8 @@ func parseCatalog(raw []byte) (*catalog, error) {
 
 // A box normally costs 0.5–1.5× its packs bought singly (median 0.82 over
 // 245 boxes); outside these bounds (~2% of boxes) one of the two prices is
-// very likely wrong, e.g. MTGStocks' LotR Collector "Booster Box" priced like
-// a case of 4 boxes. Sealed vintage boxes run up to ~2.8×, so the high bound
+// very likely wrong, e.g. MTGStocks' Tempest box at 16.5× its packs, or a
+// Special Edition box matched to regular packs. Sealed vintage boxes run up to ~2.8×, so the high bound
 // is loose.
 const (
 	boxPackRatioLow  = 0.4
@@ -273,13 +292,13 @@ const (
 // flagPriceDoubts marks boxes and packs whose prices disagree, so nothing is
 // recommended or alerted on numbers that don't add up.
 func flagPriceDoubts(c *catalog) {
-	packs := map[string]int{} // set code | kind -> index in c.products
+	packs := map[int]int{} // MTGStocks id -> index in c.products
 	for i, p := range c.products {
-		packs[strings.ToLower(p.SetCode)+"|"+packKind(p.ProductType)] = i
+		packs[p.MTGStocksID] = i
 	}
 	for bi := range c.boxes {
 		box := &c.boxes[bi]
-		pi, ok := packs[strings.ToLower(box.SetCode)+"|"+packKind(box.ProductType)]
+		pi, ok := packs[verifiedBoxes[box.MTGStocksID].Pack] // the pack MTGJSON says it holds
 		if !ok || box.MarketPrice == nil || c.products[pi].MarketPrice == nil || box.PacksPerBox == 0 {
 			continue
 		}
