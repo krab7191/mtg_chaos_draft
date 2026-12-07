@@ -352,24 +352,27 @@ describe('trends page helpers', () => {
       bottomFrom: 3, bottomTo: 16, fromYear: 2021, toYear: 2026, ahead: { change: 0.013, up: 0.56, n: 1164 }, ...over,
     });
     const cheap = lifecycleText(l(), '2025-02-14');
-    expect(cheap.label).toBe('Month 5 · usual bottom months');
+    expect(cheap.label).toBe('Month 5 · usually +1% next 3 mo');
     expect(cheap.sub).toBe('0.70× release · usual 0.86×');
     expect(cheap.title).toBe('Month 5 since release. Products like this have usually hit their lowest price between months 3 and 16 ' +
-      '(the middle half of them). Over the next 3 months, products at this stage moved +1.3% (median), rising 56% of the time. ' +
+      'after release (the middle half of them): this one is in that window. Over the next 3 months, products at this stage moved +1.3% (median), rising 56% of the time. ' +
       'At this age they usually sell at 0.72×–0.95× their release price (median 0.86×). ' +
       'This one is at 0.70×. Cheaper than most at this age; in the past such packs went on to rise less, not more. ' +
       'From 2021–2026 releases other than 2025. Typical moves, not a forecast: sets vary a lot.');
     const pricey = lifecycleText(l({ ratio: 1.2, stage: 'past' }), '2025-02-14');
-    expect(pricey.label).toBe('Month 5 · past the usual bottom');
+    expect(pricey.label).toBe('Month 5 · usually +1% next 3 mo');
+    expect(pricey.title).toContain('this one is past that window.');
     expect(pricey.title).toContain('Pricier than most at this age; in the past such packs kept rising more.');
     const falling = lifecycleText(l({ ratio: 0.9, stage: 'falling', ahead: { change: -0.04, up: 0.36, n: 238 } }), '2025-02-14');
-    expect(falling.label).toBe('Month 5 · before the usual bottom');
+    expect(falling.label).toBe('Month 5 · usually −4% next 3 mo');
+    expect(falling.title).toContain("this one hasn't reached that window yet.");
     expect(falling.title).toContain('moved −4.0% (median), rising 36% of the time.');
     expect(falling.title).not.toContain('than most');
     // The middle half's edges count as usual.
     expect(lifecycleText(l({ ratio: 0.72 }), undefined).title).not.toContain('than most');
     expect(lifecycleText(l({ ratio: 0.95 }), undefined).title).not.toContain('than most');
     expect(lifecycleText(l({ ahead: undefined }), undefined).title).not.toContain('next 3 months');
+    expect(lifecycleText(l({ ahead: undefined }), undefined).label).toBe('Month 5');
     const noRatio = lifecycleText(l({ ratio: undefined }), '2019-01-19');
     expect(noRatio.sub).toBe('usual 0.86× release');
     expect(noRatio.title).toContain("doesn't start at release");

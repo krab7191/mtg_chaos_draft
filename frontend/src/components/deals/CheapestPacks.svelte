@@ -197,7 +197,7 @@
   .filter__clear { background: none; border: none; color: var(--color-text-muted); font: inherit; font-size: 0.82rem; cursor: pointer; }
 
   /* position: relative keeps the screen-reader labels inside the scroll box. */
-  .table-wrap { position: relative; overflow-x: auto; border: 1px solid var(--color-border); border-radius: var(--radius); }
+  .table-wrap { position: relative; overflow-x: auto; container-type: inline-size; border: 1px solid var(--color-border); border-radius: var(--radius); }
   .packs { width: 100%; border-collapse: collapse; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
   .packs th {
     text-align: left; font-size: 0.72rem; font-weight: 500; color: var(--color-text-muted);
@@ -216,7 +216,10 @@
   .link:hover, .link:focus-visible { text-decoration: underline; }
 
   .detail td { background: var(--color-bg); padding: 0.75rem 1rem 1rem; white-space: normal; }
-  .detail__inner { position: sticky; left: 1rem; max-width: calc(100vw - 4.25rem); }
+  /* Sized to the visible table box (not the window: on a wide screen the
+     window is wider than the page, and a window-wide panel made the table
+     scroll sideways). The detail cell's padding is 1rem a side. */
+  .detail__inner { position: sticky; left: 1rem; max-width: calc(100cqi - 2rem); }
 
   .elsewhere summary { cursor: pointer; color: var(--color-accent); font-size: 0.8rem; }
   .elsewhere ul { list-style: none; padding: 0.3rem 0 0; margin: 0; font-size: 0.8rem; }

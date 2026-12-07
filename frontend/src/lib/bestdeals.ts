@@ -14,6 +14,8 @@ export interface Candidate {
   setName: string;
   productType: string;
   releasedAt: string;
+  /** A booster box's verified pack count; absent for a pack. */
+  packsPerBox?: number;
   store: string;
   url: string;
   title: string;
@@ -22,7 +24,7 @@ export interface Candidate {
   /** With the store's confirmed shipping and tax, when known (else the page estimates shipping). */
   delivered?: number;
   market: number;
-  /** Sellable cards inside (0 without pull-rate data): shown, not scored. */
+  /** Sellable cards inside the whole product (0 without pull-rate data): shown, not scored. */
   contents: number;
   signal: Signal | '';
   /** Expected price change over 3 months, and what it's based on. */
@@ -46,12 +48,13 @@ export interface BestDealsResponse {
 export interface ShippingSettings {
   /** Cost per order, by store. */
   perOrder: Record<string, number>;
-  /** Packs usually bought per order (shipping is shared across them). */
+  /** Packs usually bought per order (shipping is shared across them; a box ships on its own). */
   packsPerOrder: number;
 }
 
 export interface Ranked extends Candidate {
-  /** Confirmed delivered price, or the price plus this pack's estimated share of shipping. */
+  /** Confirmed delivered price, or the price plus its estimated shipping: a pack's share
+   *  of an order, or a whole order for a box. */
   delivered: number;
   /** delivered is confirmed (shipping and tax from the store's checkout). */
   confirmed: boolean;
@@ -71,12 +74,12 @@ export function rank(candidates: Candidate[], filters: OfferFilters, ship: Shipp
   // about listings, not picks: a discount of 1 always passes it.
   const asOffers = candidates.map(c => ({ ...c, delivered: c.delivered ?? c.price, discount: 1, available: true }) as unknown as StoreOffer);
   const keep = new Set(applyFilters(asOffers, filters));
-  const perPack = (store: string) => (ship.perOrder[store] ?? UNKNOWN_SHIPPING) / Math.max(1, ship.packsPerOrder);
+  const shipping = (c: Candidate) => (ship.perOrder[c.store] ?? UNKNOWN_SHIPPING) / (c.packsPerBox ? 1 : Math.max(1, ship.packsPerOrder));
   return candidates
     .filter((_, i) => keep.has(asOffers[i]))
     .map(c => {
       const confirmed = c.delivered != null;
-      const delivered = c.delivered ?? c.price + perPack(c.store);
+      const delivered = c.delivered ?? c.price + shipping(c);
       const later = c.market * (1 + c.expected);
       return { ...c, delivered, confirmed, later, score: later / delivered - 1 };
     })
@@ -137,6 +140,11 @@ const pctText = (f: number) => `${Math.round(Math.abs(f) * 100 + 1e-9)}%`;
 
 const signed = (f: number) => `${f < 0 ? '−' : '+'}${pctText(f)}`;
 
+/** A box's delivered price per pack ("$3.53/pack · 30 packs"); '' for a pack. */
+export function perPackText(r: Ranked): string {
+  return r.packsPerBox ? `$${(r.delivered / r.packsPerBox).toFixed(2)}/pack · ${r.packsPerBox} packs` : '';
+}
+
 /** The headline: how this buy compares with paying market in 3 months. */
 export function verdict(r: Ranked): string {
   // Stryker disable next-line EqualityOperator: a score of exactly 0 reads the same either way
@@ -155,11 +163,11 @@ export function reasons(r: Ranked): string[] {
   if (under >= 0.01) out.push(`${pctText(under)} under TCGplayer's market price ($${r.market.toFixed(2)}) today`);
   const move = r.expected;
   const l = r.lifecycle;
-  if (r.expectedFrom === 'signal' && r.signal === 'climbing') out.push(`↗ Climbing: packs like this were up ~${pctText(move)} 3 months later, so waiting rarely pays`);
-  else if (r.expectedFrom === 'signal' && r.signal === 'rising') out.push(`↑ Rising: Collector packs like this were up ~${pctText(move)} 3 months later`);
+  if (r.expectedFrom === 'signal' && r.signal === 'climbing') out.push(`↗ Climbing: products like this were up ~${pctText(move)} 3 months later, so waiting rarely pays`);
+  else if (r.expectedFrom === 'signal' && r.signal === 'rising') out.push(`↑ Rising: Collector products like this were up ~${pctText(move)} 3 months later`);
   else if (r.expectedFrom === 'signal' && r.signal === 'new') out.push(`New set: usually ~${pctText(move)} cheaper 3 months on`);
   else if (r.expectedFrom === 'stage' && l?.ahead) {
-    out.push(`Month ${l.month}, ${STAGE_LABEL[l.stage]}: packs at this stage moved ${signed(l.ahead.change)} over the next 3 months ` +
+    out.push(`Month ${l.month}, ${STAGE_LABEL[l.stage]}: products at this stage moved ${signed(l.ahead.change)} over the next 3 months ` +
       `(up ${Math.round(l.ahead.up * 100)}% of the time)`);
   } else out.push('No price outlook: not enough history, so this counts as no change');
   const above = r.aboveRecentLow;

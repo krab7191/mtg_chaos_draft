@@ -420,16 +420,23 @@ export const STAGE_LABEL: Record<RowLifecycle['stage'], string> = {
 
 const times = (n: number) => `${n.toFixed(2)}×`;
 
-/** The Lifecycle cell: stage, how this price compares with the usual one at its age, and why.
+const STAGE_WHERE: Record<RowLifecycle['stage'], string> = {
+  falling: "this one hasn't reached that window yet", bottom: 'this one is in that window', past: 'this one is past that window',
+};
+
+/** The Lifecycle cell: months since release and how products at that stage usually moved over the
+ *  next 3 months (the stage's tested record; the low-price window is in the hover), how this price
+ *  compares with the usual one at its age, and why.
  *  Not coloured: being cheaper than most at its age hasn't meant a bargain (those rose less after). */
 export function lifecycleText(l: RowLifecycle, released: string | undefined): {
   label: string; sub: string | null; title: string;
 } {
-  const label = `Month ${l.month} · ${STAGE_LABEL[l.stage]}`;
+  const move = l.ahead ? Math.round(l.ahead.change * 100) : null;
+  const label = `Month ${l.month}` + (move == null ? '' : ` · usually ${move < 0 ? '−' : '+'}${Math.abs(move)}% next 3 mo`);
   const year = released ? Number(released.slice(0, 4)) : null;
   const span = `${l.fromYear}–${l.toYear} releases${year != null && year >= l.fromYear && year <= l.toYear ? ` other than ${year}` : ''}`;
   let title = `Month ${l.month} since release. Products like this have usually hit their lowest price between months ` +
-    `${l.bottomFrom} and ${l.bottomTo} (the middle half of them).`;
+    `${l.bottomFrom} and ${l.bottomTo} after release (the middle half of them): ${STAGE_WHERE[l.stage]}.`;
   if (l.ahead) {
     const c = l.ahead.change;
     title += ` Over the next 3 months, products at this stage moved ${c < 0 ? '−' : '+'}${Math.abs(c * 100).toFixed(1)}% ` +

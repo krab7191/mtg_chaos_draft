@@ -14,8 +14,9 @@ import (
 	"mtg-chaos-draft/db"
 )
 
-// Best deals: every buyable single pack (in-stock store listings, plus
-// TCGplayer at its market price), scored on how much cheaper buying it now
+// Best deals: every buyable single pack and booster box with a verified
+// pack count (in-stock store listings, plus TCGplayer at its market price),
+// scored on how much cheaper buying it now
 // is than paying the market price in 3 months. The page adds shipping,
 // applies the viewer's filters and picks the top 3 from different sets.
 //
@@ -61,12 +62,14 @@ func expectedChange(productType string, t *Trend, l *RowLifecycle) (float64, str
 // needs more. Card Kingdom's free shipping ($75) covers singles, not packs.
 var shippingDefaults = map[string]float64{cardTraderName: 5, "TCGplayer": 4} // Card Kingdom: confirmed in storeCosts
 
-// Candidate is one way to buy one pack.
+// Candidate is one way to buy one pack or box.
 type Candidate struct {
-	MTGStocksID int     `json:"mtgstocksId"`
-	SetName     string  `json:"setName"`
-	ProductType string  `json:"productType"`
-	ReleasedAt  string  `json:"releasedAt"`
+	MTGStocksID int    `json:"mtgstocksId"`
+	SetName     string `json:"setName"`
+	ProductType string `json:"productType"`
+	ReleasedAt  string `json:"releasedAt"`
+	// PacksPerBox: a booster box's verified pack count; 0 for a pack.
+	PacksPerBox int     `json:"packsPerBox,omitempty"`
 	Store       string  `json:"store"`
 	URL         string  `json:"url"`
 	Title       string  `json:"title"`
@@ -76,7 +79,7 @@ type Candidate struct {
 	// known (see storeCosts); the page estimates the rest.
 	Delivered *float64 `json:"delivered,omitempty"`
 	Market    float64  `json:"market"`
-	Contents  float64  `json:"contents"` // 0 without pull-rate data
+	Contents  float64  `json:"contents"` // whole product; 0 without pull-rate data
 	Signal    Signal   `json:"signal"`
 	// Expected: the expected price change over 3 months; ExpectedFrom says
 	// what it's based on (FromSignal, FromStage, or "" for none).
@@ -105,10 +108,11 @@ func (h *TrendsHandler) BestDeals(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	today := h.now().UTC().Truncate(24 * time.Hour)
-	// Released, sales-backed single packs.
+	// Released, sales-backed single packs, and boxes whose pack count is
+	// verified (an unverified box has no per-pack price to compare).
 	var packs []SearchResult
 	for _, p := range trackedProducts(c) {
-		if p.Box || p.MarketPrice == nil || *p.MarketPrice <= 0 || p.PriceDoubt != "" || p.ReleasedAt > today.Format(time.DateOnly) {
+		if (p.Box && p.PacksPerBox == 0) || p.MarketPrice == nil || *p.MarketPrice <= 0 || p.PriceDoubt != "" || p.ReleasedAt > today.Format(time.DateOnly) {
 			continue
 		}
 		packs = append(packs, p)
@@ -124,17 +128,21 @@ func (h *TrendsHandler) BestDeals(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	listings := map[int][]Deal{}
-	for _, d := range offersWithMarket(offers, c.products) {
+	for _, d := range offersWithMarket(offers, c.sealed()) {
 		if d.Available {
 			listings[d.MTGStocksID] = append(listings[d.MTGStocksID], d)
 		}
 	}
+	packOf := boxPacks(c, packs)
 
 	out := []Candidate{}
 	for _, row := range rows {
 		p := row.SearchResult
 		base := Candidate{MTGStocksID: p.MTGStocksID, SetName: p.SetName, ProductType: p.ProductType, ReleasedAt: p.ReleasedAt,
-			Market: *p.MarketPrice, Contents: packValue(p.MTGStocksID), Lifecycle: row.Lifecycle}
+			PacksPerBox: p.PacksPerBox, Market: *p.MarketPrice, Contents: packValue(p.MTGStocksID), Lifecycle: row.Lifecycle}
+		if p.Box {
+			base.Contents = packValue(packOf[p.MTGStocksID]) * float64(p.PacksPerBox)
+		}
 		base.Expected, base.ExpectedFrom = expectedChange(p.ProductType, row.Trend, row.Lifecycle)
 		if row.Trend != nil {
 			base.Signal = row.Trend.Signal
@@ -209,7 +217,7 @@ func liveCardKingdom(ctx context.Context, idx *packIndex, ids []int) ([]db.Offer
 	return out, nil
 }
 
-// BestDealsLive re-checks CardTrader and Card Kingdom live for the packs a page is showing
+// BestDealsLive re-checks CardTrader and Card Kingdom live for the packs and boxes a page is showing
 // (GET /api/best-deals/live?ids=1,2,3; at most ctLiveMax) and returns their
 // current listings, with the usual rules applied. Nothing is saved.
 func (h *TrendsHandler) BestDealsLive(w http.ResponseWriter, r *http.Request) {
@@ -228,7 +236,7 @@ func (h *TrendsHandler) BestDealsLive(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "couldn't reach MTGStocks — try again shortly", http.StatusBadGateway)
 		return
 	}
-	idx := newPackIndex(c.products)
+	idx := newPackIndex(c.sealed())
 	fresh, err := liveCardTrader(r.Context(), h.pool, idx, ids)
 	if err != nil {
 		log.Printf("best deals: live CardTrader check: %v", err)
@@ -243,7 +251,7 @@ func (h *TrendsHandler) BestDealsLive(w http.ResponseWriter, r *http.Request) {
 	}
 	fresh = append(fresh, ck...)
 	deals := []Deal{}
-	for _, d := range offersWithMarket(fresh, c.products) {
+	for _, d := range offersWithMarket(fresh, c.sealed()) {
 		if d.Available {
 			deals = append(deals, d)
 		}

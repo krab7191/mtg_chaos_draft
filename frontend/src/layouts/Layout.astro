@@ -288,7 +288,8 @@ const version = import.meta.env.PUBLIC_APP_VERSION;
       padding: 2rem 1.5rem;
     }
 
-    &--wide { max-width: 1200px; }
+    // Wide tables (Trends, Deals) use a big screen instead of scrolling sideways in a narrow box.
+    &--wide { max-width: 1680px; }
   }
 
   /* ── Back to top ─────────────────────────────────────────── */

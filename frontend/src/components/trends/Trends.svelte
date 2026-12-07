@@ -272,7 +272,7 @@
           <th>Set</th>
           <th class="num">Price</th>
           <th class="num" title="Price now (7-day median) against the first week after release">Since release</th>
-          <th title="Months since release, and where that usually is in a set's price life: sets slide after release, bottom out, then mostly climb">Lifecycle</th>
+          <th title="Months since release, and how products at that age usually moved over the next 3 months: sets slide after release, hit a low, then mostly climb. Hover a cell for the usual low-price months">Lifecycle</th>
           <th class="num" title="Lowest 7-day median price since release: one odd day can't set it">Low since release</th>
           <th class="num" title="Change in the 7-day median price">{th?.trendWindow ?? 30} days</th>
           <th class="num" title="Value of the cards inside that sell as singles ($0.50+, basic lands excluded; pull rates × card prices), and its 2-week change">Contents</th>
@@ -439,9 +439,10 @@
         Collector prices often don't drop much after release, so this rule doesn't require a drop.</li>
       <li><strong>Lifecycle</strong>: months since release, against the usual life of a set's price, built from
         this server's history of every product whose prices start at release (regular and Collector separately, each set
-        compared with a curve built without its own release year). Sets usually slide after release, bottom out (the
-        hover gives the usual months), then climb. The cell shows this product's price as a
-        multiple of its release price next to the usual multiple at that age. Tested on release years each curve wasn't
+        compared with a curve built without its own release year). Sets usually slide after release, hit a low (the
+        hover gives the usual months), then climb. The cell shows months since release and how products at that stage
+        usually moved over the next 3 months, then this product's price as a multiple of its release price next to the
+        usual multiple at that age. Tested on release years each curve wasn't
         built from, the stage held up (before the usual bottom prices mostly kept falling over the next 3 months; past it
         they mostly rose), but the exact multiples didn't, and being cheaper than most at its age didn't mean a bargain
         (those packs went on to rise less). The hover shows the stage's record and the usual range.</li>
@@ -556,7 +557,7 @@
 
   /* position: relative keeps absolutely positioned bits (screen-reader labels) inside the
      scroll box; otherwise they sit at the table's full width and widen the page on phones. */
-  .table-wrap { position: relative; overflow-x: auto; border: 1px solid var(--color-border); border-radius: var(--radius); }
+  .table-wrap { position: relative; overflow-x: auto; container-type: inline-size; border: 1px solid var(--color-border); border-radius: var(--radius); }
   .trends { width: 100%; border-collapse: collapse; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
   .trends th {
     text-align: left; font-size: 0.72rem; font-weight: 500; color: var(--color-text-muted);
@@ -583,7 +584,10 @@
   .detail td { background: var(--color-bg); padding: 0.75rem 1rem 1rem; white-space: normal; }
   /* On a phone the table is wider than the screen: keep the chart screen-wide
      and in view while the table scrolls sideways. */
-  .detail__inner { position: sticky; left: 1rem; max-width: calc(100vw - 4.25rem); }
+  /* Sized to the visible table box (not the window: on a wide screen the
+     window is wider than the page, and a window-wide panel made the table
+     scroll sideways). The detail cell's padding is 1rem a side. */
+  .detail__inner { position: sticky; left: 1rem; max-width: calc(100cqi - 2rem); }
 
   .signal--unproven { opacity: 0.55; }
   .lifecycle { font-size: 0.85rem; white-space: nowrap; cursor: help; }

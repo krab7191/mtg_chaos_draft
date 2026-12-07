@@ -225,6 +225,15 @@ describe('BestDeals, details', () => {
     expect(text(container.querySelector('.settings'))).toContain('Card Kingdom prices include shipping & tax ($9.07 shipping per 3 packs + 7.5% sales tax).');
   });
 
+  it('shows a box pick and a box runner-up with their delivered price per pack', async () => {
+    const box = (id: number, market: number) => cand(id, { productType: 'Play Booster Box', packsPerBox: 30, price: 100, delivered: 106, market });
+    const cands = [box(1, 200), box(2, 190), box(3, 180), box(4, 150)];
+    const { container } = mount({ ...resp, candidates: cands });
+    await waitFor(() => expect(container.querySelectorAll('.runners li')).toHaveLength(1));
+    expect(text(container.querySelector('.pick .per-pack'))).toBe('$3.53/pack · 30 packs');
+    expect(text(container.querySelector('.runners li'))).toContain('$106.00 delivered ($3.53/pack · 30 packs) at Card Kingdom');
+  });
+
   it("labels a confirmed runner-up's price delivered", async () => {
     const ck = { 'Card Kingdom': { shippingPerOrder: 9.07, packsPerOrder: 3, taxRate: 0.075 } };
     const cands = [1, 2, 3].map(i => cand(i, { store: 'TCGplayer', market: 40 })).concat(cand(4, { price: 6.49, delivered: 10.23, market: 12 }));

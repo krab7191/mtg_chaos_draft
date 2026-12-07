@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { rank, topPicks, reasons, withLive, toCheck, shippingSettings, shippingCost, packsPerOrder, type Candidate } from './bestdeals';
+import { rank, topPicks, reasons, perPackText, withLive, toCheck, shippingSettings, shippingCost, packsPerOrder, type Candidate } from './bestdeals';
 import type { RowLifecycle } from './trends';
 import { NO_FILTERS } from './deals';
 
@@ -35,6 +35,19 @@ describe('best deals ranking', () => {
     expect(r.delivered).toBeCloseTo(4.5 + 8 / 3);
   });
 
+  it('a box ships as its own order and shows its delivered price per pack', () => {
+    const [box] = rank([cand({ productType: 'Play Booster Box', packsPerBox: 30, price: 100, market: 120 })], NO_FILTERS, ship);
+    expect(box.delivered).toBe(106); // the whole $6 order, not a third of it
+    expect(perPackText(box)).toBe('$3.53/pack · 30 packs');
+    expect(perPackText(rank([cand()], NO_FILTERS, ship)[0])).toBe('');
+  });
+
+  it('the max price filter compares a box per pack', () => {
+    const box = cand({ productType: 'Play Booster Box', packsPerBox: 30, price: 100, market: 120, delivered: 105 });
+    expect(rank([box], { ...NO_FILTERS, maxPrice: 4 }, ship)).toHaveLength(1);  // $3.50 a pack
+    expect(rank([box], { ...NO_FILTERS, maxPrice: 3 }, ship)).toHaveLength(0);
+  });
+
   it('keeps 3 different sets, and an excluded language is replaced by the next pack', () => {
     const all = [
       cand({ mtgstocksId: 1, setName: 'A', market: 30, language: 'fr' }),
@@ -54,7 +67,7 @@ describe('best deals ranking', () => {
     expect(reasons(r)).toEqual([
       '18% under the likely market price in 3 months ($12.98)',
       "25% under TCGplayer's market price ($12.00) today",
-      '↗ Climbing: packs like this were up ~8% 3 months later, so waiting rarely pays',
+      '↗ Climbing: products like this were up ~8% 3 months later, so waiting rarely pays',
       '20% over its lowest of the last 6 months',
       'Sellable cards inside: $13.66 (↑5% over 2 weeks)',
     ]);
@@ -64,15 +77,15 @@ describe('best deals ranking', () => {
       'New set: usually ~7% cheaper 3 months on',
     ]);
     expect(reasons(rank([cand({ store: 'TCGplayer', price: 12, signal: 'rising', expected: 0.077, expectedFrom: 'signal' })], NO_FILTERS, ship)[0]))
-      .toContain('↑ Rising: Collector packs like this were up ~8% 3 months later');
+      .toContain('↑ Rising: Collector products like this were up ~8% 3 months later');
   });
 
   it('words the lifecycle stage, a missing outlook, the 6-month low and contents', () => {
     const why = (over: Partial<Candidate>) => reasons(rank([cand({ store: 'TCGplayer', price: 10, market: 10, ...over })], NO_FILTERS, ship)[0]);
     expect(why({ expected: 0.06, expectedFrom: 'stage', lifecycle: lifecycle() }))
-      .toContain('Month 14, past the usual bottom: packs at this stage moved +6% over the next 3 months (up 72% of the time)');
+      .toContain('Month 14, past the usual bottom: products at this stage moved +6% over the next 3 months (up 72% of the time)');
     expect(why({ expected: -0.04, expectedFrom: 'stage', lifecycle: lifecycle({ month: 2, stage: 'falling', ahead: { change: -0.04, up: 0.36, n: 200 } }) }))
-      .toContain('Month 2, before the usual bottom: packs at this stage moved −4% over the next 3 months (up 36% of the time)');
+      .toContain('Month 2, before the usual bottom: products at this stage moved −4% over the next 3 months (up 36% of the time)');
     expect(why({ expectedFrom: 'stage' })).toContain('No price outlook: not enough history, so this counts as no change');
     expect(why({})).toContain('No price outlook: not enough history, so this counts as no change');
     expect(why({ aboveRecentLow: 0.004 })).toContain('At its lowest of the last 6 months');

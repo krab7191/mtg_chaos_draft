@@ -4,7 +4,7 @@
   import { money } from '../../lib/trends';
   import { languageLabel, confirmedNote } from '../../lib/deals';
   import { filters } from '../../lib/filters.svelte';
-  import { rank, topPicks, reasons, verdict, withLive, toCheck, shippingSettings, shippingCost, packsPerOrder, type BestDealsResponse, type ShippingSettings, type LiveOffer } from '../../lib/bestdeals';
+  import { rank, topPicks, reasons, verdict, perPackText, withLive, toCheck, shippingSettings, shippingCost, packsPerOrder, type BestDealsResponse, type ShippingSettings, type LiveOffer } from '../../lib/bestdeals';
   import Spinner from '../Spinner.svelte';
 
   let data = $state<BestDealsResponse | null>(null);
@@ -104,6 +104,7 @@
               <strong>{money(p.delivered)}</strong>{p.confirmed ? ' delivered' : ''} at
               {#if p.url}<a href={p.url} target="_blank" rel="noopener noreferrer">{p.store}</a>{:else}{p.store}{/if}
               <span class="muted">{p.confirmed ? `(${money(p.price)} + shipping & tax)` : p.delivered > p.price ? `(${money(p.price)} + about ${money(p.delivered - p.price)} shipping)` : ''}</span>
+              {#if perPackText(p)}<span class="per-pack">{perPackText(p)}</span>{/if}
             </p>
             <ul class="pick__why">
               {#each reasons(p) as why (why)}<li>{why}</li>{/each}
@@ -120,7 +121,7 @@
           {#each runnersUp as p (p.mtgstocksId + p.store + p.url)}
             <li>
               {p.setName} {p.productType}{languageLabel(p.language) ? ` (${languageLabel(p.language)})` : ''} —
-              {money(p.delivered)}{p.confirmed ? ' delivered' : ''} at {p.store}: {verdict(p)}
+              {money(p.delivered)}{p.confirmed ? ' delivered' : ''}{perPackText(p) ? ` (${perPackText(p)})` : ''} at {p.store}: {verdict(p)}
             </li>
           {/each}
         </ol>
@@ -130,15 +131,15 @@
     <details class="settings">
       <summary>How these are picked · shipping</summary>
       <p class="note">
-        Every in-stock pack (Card Kingdom, CardTrader, and TCGplayer at its market price) is scored on
+        Every in-stock pack and booster box (Card Kingdom, CardTrader for packs, and TCGplayer at its market price) is scored on
         <strong>how much cheaper it is now, delivered, than the market price is likely to be in 3 months</strong>. The
-        likely change comes from, in order: a proven buy signal (climbing; rising for Collector packs), with how such packs
-        moved over the next 3 months in 2019–2026 price histories; else the pack's lifecycle stage, with how packs at that
+        likely change comes from, in order: a proven buy signal (climbing; rising for Collector), with how such products
+        moved over the next 3 months in 2019–2026 price histories; else the product's lifecycle stage, with how products at that
         stage moved over the next 3 months on this server's history (before the usual bottom mostly down, past it mostly
-        up); else, for a new set, its usual slide. So a store discount counts most, and buying a pack that's likely to fall
+        up); else, for a new set, its usual slide. So a store discount counts most, and buying something that's likely to fall
         anyway counts less. These are typical moves, not promises.
-        The top 3 are from different sets. Unreleased sets, products without real sales and listings far above market are
-        left out. The value of the sellable cards inside ($0.50+, no basic lands) is shown but not scored: sealed is bought
+        The top 3 are from different sets. Boxes are only included once their pack count is verified, and ship as an order
+        of their own. Unreleased sets, products without real sales and listings far above market are left out. The value of the sellable cards inside ($0.50+, no basic lands) is shown but not scored: sealed is bought
         to keep.
       </p>
       <p class="note">Language and max price come from the filter bar at the top of the page.</p>
@@ -167,6 +168,7 @@
   .pick__rank { font-size: 1.6rem; font-weight: 700; color: var(--tone-great); min-width: 1.6rem; }
   .pick__name { font-size: 1rem; margin: 0 0 0.25rem; }
   .pick__buy { margin: 0 0 0.4rem; font-size: 0.9rem; }
+  .per-pack { display: block; font-size: 0.8rem; color: var(--color-text-muted); }
   .pick__why { margin: 0; padding-left: 1.1rem; font-size: 0.85rem; color: var(--color-text-muted); }
   .pick__why li:first-child { color: var(--color-text); }
   .lang {

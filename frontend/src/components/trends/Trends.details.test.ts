@@ -379,10 +379,10 @@ describe('Trends price dates and backtest results', () => {
 
   it('shows where each product is in its lifecycle', async () => {
     const lifecycle = { month: 5, stage: 'bottom' as const, typical: { median: 0.86, lo: 0.72, hi: 0.95, n: 98 }, ratio: 1.2,
-      bottomFrom: 3, bottomTo: 16, fromYear: 2021, toYear: 2026 };
+      bottomFrom: 3, bottomTo: 16, fromYear: 2021, toYear: 2026, ahead: { change: 0.013, up: 0.56, n: 1164 } };
     const { container } = await mount([row(1, { lifecycle }), row(2)]);
     const cell = container.querySelector('#trend-1 td.lifecycle');
-    expect(text(cell)).toBe('Month 5 · usual bottom months1.20× release · usual 0.86×');
+    expect(text(cell)).toBe('Month 5 · usually +1% next 3 mo1.20× release · usual 0.86×');
     expect(cell?.querySelector('.sub')?.className).not.toMatch(/tone--/);
     expect(cell?.querySelector('span')?.getAttribute('title')).toContain('Pricier than most at this age');
     expect(text(container.querySelector('#trend-2 td.lifecycle'))).toBe('—');

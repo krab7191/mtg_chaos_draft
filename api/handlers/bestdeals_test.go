@@ -102,8 +102,8 @@ func TestBestDeals_RankedByExpectedChange(t *testing.T) {
 	}
 }
 
-// Only released, priced single packs: released today
-// counts; boxes, unpriced and future packs don't.
+// Only released, priced packs and verified boxes: released today counts;
+// a box without a verified pack count, unpriced and future packs don't.
 func TestBestDeals_Candidates(t *testing.T) {
 	trendsDB(t)
 	resetContents(t)
@@ -113,7 +113,7 @@ func TestBestDeals_Candidates(t *testing.T) {
 	const sets = `[
 	  {"name": "Today Set", "abbreviation": "TDY", "date": "2024-01-01", "products": [
 	    {"id": 1, "name": "Draft Booster Pack", "type": "draft_booster", "latestPrice": {"average": 5, "market": 5}},
-	    {"id": 2, "name": "Booster Display", "type": "boosterbox", "latestPrice": {"average": 90, "market": 90}},
+	    {"id": 990002, "name": "Booster Display", "type": "boosterbox", "latestPrice": {"average": 90, "market": 90}},
 	    {"id": 3, "name": "Collector Booster Pack", "type": "collector_booster", "latestPrice": null}]},
 	  {"name": "Next Set", "abbreviation": "NXT", "date": "2024-01-02", "products": [
 	    {"id": 4, "name": "Draft Booster Pack", "type": "draft_booster", "latestPrice": {"average": 5, "market": 5}}]}
@@ -126,6 +126,61 @@ func TestBestDeals_Candidates(t *testing.T) {
 	_ = json.Unmarshal(rr.Body.Bytes(), &b)
 	if len(b.Candidates) != 1 || b.Candidates[0].MTGStocksID != 1 {
 		t.Errorf("want only today's priced pack: %+v", b.Candidates)
+	}
+}
+
+// A box with a verified pack count is a candidate: at TCGplayer's market
+// price and at Card Kingdom delivered (a box ships on its own), with the
+// sellable cards of all its packs.
+func TestBestDeals_Boxes(t *testing.T) {
+	ctx := trendsDB(t)
+	pool := testhelper.Pool(t)
+	resetContents(t)
+	verifiedBoxPacks[990002] = 24
+	t.Cleanup(func() { delete(verifiedBoxPacks, 990002) })
+	contentsMu.Lock()
+	contentsValue = map[int]float64{1: 9}
+	contentsMu.Unlock()
+	_ = db.ReplaceStoreOffers(ctx, pool, cardKingdomName, []db.Offer{
+		{URL: "ck-box", MTGStocksID: 990002, Title: "Today Set Draft Booster Box", Price: 80, Available: true},
+	})
+	const sets = `[
+	  {"name": "Today Set", "abbreviation": "TDY", "date": "2024-01-01", "products": [
+	    {"id": 1, "name": "Draft Booster Pack", "type": "draft_booster", "latestPrice": {"average": 5, "market": 5}},
+	    {"id": 990002, "name": "Draft Booster Display", "type": "boosterbox", "latestPrice": {"average": 90, "market": 90}}]}
+	]`
+	rr := httptest.NewRecorder()
+	withMockClient(200, sets, func() {
+		newTestTrendsHandler(t).BestDeals(rr, httptest.NewRequest(http.MethodGet, "/api/best-deals", nil))
+	})
+	var b bestResp
+	_ = json.Unmarshal(rr.Body.Bytes(), &b)
+	var boxes []Candidate
+	for _, c := range b.Candidates {
+		if c.MTGStocksID == 990002 {
+			boxes = append(boxes, c)
+		}
+	}
+	if len(boxes) != 2 {
+		t.Fatalf("box candidates: %+v", b.Candidates)
+	}
+	for _, c := range boxes {
+		if c.PacksPerBox != 24 || c.Contents != 9*24 || c.Market != 90 {
+			t.Errorf("box: %+v", c)
+		}
+	}
+	// ($80 + $9.07 shipping) × 1.075 tax = $95.75
+	ck := boxes[1]
+	if boxes[0].Store == cardKingdomName {
+		ck = boxes[0]
+	}
+	if ck.Store != cardKingdomName || ck.Delivered == nil || *ck.Delivered != 95.75 {
+		t.Errorf("Card Kingdom box: %+v", ck)
+	}
+	for _, c := range b.Candidates {
+		if c.MTGStocksID == 1 && c.PacksPerBox != 0 {
+			t.Errorf("pack: %+v", c)
+		}
 	}
 }
 
