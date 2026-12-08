@@ -56,7 +56,7 @@
     if (!data || live === 'checking') return;
     // Stryker disable next-line ConditionalExpression: a check after a failure only succeeds RETRY_MS later anyway
     if (live === 'failed' && now - failedAt < RETRY_MS) return;
-    const ids = toCheck(ranked, id => now - (checkedAt.get(id) ?? -Infinity) < FRESH_MS);
+    const ids = toCheck(packs, id => now - (checkedAt.get(id) ?? -Infinity) < FRESH_MS);
     if (ids.length > 0) checkLive(ids);
   });
 
@@ -72,8 +72,12 @@
   });
 
   const ranked = $derived(data ? rank(data.candidates, filters, ship) : []);
-  const picks = $derived(topPicks(ranked, 3));
-  const runnersUp = $derived(topPicks(ranked, 10).slice(3));
+  // Packs and boxes are ranked apart: a box is a far bigger buy, and one
+  // shouldn't crowd out the pack buys the signals are for.
+  const packs = $derived(ranked.filter(r => !r.packsPerBox));
+  const picks = $derived(topPicks(packs, 3));
+  const runnersUp = $derived(topPicks(packs, 10).slice(3));
+  const boxes = $derived(topPicks(ranked.filter(r => r.packsPerBox), 5));
 </script>
 
 <section class="best">
@@ -81,7 +85,7 @@
     <Spinner label="Loading the best deals…" />
   {:else if !data}
     <p class="note">Best deals aren't available right now.</p>
-  {:else if picks.length === 0}
+  {:else if picks.length === 0 && boxes.length === 0}
     <p class="note">Nothing to rank yet: pack contents values and store listings load after the server's daily run.</p>
   {:else}
     {#if live === 'checking'}
@@ -114,6 +118,9 @@
       {/each}
     </ol>
 
+    {#if picks.length === 0}
+      <p class="note">No single packs to rank right now.</p>
+    {/if}
     {#if runnersUp.length > 0}
       <details class="more">
         <summary>Runners-up</summary>
@@ -128,18 +135,34 @@
       </details>
     {/if}
 
+    {#if boxes.length > 0}
+      <details class="more boxes">
+        <summary>Booster boxes</summary>
+        <ol class="runners">
+          {#each boxes as p (p.mtgstocksId + p.store + p.url)}
+            <li>
+              {p.setName} {p.productType}{languageLabel(p.language) ? ` (${languageLabel(p.language)})` : ''} —
+              {#if p.url}<a href={p.url} target="_blank" rel="noopener noreferrer">{money(p.delivered)}</a>{:else}{money(p.delivered)}{/if}{p.confirmed ? ' delivered' : ''}{perPackText(p) ? ` (${perPackText(p)})` : ''} at {p.store}: {verdict(p)}
+            </li>
+          {/each}
+        </ol>
+      </details>
+    {/if}
+
     <details class="settings">
       <summary>How these are picked · shipping</summary>
       <p class="note">
-        Every in-stock pack and booster box (Card Kingdom, CardTrader for packs, and TCGplayer at its market price) is scored on
+        Every in-stock pack (Card Kingdom, CardTrader and TCGplayer at its market price) is scored on
         <strong>how much cheaper it is now, delivered, than the market price is likely to be in 3 months</strong>. The
         likely change comes from, in order: a proven buy signal (climbing; rising for Collector), with how such products
         moved over the next 3 months in 2019–2026 price histories; else the product's lifecycle stage, with how products at that
         stage moved over the next 3 months on this server's history (before the usual bottom mostly down, past it mostly
-        up); else, for a new set, its usual slide. So a store discount counts most, and buying something that's likely to fall
+        up); else, for a new set, its usual slide. Those records come from sets released since 2019, so from 5 years old a
+        product is judged by how products its age moved over 3 months in 2021–2026 instead (5–10 years about +1%, 20+ years
+        flat). So a store discount counts most, and buying something that's likely to fall
         anyway counts less. These are typical moves, not promises.
-        The top 3 are from different sets. Boxes are only included once their pack count is verified, and ship as an order
-        of their own. Unreleased sets, products without real sales and listings far above market are left out. The value of the sellable cards inside ($0.50+, no basic lands) is shown but not scored: sealed is bought
+        The top 3 are from different sets. Booster boxes are scored the same way but listed on their own, under the packs:
+        a box is a much bigger buy. A box is only included once its pack count is verified, and ships as an order of its own. Unreleased sets, products without real sales and listings far above market are left out. The value of the sellable cards inside ($0.50+, no basic lands) is shown but not scored: sealed is bought
         to keep.
       </p>
       <p class="note">Language and max price come from the filter bar at the top of the page.</p>

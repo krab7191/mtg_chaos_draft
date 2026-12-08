@@ -93,7 +93,7 @@ func TestBestDeals_RankedByExpectedChange(t *testing.T) {
 	if c := b.Candidates[1]; c.Lifecycle == nil || c.Lifecycle.Stage != StagePast || c.AboveRecentLow == nil || *c.AboveRecentLow != 0 {
 		t.Errorf("pack 4: %+v", c)
 	}
-	if math.Abs(b.Candidates[0].score()-(4.5*0.95/3-1)) > 1e-9 {
+	if math.Abs(b.Candidates[0].score()-(1-3/(4.5*0.95))) > 1e-9 {
 		t.Errorf("score: %v", b.Candidates[0].score())
 	}
 	delivered := 4.0
@@ -195,18 +195,26 @@ func TestExpectedChange(t *testing.T) {
 		l    *RowLifecycle
 		want float64
 		from string
+		m    int
 	}{
-		{"Play Booster", &Trend{Signal: SignalClimbing}, stage, 0.082, FromSignal},
-		{"Play Booster", &Trend{Signal: SignalRising}, stage, 0.06, FromStage}, // not proven for regular
-		{"Collector Booster", &Trend{Signal: SignalRising}, stage, 0.077, FromSignal},
-		{"Play Booster", &Trend{Signal: SignalFloor}, stage, 0.06, FromStage},
-		{"Play Booster", &Trend{Signal: SignalNew}, nil, -0.065, FromSignal},
-		{"Play Booster", &Trend{Signal: SignalNew}, &RowLifecycle{Stage: StageFalling}, -0.065, FromSignal}, // no record for the stage
-		{"Play Booster", &Trend{Signal: SignalStable}, nil, 0, ""},
-		{"Play Booster", nil, nil, 0, ""},
+		{"Play Booster", &Trend{Signal: SignalClimbing}, stage, 0.082, FromSignal, 0},
+		// From 5 years old, the age records: climbing only where it beats any day.
+		{"Booster Box", &Trend{Signal: SignalClimbing}, stage, 0.04, FromAge, 60},
+		{"Booster Box", &Trend{Signal: SignalStable}, stage, 0.014, FromAge, 119},
+		{"Booster Box", &Trend{Signal: SignalClimbing}, stage, 0.019, FromAge, 120},
+		{"Booster Box", &Trend{Signal: SignalClimbing}, stage, 0, FromAge, 310}, // Planeshift (309 months): 0%, not +8%
+		{"Booster Box", nil, stage, 0, FromAge, 240},
+		{"Collector Booster", &Trend{Signal: SignalRising}, stage, 0, "", 61},     // no collector record that old
+		{"Play Booster", &Trend{Signal: SignalRising}, stage, 0.06, FromStage, 0}, // not proven for regular
+		{"Collector Booster", &Trend{Signal: SignalRising}, stage, 0.077, FromSignal, 0},
+		{"Play Booster", &Trend{Signal: SignalFloor}, stage, 0.06, FromStage, 0},
+		{"Play Booster", &Trend{Signal: SignalNew}, nil, -0.065, FromSignal, 0},
+		{"Play Booster", &Trend{Signal: SignalNew}, &RowLifecycle{Stage: StageFalling}, -0.065, FromSignal, 0}, // no record for the stage
+		{"Play Booster", &Trend{Signal: SignalStable}, nil, 0, "", 0},
+		{"Play Booster", nil, nil, 0, "", 0},
 	}
 	for _, c := range cases {
-		got, from := expectedChange(c.kind, c.t, c.l)
+		got, from := expectedChange(c.kind, c.t, c.l, c.m)
 		if math.Abs(got-c.want) > 1e-9 || from != c.from {
 			t.Errorf("%s %+v: %v %q, want %v %q", c.kind, c.t, got, from, c.want, c.from)
 		}

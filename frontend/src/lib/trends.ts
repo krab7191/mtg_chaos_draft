@@ -410,8 +410,23 @@ export interface RowLifecycle {
   ratio?: number;
   bottomFrom: number; bottomTo: number;
   fromYear: number; toYear: number;
-  /** How products at this stage moved over the next 3 months: median change and share that rose. */
+  /** How products at this stage moved over the next 3 months: median change and share that rose.
+   *  From 5 years old: how products that old moved (ageBand set). */
   ahead?: { change: number; up: number; n: number };
+  ageBand?: AgeBand;
+}
+
+/** An age record: products from `fromMonths` to `toMonths` (absent: and older) months since release. */
+export interface AgeBand { fromMonths: number; toMonths?: number; up: number; products: number; climbing?: boolean }
+
+/** A product's age: months for the first two years, then whole years. */
+export function ageText(month: number): string {
+  return month < 24 ? `Month ${month}` : `${Math.floor(month / 12)} years`;
+}
+
+/** An age band in years: "5–10 years old", "20+ years old". */
+export function ageBandText(b: AgeBand): string {
+  return b.toMonths ? `${b.fromMonths / 12}–${b.toMonths / 12} years old` : `${b.fromMonths / 12}+ years old`;
 }
 
 export const STAGE_LABEL: Record<RowLifecycle['stage'], string> = {
@@ -432,10 +447,17 @@ export function lifecycleText(l: RowLifecycle, released: string | undefined): {
   label: string; sub: string | null; title: string;
 } {
   const move = l.ahead ? Math.round(l.ahead.change * 100) : null;
-  const label = `Month ${l.month}` + (move == null ? '' : ` · usually ${move < 0 ? '−' : '+'}${Math.abs(move)}% next 3 mo`);
+  const label = ageText(l.month) + (move == null ? '' : move === 0 ? ' · usually flat next 3 mo' : ` · usually ${move < 0 ? '−' : '+'}${Math.abs(move)}% next 3 mo`);
+  if (l.ageBand && l.ahead) {
+    const c = l.ahead.change;
+    return { label, sub: null, title: `${ageText(l.month)} since release. Products ${ageBandText(l.ageBand)} moved ` +
+      `${c < 0 ? '−' : '+'}${Math.abs(c * 100).toFixed(1)}% over the next 3 months (median of ${l.ageBand.products} products, ` +
+      `prices 2021–2026), rising ${Math.round(l.ahead.up * 100)}% of the time. Old sets move slowly: the release-curve records ` +
+      'of newer sets don\'t apply. Typical moves, not a forecast.' };
+  }
   const year = released ? Number(released.slice(0, 4)) : null;
   const span = `${l.fromYear}–${l.toYear} releases${year != null && year >= l.fromYear && year <= l.toYear ? ` other than ${year}` : ''}`;
-  let title = `Month ${l.month} since release. Products like this have usually hit their lowest price between months ` +
+  let title = `${ageText(l.month)} since release. Products like this have usually hit their lowest price between months ` +
     `${l.bottomFrom} and ${l.bottomTo} after release (the middle half of them): ${STAGE_WHERE[l.stage]}.`;
   if (l.ahead) {
     const c = l.ahead.change;

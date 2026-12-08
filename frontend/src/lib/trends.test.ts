@@ -346,6 +346,24 @@ describe('trends page helpers', () => {
     expect(priceToneText(trend({}))).toBe('At its lowest of the last 6 months (7-day median)');
   });
 
+  it('words an old product by its age in years and the record of products that old', () => {
+    const old: RowLifecycle = { month: 374, stage: 'past', bottomFrom: 3, bottomTo: 16, fromYear: 2021, toYear: 2026,
+      ahead: { change: 0, up: 0.48, n: 96 }, ageBand: { fromMonths: 240, up: 0.48, products: 96 } };
+    const t = lifecycleText(old, '1995-06-03');
+    expect(t.label).toBe('31 years · usually flat next 3 mo');
+    expect(t.sub).toBeNull();
+    expect(t.title).toBe('31 years since release. Products 20+ years old moved +0.0% over the next 3 months (median of 96 products, ' +
+      "prices 2021–2026), rising 48% of the time. Old sets move slowly: the release-curve records of newer sets don't apply. " +
+      'Typical moves, not a forecast.');
+    const seven = lifecycleText({ ...old, month: 86, ahead: { change: 0.014, up: 0.58, n: 124 }, ageBand: { fromMonths: 60, toMonths: 120, up: 0.58, products: 124 } }, undefined);
+    expect(seven.label).toBe('7 years · usually +1% next 3 mo');
+    expect(seven.title).toContain('Products 5–10 years old moved +1.4%');
+    // An old collector product without a record: just its age.
+    expect(lifecycleText({ ...old, month: 86, ahead: undefined, ageBand: undefined }, undefined).label).toBe('7 years');
+    expect(lifecycleText({ ...old, month: 30, ahead: { change: -0.02, up: 0.4, n: 9 }, ageBand: undefined }, undefined).label).toBe('2 years · usually −2% next 3 mo');
+    expect(lifecycleText({ ...old, month: 23, ahead: undefined, ageBand: undefined }, undefined).label).toBe('Month 23');
+  });
+
   it('words a lifecycle: stage, price against the usual at that age, and where the curve comes from', () => {
     const l = (over: Partial<RowLifecycle> = {}): RowLifecycle => ({
       month: 5, stage: 'bottom', typical: { median: 0.86, lo: 0.72, hi: 0.95, n: 98 }, ratio: 0.7,

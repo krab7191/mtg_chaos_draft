@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { rank, topPicks, reasons, perPackText, withLive, toCheck, shippingSettings, shippingCost, packsPerOrder, type Candidate } from './bestdeals';
+import { rank, topPicks, reasons, verdict, perPackText, withLive, toCheck, shippingSettings, shippingCost, packsPerOrder, type Candidate } from './bestdeals';
 import type { RowLifecycle } from './trends';
 import { NO_FILTERS } from './deals';
 
@@ -19,13 +19,16 @@ describe('best deals ranking', () => {
     expect([r.later, r.score]).toEqual([12, 0]);
     const up = rank([cand({ expected: 0.1 })], NO_FILTERS, ship)[0];
     expect(up.later).toBeCloseTo(13.2);
-    expect(up.score).toBeCloseTo(0.1);
-    expect(rank([cand({ expected: -0.1 })], NO_FILTERS, ship)[0].score).toBeCloseTo(-0.1);
+    // 1 − 12 ÷ 13.20: how far under the later price, not how far that is over the price.
+    expect(up.score).toBeCloseTo(0.0909);
+    const down = rank([cand({ expected: -0.1 })], NO_FILTERS, ship)[0];
+    expect(down.score).toBeCloseTo(1 - 12 / 10.8);
+    expect(verdict(down)).toBe('11% over the likely market price in 3 months ($10.80): waiting may pay');
   });
 
   it('shipping can change the order', () => {
-    const ct = cand({ mtgstocksId: 1, setName: 'A', store: 'CardTrader', price: 9 });    // 12 / 11 − 1 = 9%
-    const ck = cand({ mtgstocksId: 2, setName: 'B', store: 'Card Kingdom', price: 10 }); // 12 / 10 − 1 = 20%
+    const ct = cand({ mtgstocksId: 1, setName: 'A', store: 'CardTrader', price: 9 });    // 1 − 11 / 12 = 8%
+    const ck = cand({ mtgstocksId: 2, setName: 'B', store: 'Card Kingdom', price: 10 }); // 1 − 10 / 12 = 17%
     expect(rank([ct, ck], NO_FILTERS, ship).map(r => r.setName)).toEqual(['B', 'A']);
     expect(rank([ct, ck], NO_FILTERS, { ...ship, perOrder: { CardTrader: 0 } }).map(r => r.setName)).toEqual(['A', 'B']);
   });
@@ -62,10 +65,27 @@ describe('best deals ranking', () => {
     expect(topPicks(rank(all, { ...NO_FILTERS, maxPrice: 5 }, ship))).toEqual([]);
   });
 
+  it('explains an old product from the record of products its age', () => {
+    const band = { fromMonths: 240, up: 0.48, products: 96 };
+    const old = rank([cand({ setName: 'Planeshift', productType: 'Booster Box', packsPerBox: 36, price: 1499.99, delivered: 1620, market: 2350,
+      signal: 'climbing', expected: 0, expectedFrom: 'age', ageBand: band, contents: 0 })], NO_FILTERS, ship)[0];
+    expect(reasons(old).slice(0, 3)).toEqual([
+      '31% under the likely market price in 3 months ($2350.00)',
+      "31% under TCGplayer's market price ($2350.00) today",
+      'Products 20+ years old moved 0% over the next 3 months (up 48% of the time)',
+    ]);
+    const mid = rank([cand({ signal: 'climbing', expected: 0.019, expectedFrom: 'age', ageBand: { fromMonths: 120, toMonths: 240, up: 0.53, products: 121, climbing: true } })], NO_FILTERS, ship)[0];
+    expect(reasons(mid)).toContain('↗ Climbing: climbing products 10–20 years old were up ~2% 3 months later');
+    const slow = rank([cand({ expected: 0.014, expectedFrom: 'age', ageBand: { fromMonths: 60, toMonths: 120, up: 0.58, products: 124 } })], NO_FILTERS, ship)[0];
+    expect(reasons(slow)).toContain('Products 5–10 years old moved +1% over the next 3 months (up 58% of the time)');
+    // No band sent: no outlook.
+    expect(reasons(rank([cand({ expectedFrom: 'age' })], NO_FILTERS, ship)[0])).toContain('No price outlook: not enough history, so this counts as no change');
+  });
+
   it('explains each pick', () => {
     const [r] = rank([cand({ price: 9, market: 12, contents: 13.66, signal: 'climbing', expected: 0.082, expectedFrom: 'signal', evChange: 0.05, aboveRecentLow: 0.2 })], NO_FILTERS, ship);
     expect(reasons(r)).toEqual([
-      '18% under the likely market price in 3 months ($12.98)',
+      '15% under the likely market price in 3 months ($12.98)',
       "25% under TCGplayer's market price ($12.00) today",
       '↗ Climbing: products like this were up ~8% 3 months later, so waiting rarely pays',
       '20% over its lowest of the last 6 months',

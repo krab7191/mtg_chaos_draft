@@ -225,13 +225,32 @@ describe('BestDeals, details', () => {
     expect(text(container.querySelector('.settings'))).toContain('Card Kingdom prices include shipping & tax ($9.07 shipping per 3 packs + 7.5% sales tax).');
   });
 
-  it('shows a box pick and a box runner-up with their delivered price per pack', async () => {
+  it('lists boxes apart from the pack picks, even when a box scores best', async () => {
     const box = (id: number, market: number) => cand(id, { productType: 'Play Booster Box', packsPerBox: 30, price: 100, delivered: 106, market });
-    const cands = [box(1, 200), box(2, 190), box(3, 180), box(4, 150)];
+    // Boxes at 89–100% under beat every pack; six of them, one listing twice.
+    const boxes = [box(11, 200), box(12, 190), box(13, 180), box(14, 170), box(15, 160), box(16, 150), { ...box(11, 200), store: 'TCGplayer', url: 'https://tcg/11' }];
+    const cands = [...boxes, cand(1), cand(2), cand(3), cand(4)];
     const { container } = mount({ ...resp, candidates: cands });
-    await waitFor(() => expect(container.querySelectorAll('.runners li')).toHaveLength(1));
-    expect(text(container.querySelector('.pick .per-pack'))).toBe('$3.53/pack · 30 packs');
-    expect(text(container.querySelector('.runners li'))).toContain('$106.00 delivered ($3.53/pack · 30 packs) at Card Kingdom');
+    await waitFor(() => expect(container.querySelectorAll('.pick')).toHaveLength(3));
+    expect(Array.from(container.querySelectorAll('.pick__name')).map(text)).toEqual(['Set 1 Booster Pack', 'Set 2 Booster Pack', 'Set 3 Booster Pack']);
+    expect(Array.from(container.querySelectorAll('details:not(.boxes) .runners li')).map(text).map(t => t.split(' —')[0])).toEqual(['Set 4 Booster Pack']);
+    const list = container.querySelector('details.boxes')!;
+    expect((list as HTMLDetailsElement).open).toBe(false);
+    expect(text(list.querySelector('summary'))).toBe('Booster boxes');
+    const items = Array.from(list.querySelectorAll('li')).map(text);
+    // The best five, one per set.
+    expect(items.map(t => t.split(' —')[0])).toEqual(['Set 11 Play Booster Box', 'Set 12 Play Booster Box', 'Set 13 Play Booster Box', 'Set 14 Play Booster Box', 'Set 15 Play Booster Box']);
+    expect(items[0]).toContain('$106.00 delivered ($3.53/pack · 30 packs) at Card Kingdom');
+    expect(list.querySelector('a')!.getAttribute('href')).toBe('https://ck/11');
+  });
+
+  it('shows the boxes when there are no packs to rank', async () => {
+    const box = cand(11, { productType: 'Play Booster Box', packsPerBox: 30, price: 100, delivered: 106, market: 120, url: '' });
+    const { container } = mount({ ...resp, candidates: [box] });
+    await waitFor(() => expect(container.querySelector('details.boxes')).not.toBeNull());
+    expect(container.querySelectorAll('.pick')).toHaveLength(0);
+    expect(text(container.querySelector('.best'))).toContain('No single packs to rank right now.');
+    expect(container.querySelector('details.boxes a')).toBeNull();
   });
 
   it("labels a confirmed runner-up's price delivered", async () => {
@@ -239,6 +258,6 @@ describe('BestDeals, details', () => {
     const cands = [1, 2, 3].map(i => cand(i, { store: 'TCGplayer', market: 40 })).concat(cand(4, { price: 6.49, delivered: 10.23, market: 12 }));
     const { container } = mount({ ...resp, confirmed: ck, candidates: cands });
     await waitFor(() => expect(container.querySelectorAll('.runners li')).toHaveLength(1));
-    expect(text(container.querySelector('.runners li'))).toBe('Set 4 Booster Pack — $10.23 delivered at Card Kingdom: 17% under the likely market price in 3 months ($12.00)');
+    expect(text(container.querySelector('.runners li'))).toBe('Set 4 Booster Pack — $10.23 delivered at Card Kingdom: 15% under the likely market price in 3 months ($12.00)');
   });
 });

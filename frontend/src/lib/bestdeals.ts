@@ -1,13 +1,13 @@
 // Best deals: rank every buyable pack by how much cheaper buying it now is
 // than paying the market price in 3 months, with shipping.
 //
-//   score = market × (1 + expected 3-month change) ÷ (price + shipping) − 1
+//   score = 1 − (price + shipping) ÷ (market × (1 + expected 3-month change))
 //
 // The expected change (from the API) is the record of a proven buy signal,
 // else of the pack's lifecycle stage, else a new set's usual slide.
 
 import { applyFilters, type OfferFilters, type StoreOffer, type StoreCosts } from './deals';
-import { STAGE_LABEL, type Signal, type RowLifecycle } from './trends';
+import { STAGE_LABEL, ageText, ageBandText, type Signal, type RowLifecycle, type AgeBand } from './trends';
 
 export interface Candidate {
   mtgstocksId: number;
@@ -29,8 +29,10 @@ export interface Candidate {
   signal: Signal | '';
   /** Expected price change over 3 months, and what it's based on. */
   expected: number;
-  expectedFrom: 'signal' | 'stage' | '';
+  expectedFrom: 'signal' | 'stage' | 'age' | '';
   lifecycle?: RowLifecycle;
+  /** The age record behind an 'age' expected change. */
+  ageBand?: AgeBand;
   /** How far the market price is over its 6-month low. */
   aboveRecentLow?: number;
   evChange?: number;
@@ -81,7 +83,7 @@ export function rank(candidates: Candidate[], filters: OfferFilters, ship: Shipp
       const confirmed = c.delivered != null;
       const delivered = c.delivered ?? c.price + shipping(c);
       const later = c.market * (1 + c.expected);
-      return { ...c, delivered, confirmed, later, score: later / delivered - 1 };
+      return { ...c, delivered, confirmed, later, score: 1 - delivered / later };
     })
     .sort((a, b) => b.score - a.score);
 }
@@ -150,7 +152,7 @@ export function verdict(r: Ranked): string {
   // Stryker disable next-line EqualityOperator: a score of exactly 0 reads the same either way
   return r.score >= 0
     ? `${pctText(r.score)} under the likely market price in 3 months ($${r.later.toFixed(2)})`
-    : `${pctText(r.score)} over the likely market price in 3 months ($${r.later.toFixed(2)}): waiting may pay`;
+    : `${pctText(r.delivered / r.later - 1)} over the likely market price in 3 months ($${r.later.toFixed(2)}): waiting may pay`;
 }
 
 /** Why a pick is there, in plain words. */
@@ -166,8 +168,12 @@ export function reasons(r: Ranked): string[] {
   if (r.expectedFrom === 'signal' && r.signal === 'climbing') out.push(`↗ Climbing: products like this were up ~${pctText(move)} 3 months later, so waiting rarely pays`);
   else if (r.expectedFrom === 'signal' && r.signal === 'rising') out.push(`↑ Rising: Collector products like this were up ~${pctText(move)} 3 months later`);
   else if (r.expectedFrom === 'signal' && r.signal === 'new') out.push(`New set: usually ~${pctText(move)} cheaper 3 months on`);
-  else if (r.expectedFrom === 'stage' && l?.ahead) {
-    out.push(`Month ${l.month}, ${STAGE_LABEL[l.stage]}: products at this stage moved ${signed(l.ahead.change)} over the next 3 months ` +
+  else if (r.expectedFrom === 'age' && r.ageBand) {
+    out.push(r.ageBand.climbing
+      ? `↗ Climbing: climbing products ${ageBandText(r.ageBand)} were up ~${pctText(move)} 3 months later`
+      : `Products ${ageBandText(r.ageBand)} moved ${move === 0 ? '0%' : signed(move)} over the next 3 months (up ${Math.round(r.ageBand.up * 100)}% of the time)`);
+  } else if (r.expectedFrom === 'stage' && l?.ahead) {
+    out.push(`${ageText(l.month)}, ${STAGE_LABEL[l.stage]}: products at this stage moved ${signed(l.ahead.change)} over the next 3 months ` +
       `(up ${Math.round(l.ahead.up * 100)}% of the time)`);
   } else out.push('No price outlook: not enough history, so this counts as no change');
   const above = r.aboveRecentLow;

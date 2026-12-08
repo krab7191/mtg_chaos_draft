@@ -262,8 +262,10 @@ type RowLifecycle struct {
 	BottomTo   int      `json:"bottomTo"`
 	FromYear   int      `json:"fromYear"`
 	ToYear     int      `json:"toYear"`
-	// Ahead: how products at this stage moved over the next lcAhead months.
-	Ahead *StageAhead `json:"ahead,omitempty"`
+	// Ahead: how products at this stage moved over the next lcAhead months;
+	// from ageBandFrom months, how products that old moved (AgeBand set).
+	Ahead   *StageAhead  `json:"ahead,omitempty"`
+	AgeBand *AgeBandInfo `json:"ageBand,omitempty"`
 }
 
 // lifecycleFor places a released product on the usual curve of its kind,
@@ -286,7 +288,14 @@ func lifecycleFor(points []db.PricePoint, released *time.Time, today time.Time, 
 	}
 	l := &RowLifecycle{Month: month, BottomFrom: c.BottomFrom, BottomTo: c.BottomTo, FromYear: c.FromYear, ToYear: c.ToYear}
 	l.Stage = stageAt(month, c.BottomFrom, c.BottomTo)
-	if a, ok := c.Ahead[l.Stage]; ok {
+	// The stage records come from sets released since 2019: past
+	// ageBandFrom months they don't hold, and the age record is used.
+	if month >= ageBandFrom {
+		if b, ok := ageBandFor(ruleKind(productType), month); ok {
+			l.Ahead = &StageAhead{Change: b.All, Up: b.Up, N: b.Products}
+			l.AgeBand = ageBandInfo(ruleKind(productType), month, nil)
+		}
+	} else if a, ok := c.Ahead[l.Stage]; ok {
 		l.Ahead = &a
 	}
 	if month < len(c.Months) {
