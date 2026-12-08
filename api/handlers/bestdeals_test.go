@@ -67,11 +67,11 @@ func TestBestDeals(t *testing.T) {
 	}
 }
 
-// Ranked by how much cheaper buying now is than paying market in 3 months:
-// the CardTrader listing ($3 against $4.50, at the bottom stage: -5%) first,
-// then pack 4 at market (past the bottom: +10%), the Collector pack (no
-// curve: 0), and pack 1 at market (-5%).
-func TestBestDeals_RankedByExpectedChange(t *testing.T) {
+// Ranked by how far under today's market price: the CardTrader listing ($3
+// against $4.50) first, then the TCGplayer candidates at market (0%) in
+// catalog order. Each carries its expected change as context: the bottom
+// stage's -5%, past the bottom +10%, none for the Collector pack.
+func TestBestDeals_RankedByDiscount(t *testing.T) {
 	restoreRules(t)
 	ctx := trendsDB(t)
 	pool := testhelper.Pool(t)
@@ -87,13 +87,13 @@ func TestBestDeals_RankedByExpectedChange(t *testing.T) {
 	for _, c := range b.Candidates {
 		order = append(order, fmt.Sprintf("%s %d %+.2f %s", c.Store, c.MTGStocksID, c.Expected, c.ExpectedFrom))
 	}
-	if strings.Join(order, ", ") != "CardTrader 1 -0.05 stage, TCGplayer 4 +0.10 stage, TCGplayer 2 +0.00 , TCGplayer 1 -0.05 stage" {
+	if strings.Join(order, ", ") != "CardTrader 1 -0.05 stage, TCGplayer 1 -0.05 stage, TCGplayer 2 +0.00 , TCGplayer 4 +0.10 stage" {
 		t.Errorf("order: %v", order)
 	}
-	if c := b.Candidates[1]; c.Lifecycle == nil || c.Lifecycle.Stage != StagePast || c.AboveRecentLow == nil || *c.AboveRecentLow != 0 {
+	if c := b.Candidates[3]; c.Lifecycle == nil || c.Lifecycle.Stage != StagePast || c.AboveRecentLow == nil || *c.AboveRecentLow != 0 {
 		t.Errorf("pack 4: %+v", c)
 	}
-	if math.Abs(b.Candidates[0].score()-(1-3/(4.5*0.95))) > 1e-9 {
+	if math.Abs(b.Candidates[0].score()-(1-3/4.5)) > 1e-9 {
 		t.Errorf("score: %v", b.Candidates[0].score())
 	}
 	delivered := 4.0

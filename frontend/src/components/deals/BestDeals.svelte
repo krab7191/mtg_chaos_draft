@@ -4,7 +4,7 @@
   import { money } from '../../lib/trends';
   import { languageLabel, confirmedNote } from '../../lib/deals';
   import { filters } from '../../lib/filters.svelte';
-  import { rank, topPicks, reasons, verdict, perPackText, withLive, toCheck, shippingSettings, shippingCost, packsPerOrder, type BestDealsResponse, type ShippingSettings, type LiveOffer } from '../../lib/bestdeals';
+  import { rank, topPicks, reasons, verdict, isDeal, perPackText, withLive, toCheck, shippingSettings, shippingCost, packsPerOrder, type BestDealsResponse, type ShippingSettings, type LiveOffer } from '../../lib/bestdeals';
   import Spinner from '../Spinner.svelte';
 
   let data = $state<BestDealsResponse | null>(null);
@@ -74,10 +74,11 @@
   const ranked = $derived(data ? rank(data.candidates, filters, ship) : []);
   // Packs and boxes are ranked apart: a box is a far bigger buy, and one
   // shouldn't crowd out the pack buys the signals are for.
-  const packs = $derived(ranked.filter(r => !r.packsPerBox));
+  const deals = $derived(ranked.filter(isDeal));
+  const packs = $derived(deals.filter(r => !r.packsPerBox));
   const picks = $derived(topPicks(packs, 3));
   const runnersUp = $derived(topPicks(packs, 10).slice(3));
-  const boxes = $derived(topPicks(ranked.filter(r => r.packsPerBox), 5));
+  const boxes = $derived(topPicks(deals.filter(r => r.packsPerBox), 5));
 </script>
 
 <section class="best">
@@ -86,7 +87,7 @@
   {:else if !data}
     <p class="note">Best deals aren't available right now.</p>
   {:else if picks.length === 0 && boxes.length === 0}
-    <p class="note">Nothing to rank yet: pack contents values and store listings load after the server's daily run.</p>
+    <p class="note">Nothing is listed under TCGplayer's market price right now (store listings refresh daily).</p>
   {:else}
     {#if live === 'checking'}
       <Spinner label="Checking store prices live…" />
@@ -119,7 +120,7 @@
     </ol>
 
     {#if picks.length === 0}
-      <p class="note">No single packs to rank right now.</p>
+      <p class="note">No single pack is listed under market right now.</p>
     {/if}
     {#if runnersUp.length > 0}
       <details class="more">
@@ -152,18 +153,18 @@
     <details class="settings">
       <summary>How these are picked · shipping</summary>
       <p class="note">
-        Every in-stock pack (Card Kingdom, CardTrader and TCGplayer at its market price) is scored on
-        <strong>how much cheaper it is now, delivered, than the market price is likely to be in 3 months</strong>. The
-        likely change comes from, in order: a proven buy signal (climbing; rising for Collector), with how such products
-        moved over the next 3 months in 2019–2026 price histories; else the product's lifecycle stage, with how products at that
-        stage moved over the next 3 months on this server's history (before the usual bottom mostly down, past it mostly
-        up); else, for a new set, its usual slide. Those records come from sets released since 2019, so from 5 years old a
-        product is judged by how products its age moved over 3 months in 2021–2026 instead (5–10 years about +1%, 20+ years
-        flat). So a store discount counts most, and buying something that's likely to fall
-        anyway counts less. These are typical moves, not promises.
-        The top 3 are from different sets. Booster boxes are scored the same way but listed on their own, under the packs:
-        a box is a much bigger buy. A box is only included once its pack count is verified, and ships as an order of its own. Unreleased sets, products without real sales and listings far above market are left out. The value of the sellable cards inside ($0.50+, no basic lands) is shown but not scored: sealed is bought
-        to keep.
+        Every in-stock store listing (Card Kingdom, CardTrader) is ranked on <strong>how far under TCGplayer's market
+        price it is today, delivered</strong>: with the store's confirmed shipping and tax, or your shipping estimate below.
+        Only listings under market are shown; paying TCGplayer's market price is the yardstick, not a deal.
+        Each pick also says how products like it usually moved over the next 3 months: a proven buy signal (climbing;
+        rising for Collector), else its lifecycle stage, else for a new set its usual slide. Those records come from sets
+        released since 2019, so from 5 years old a product is judged by how products its age moved in 2021–2026 (5–10 years
+        about +1%, 20+ years flat). When a product usually falls below what you'd pay, the pick says waiting may pay.
+        Typical moves, not promises.
+        The top 3 are from different sets. Booster boxes are listed on their own, under the packs: a box is a much bigger
+        buy. A box is only included once its pack count is verified, and ships as an order of its own. Unreleased sets,
+        products without real sales (only asking prices) and listings far above market are left out. The value of the
+        sellable cards inside ($0.50+, no basic lands) is shown but not scored: sealed is bought to keep.
       </p>
       <p class="note">Language and max price come from the filter bar at the top of the page.</p>
       <div class="ship">

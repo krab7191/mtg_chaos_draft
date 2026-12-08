@@ -4,6 +4,7 @@ import (
 	"compress/gzip"
 	"encoding/json"
 	"math"
+	"mtg-chaos-draft/db"
 	"os"
 	"slices"
 	"testing"
@@ -21,10 +22,8 @@ type ageHistory struct {
 	Weekly   []*float64 `json:"weekly"`
 }
 
-// measureAgeBands: for each rule kind and band start, every 2 weeks from a
-// year in, the change over the next 13 weeks, on any day and while climbing
-// (up climbMove over 52 weeks, not down trendMove over 4).
-func measureAgeBands(t *testing.T, starts []int) map[string][]ageBand {
+// fixtureAgeBands measures the fixture with the server's code.
+func fixtureAgeBands(t *testing.T, starts []int) map[string][]ageBand {
 	t.Helper()
 	f, err := os.Open("testdata/age_histories.json.gz")
 	if err != nil {
@@ -39,85 +38,25 @@ func measureAgeBands(t *testing.T, starts []int) map[string][]ageBand {
 	if err := json.NewDecoder(zr).Decode(&hs); err != nil {
 		t.Fatal(err)
 	}
-	type acc struct {
-		all, climbing []float64
-		products      map[int]bool
-	}
-	accs := map[string][]*acc{}
+	var ps []ageProduct
 	for _, h := range hs {
-		kind := ruleKind(h.Type)
-		if accs[kind] == nil {
-			for range starts {
-				accs[kind] = append(accs[kind], &acc{products: map[int]bool{}})
-			}
-		}
 		rel, _ := time.Parse(time.DateOnly, h.Released)
 		first, _ := time.Parse(time.DateOnly, h.First)
-		w := h.Weekly
-		for i := 52; i+13 < len(w); i += 2 {
-			now, ahead, year, month := w[i], w[i+13], w[i-52], w[i-4]
-			if now == nil || ahead == nil || year == nil || month == nil {
-				continue
-			}
-			age := int(first.AddDate(0, 0, 7*i).Sub(rel).Hours() / 24 / lcMonth)
-			b := -1
-			for j, s := range starts {
-				if age >= s {
-					b = j
-				}
-			}
-			if b < 0 {
-				continue
-			}
-			a := accs[kind][b]
-			move := *ahead / *now - 1
-			a.all = append(a.all, move)
-			a.products[h.ID] = true
-			if *now / *year - 1 >= climbMove && *now / *month - 1 > -trendMove {
-				a.climbing = append(a.climbing, move)
-			}
-		}
+		ps = append(ps, ageProduct{id: h.ID, kind: ruleKind(h.Type), released: rel, first: first, weekly: h.Weekly})
 	}
-	median := func(v []float64) float64 {
-		if len(v) == 0 {
-			return math.NaN()
-		}
-		slices.Sort(v)
-		return math.Round(quantile(v, 0.5)*1000) / 1000
-	}
-	out := map[string][]ageBand{}
-	for kind, as := range accs {
-		for j, a := range as {
-			if len(a.products) < lcMinN {
-				continue
-			}
-			up := 0
-			for _, x := range a.all {
-				if x > 0 {
-					up++
-				}
-			}
-			out[kind] = append(out[kind], ageBand{From: starts[j], All: median(a.all), Climbing: median(a.climbing),
-				Up: math.Round(float64(up)/float64(len(a.all))*100) / 100, Products: len(a.products)})
-		}
-	}
-	return out
+	return measureAgeBands(ps, starts)
 }
 
-// The hardcoded ageBands are what the fixture measures.
+// The default bands are what the fixture measures.
 func TestAgeBands_RealHistories(t *testing.T) {
-	var starts []int
-	for _, b := range ageBands["regular"] {
-		starts = append(starts, b.From)
-	}
-	got := measureAgeBands(t, starts)
+	got := fixtureAgeBands(t, ageBandStarts)
 	for _, kind := range []string{"regular", "collector"} {
-		if !slices.Equal(got[kind], ageBands[kind]) {
-			t.Errorf("%s: measured %+v, hardcoded %+v", kind, got[kind], ageBands[kind])
+		if !slices.Equal(got[kind], defaultAgeBands[kind]) {
+			t.Errorf("%s: measured %+v, default %+v", kind, got[kind], defaultAgeBands[kind])
 		}
 	}
 	// Younger products move more: the signal and stage records apply there.
-	if young := measureAgeBands(t, []int{12, 60})["regular"]; len(young) != 2 || young[0].Climbing < 0.05 {
+	if young := fixtureAgeBands(t, []int{12, 60})["regular"]; len(young) != 2 || young[0].Climbing < 0.05 {
 		t.Errorf("1–5 years climbing: %+v", young)
 	}
 }
@@ -130,8 +69,8 @@ func TestLifecycleFor_OldSet(t *testing.T) {
 		Ahead: map[string]StageAhead{StagePast: {Change: 0.07, Up: 0.7, N: 50}}}}})
 	rel := day("2001-02-05")
 	l := lifecycleFor(nil, &rel, day("2026-12-07"), "Booster Box")
-	if l == nil || l.Ahead == nil || l.Ahead.Change != 0 || l.Ahead.Up != 0.48 || l.AgeBand == nil ||
-		l.AgeBand.FromMonths != 240 || l.AgeBand.ToMonths != 0 || l.AgeBand.Products != 96 {
+	if l == nil || l.Ahead == nil || l.Ahead.Change != 0 || l.Ahead.Up != 0.49 || l.AgeBand == nil ||
+		l.AgeBand.FromMonths != 240 || l.AgeBand.ToMonths != 0 || l.AgeBand.Products != 79 {
 		t.Fatalf("Planeshift: %+v", l)
 	}
 	rel = day("2019-01-25") // 7 years: the 5–10 year record
@@ -168,5 +107,59 @@ func TestMonthsSinceAndAgeBandInfo(t *testing.T) {
 	}
 	if ageBandInfo("collector", 80, nil) != nil {
 		t.Error("no collector band")
+	}
+}
+
+// The server's path, from daily prices: the real history (audit fixture)
+// sampled weekly by newAgeProduct measures the same bands as the weekly
+// fixture, give or take rounding.
+func TestNewAgeProduct_RealDaily(t *testing.T) {
+	c, _ := loadRealCatalog(t)
+	byID := map[int]SearchResult{}
+	for _, p := range c.sealed() {
+		byID[p.MTGStocksID] = p
+	}
+	var ps []ageProduct
+	for id, pts := range loadAuditHistory(t) {
+		p, ok := byID[id]
+		if !ok || p.ReleasedAt >= "2022-01-01" {
+			continue
+		}
+		if ap, ok := newAgeProduct(id, ruleKind(p.ProductType), day(p.ReleasedAt), pts); ok {
+			ps = append(ps, ap)
+		}
+	}
+	got := measureAgeBands(ps, ageBandStarts)["regular"]
+	want := defaultAgeBands["regular"]
+	if len(got) != len(want) {
+		t.Fatalf("bands: %+v", got)
+	}
+	for i := range got {
+		if got[i].From != want[i].From || math.Abs(got[i].All-want[i].All) > 0.002 || math.Abs(got[i].Climbing-want[i].Climbing) > 0.003 ||
+			got[i].Products < want[i].Products-5 {
+			t.Errorf("band %d: %+v, want about %+v", i, got[i], want[i])
+		}
+	}
+	if _, ok := newAgeProduct(1, "regular", day("2001-01-01"), nil); ok {
+		t.Error("no points")
+	}
+	// A sparse week is missing, not a guess.
+	ap, _ := newAgeProduct(1, "regular", day("2001-01-01"), series("2026-01-01", 5, 5, 5, 5, 5, 5, 5))
+	sparse, _ := newAgeProduct(1, "regular", day("2001-01-01"), []db.PricePoint{{Day: day("2026-01-01"), Price: 5}, {Day: day("2026-01-07"), Price: 6}})
+	if len(ap.weekly) != 1 || *ap.weekly[0] != 5 || len(sparse.weekly) != 1 || sparse.weekly[0] != nil {
+		t.Errorf("weekly: %v %v", ap.weekly, sparse.weekly)
+	}
+}
+
+// setAgeBands replaces the bands; nil keeps them.
+func TestSetAgeBands(t *testing.T) {
+	t.Cleanup(func() { setAgeBands(defaultAgeBands) })
+	setAgeBands(nil)
+	if len(currentAgeBands("regular")) != 3 {
+		t.Fatal("nil replaced the bands")
+	}
+	setAgeBands(map[string][]ageBand{"collector": {{From: 60, All: 0.05, Climbing: 0.05, Up: 0.6, Products: 30}}})
+	if currentAgeBands("regular") != nil || currentAgeBands("collector")[0].All != 0.05 {
+		t.Error("measured bands not used")
 	}
 }

@@ -1032,3 +1032,18 @@ func TestSummarize_RecentLow(t *testing.T) {
 		t.Errorf("flat: %+v", tr)
 	}
 }
+
+// Price changes count over the last 90 days only.
+func TestPriceChanges(t *testing.T) {
+	pts := series("2026-01-01", 5, 5, 6, 6, 7, 7, 7, 8)
+	if n := priceChanges(pts, day("2025-12-31")); n != 3 {
+		t.Errorf("all: %d", n)
+	}
+	if n := priceChanges(pts, day("2026-01-04")); n != 2 { // the changes on the 5th and 8th
+		t.Errorf("recent: %d", n)
+	}
+	tr := summarize(series("2026-01-01", append(repeat(5, 100), 6)...), nil, day("2026-04-11"), defaultFloorRules["regular"])
+	if tr.PriceChanges != 1 {
+		t.Errorf("summary: %d", tr.PriceChanges)
+	}
+}

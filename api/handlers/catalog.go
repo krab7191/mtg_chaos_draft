@@ -271,6 +271,7 @@ func parseCatalog(raw []byte) (*catalog, error) {
 			}
 			if price, ok := c.prices[p.ID]; ok {
 				box.MarketPrice = &price
+				box.NoSales = c.listingOnly[p.ID] // e.g. Planeshift "at" a $2,350 asking price
 			}
 			c.boxes = append(c.boxes, box)
 		}

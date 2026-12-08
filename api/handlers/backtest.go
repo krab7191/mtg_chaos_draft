@@ -39,7 +39,7 @@ const (
 	btBaselineDay  = 90   // the plain alternative: buy this many days after release
 	// backtestVersion: bumped when a run starts recording something new, so
 	// the next check runs it again instead of waiting a quarter.
-	backtestVersion = 3 // 2: signal records; 3: lifecycle curves
+	backtestVersion = 4 // 2: signal records; 3: lifecycle curves; 4: age bands
 	backtestEvery   = 90 * 24 * time.Hour
 )
 
@@ -163,6 +163,7 @@ func LoadFloorRules(ctx context.Context, pool *pgxpool.Pool) error {
 	if json.Unmarshal(raw, &last) == nil {
 		setProven(last.Signals)
 		setLifecycle(last.Lifecycle)
+		setAgeBands(last.AgeBands)
 	}
 	return nil
 }
@@ -429,6 +430,8 @@ type BacktestSummary struct {
 	// Lifecycle: the usual price curve by kind, over all release years
 	// ("all") and without each one (see lifecycle.go).
 	Lifecycle map[string]map[string]*LifecycleCurve `json:"lifecycle,omitempty"`
+	// AgeBands: how products of each age moved over 3 months (see agebands.go).
+	AgeBands map[string][]ageBand `json:"ageBands,omitempty"`
 }
 
 // RunBacktest re-tunes the floor rules on the stored price history and
@@ -481,6 +484,33 @@ func RunBacktest(ctx context.Context, pool *pgxpool.Pool) (*BacktestSummary, err
 	}
 	setProven(summary.Signals)
 	setLifecycle(summary.Lifecycle)
+
+	// Age bands, from every tracked product's whole history (only the days a
+	// product was already ageBandStarts[0] months old count).
+	var aps []ageProduct
+	var oldIDs []int
+	old := map[int]SearchResult{}
+	for _, p := range trackedProducts(c) {
+		if _, err := time.Parse(time.DateOnly, p.ReleasedAt); err == nil {
+			oldIDs = append(oldIDs, p.MTGStocksID)
+			old[p.MTGStocksID] = p
+		}
+	}
+	oldHistory, err := db.PriceHistory(ctx, pool, oldIDs, time.Time{})
+	if err != nil {
+		return nil, err
+	}
+	for id, pts := range oldHistory {
+		p := old[id]
+		rel, _ := time.Parse(time.DateOnly, p.ReleasedAt)
+		if ap, ok := newAgeProduct(id, ruleKind(p.ProductType), rel, pts); ok {
+			aps = append(aps, ap)
+		}
+	}
+	if bands := measureAgeBands(aps, ageBandStarts); len(bands) > 0 {
+		summary.AgeBands = bands
+		setAgeBands(bands)
+	}
 	var proposals []string
 	rules := activeRules()
 	for kind, current := range rules {

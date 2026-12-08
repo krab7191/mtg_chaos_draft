@@ -1,13 +1,15 @@
-// Best deals: rank every buyable pack by how much cheaper buying it now is
-// than paying the market price in 3 months, with shipping.
+// Best deals: store listings ranked by how far under TCGplayer's market price
+// they are today, delivered (with shipping and, where confirmed, tax):
 //
-//   score = 1 − (price + shipping) ÷ (market × (1 + expected 3-month change))
+//   score = 1 − (price + shipping) ÷ market
 //
-// The expected change (from the API) is the record of a proven buy signal,
-// else of the pack's lifecycle stage, else a new set's usual slide.
+// Only listings under market are deals; TCGplayer at its market price is the
+// yardstick, never a pick. The expected 3-month change (from the API: the
+// record of a proven signal, the lifecycle stage, or products that old) is
+// context, and warns when the product usually falls below the price paid.
 
 import { applyFilters, type OfferFilters, type StoreOffer, type StoreCosts } from './deals';
-import { STAGE_LABEL, ageText, ageBandText, type Signal, type RowLifecycle, type AgeBand } from './trends';
+import { STAGE_LABEL, ageText, ageBandText, fewSalesText, type Signal, type RowLifecycle, type AgeBand } from './trends';
 
 export interface Candidate {
   mtgstocksId: number;
@@ -35,6 +37,8 @@ export interface Candidate {
   ageBand?: AgeBand;
   /** How far the market price is over its 6-month low. */
   aboveRecentLow?: number;
+  /** Price changes over the last 90 days (few: few sales). */
+  priceChanges?: number;
   evChange?: number;
 }
 
@@ -62,7 +66,7 @@ export interface Ranked extends Candidate {
   confirmed: boolean;
   /** The likely market price in 3 months. */
   later: number;
-  /** How much cheaper than `later` this buy is (negative: dearer). */
+  /** How far under today's market price this is, delivered (negative: over). */
   score: number;
 }
 
@@ -83,7 +87,7 @@ export function rank(candidates: Candidate[], filters: OfferFilters, ship: Shipp
       const confirmed = c.delivered != null;
       const delivered = c.delivered ?? c.price + shipping(c);
       const later = c.market * (1 + c.expected);
-      return { ...c, delivered, confirmed, later, score: 1 - delivered / later };
+      return { ...c, delivered, confirmed, later, score: 1 - delivered / c.market };
     })
     .sort((a, b) => b.score - a.score);
 }
@@ -142,27 +146,28 @@ const pctText = (f: number) => `${Math.round(Math.abs(f) * 100 + 1e-9)}%`;
 
 const signed = (f: number) => `${f < 0 ? '−' : '+'}${pctText(f)}`;
 
+/** A move to one decimal under 1% (+0.5%, not a rounded-up +1%); 0 is 0%. */
+const smallMove = (f: number) => f === 0 ? '0%' : Math.abs(f) < 0.01 ? `${f < 0 ? '−' : '+'}${(Math.abs(f) * 100).toFixed(1)}%` : signed(f);
+
 /** A box's delivered price per pack ("$3.53/pack · 30 packs"); '' for a pack. */
 export function perPackText(r: Ranked): string {
   return r.packsPerBox ? `$${(r.delivered / r.packsPerBox).toFixed(2)}/pack · ${r.packsPerBox} packs` : '';
 }
 
-/** The headline: how this buy compares with paying market in 3 months. */
+/** Under market: a deal (TCGplayer's own price is the yardstick, not a deal). */
+export const isDeal = (r: Ranked) => r.score > 0 && r.store !== 'TCGplayer';
+
+/** The headline: delivered price against today's market price. */
 export function verdict(r: Ranked): string {
+  const what = `TCGplayer's market price ($${r.market.toFixed(2)})${r.confirmed ? '' : ', with estimated shipping'}`;
   // Stryker disable next-line EqualityOperator: a score of exactly 0 reads the same either way
-  return r.score >= 0
-    ? `${pctText(r.score)} under the likely market price in 3 months ($${r.later.toFixed(2)})`
-    : `${pctText(r.delivered / r.later - 1)} over the likely market price in 3 months ($${r.later.toFixed(2)}): waiting may pay`;
+  return r.score >= 0 ? `${pctText(r.score)} under ${what}` : `${pctText(r.delivered / r.market - 1)} over ${what}`;
 }
 
 /** Why a pick is there, in plain words. */
 export function reasons(r: Ranked): string[] {
   const out = [verdict(r)];
-  // Against the market price: the confirmed delivered price where known.
-  const under = 1 - (r.confirmed ? r.delivered : r.price) / r.market;
-  // (TCGplayer's own candidate is at market: 0% under.)
-  // Stryker disable next-line EqualityOperator: no float price lands exactly 1% under
-  if (under >= 0.01) out.push(`${pctText(under)} under TCGplayer's market price ($${r.market.toFixed(2)}) today`);
+  if (fewSalesText(r.priceChanges)) out.push(fewSalesText(r.priceChanges));
   const move = r.expected;
   const l = r.lifecycle;
   if (r.expectedFrom === 'signal' && r.signal === 'climbing') out.push(`↗ Climbing: products like this were up ~${pctText(move)} 3 months later, so waiting rarely pays`);
@@ -171,11 +176,13 @@ export function reasons(r: Ranked): string[] {
   else if (r.expectedFrom === 'age' && r.ageBand) {
     out.push(r.ageBand.climbing
       ? `↗ Climbing: climbing products ${ageBandText(r.ageBand)} were up ~${pctText(move)} 3 months later`
-      : `Products ${ageBandText(r.ageBand)} moved ${move === 0 ? '0%' : signed(move)} over the next 3 months (up ${Math.round(r.ageBand.up * 100)}% of the time)`);
+      : `Products ${ageBandText(r.ageBand)} moved ${smallMove(move)} over the next 3 months (up ${Math.round(r.ageBand.up * 100)}% of the time)`);
   } else if (r.expectedFrom === 'stage' && l?.ahead) {
     out.push(`${ageText(l.month)}, ${STAGE_LABEL[l.stage]}: products at this stage moved ${signed(l.ahead.change)} over the next 3 months ` +
       `(up ${Math.round(l.ahead.up * 100)}% of the time)`);
-  } else out.push('No price outlook: not enough history, so this counts as no change');
+  } else out.push('No price outlook: not enough history for products like this');
+  // The usual move would take the market under what this costs: say so.
+  if (r.later < r.delivered && move < 0) out.push(`Usually about $${r.later.toFixed(2)} in 3 months, under this price: waiting may pay`);
   const above = r.aboveRecentLow;
   if (above != null) out.push(above < 0.01 ? 'At its lowest of the last 6 months' : `${pctText(above)} over its lowest of the last 6 months`);
   // Stryker disable next-line EqualityOperator: contents are never exactly 0 when set

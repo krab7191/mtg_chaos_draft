@@ -1,0 +1,2181 @@
+[
+ {
+  "row": {
+   "lifecycle": {
+    "ageBand": {
+     "fromMonths": 240,
+     "products": 79,
+     "up": 0.49
+    },
+    "ahead": {
+     "change": 0,
+     "n": 79,
+     "up": 0.49
+    },
+    "bottomFrom": 3,
+    "bottomTo": 16,
+    "fromYear": 2021,
+    "month": 357,
+    "stage": "past",
+    "toYear": 2026
+   },
+   "marketPrice": 57.44,
+   "mtgstocksId": 937,
+   "name": "Booster Pack",
+   "priceChanges": 15,
+   "productType": "Booster Pack",
+   "releasedAt": "1997-02-03",
+   "setCode": "VIS",
+   "setName": "Visions",
+   "signal": "climbing"
+  },
+  "deals": [
+   {
+    "aboveRecentLow": 0.47357619291944597,
+    "ageBand": {
+     "fromMonths": 240,
+     "products": 79,
+     "up": 0.49
+    },
+    "contents": 0,
+    "expected": 0,
+    "expectedFrom": "age",
+    "language": "en",
+    "lifecycle": {
+     "ageBand": {
+      "fromMonths": 240,
+      "products": 79,
+      "up": 0.49
+     },
+     "ahead": {
+      "change": 0,
+      "n": 79,
+      "up": 0.49
+     },
+     "bottomFrom": 3,
+     "bottomTo": 16,
+     "fromYear": 2021,
+     "month": 357,
+     "stage": "past",
+     "toYear": 2026
+    },
+    "market": 57.44,
+    "mtgstocksId": 937,
+    "price": 57.44,
+    "priceChanges": 15,
+    "productType": "Booster Pack",
+    "releasedAt": "1997-02-03",
+    "setName": "Visions",
+    "signal": "climbing",
+    "store": "TCGplayer",
+    "title": "Visions Booster Pack (market price)",
+    "url": ""
+   },
+   {
+    "aboveRecentLow": 0.47357619291944597,
+    "ageBand": {
+     "fromMonths": 240,
+     "products": 79,
+     "up": 0.49
+    },
+    "contents": 0,
+    "delivered": 63.44,
+    "expected": 0,
+    "expectedFrom": "age",
+    "language": "en",
+    "lifecycle": {
+     "ageBand": {
+      "fromMonths": 240,
+      "products": 79,
+      "up": 0.49
+     },
+     "ahead": {
+      "change": 0,
+      "n": 79,
+      "up": 0.49
+     },
+     "bottomFrom": 3,
+     "bottomTo": 16,
+     "fromYear": 2021,
+     "month": 357,
+     "stage": "past",
+     "toYear": 2026
+    },
+    "market": 57.44,
+    "mtgstocksId": 937,
+    "price": 55.99,
+    "priceChanges": 15,
+    "productType": "Booster Pack",
+    "releasedAt": "1997-02-03",
+    "setName": "Visions",
+    "signal": "climbing",
+    "store": "Card Kingdom",
+    "title": "Visions Booster Pack",
+    "url": "https://www.cardkingdom.com/mtg-sealed/visions-booster-pack"
+   }
+  ]
+ },
+ {
+  "row": {
+   "lifecycle": {
+    "ageBand": {
+     "fromMonths": 240,
+     "products": 79,
+     "up": 0.49
+    },
+    "ahead": {
+     "change": 0,
+     "n": 79,
+     "up": 0.49
+    },
+    "bottomFrom": 3,
+    "bottomTo": 16,
+    "fromYear": 2021,
+    "month": 349,
+    "stage": "past",
+    "toYear": 2026
+   },
+   "marketPrice": 105.47,
+   "mtgstocksId": 922,
+   "name": "Booster Pack",
+   "priceChanges": 14,
+   "priceDoubt": "its box's price ($62498) is 16.5× this pack's for 36 packs: one of the two is likely wrong",
+   "productType": "Booster Pack",
+   "releasedAt": "1997-10-13",
+   "setCode": "TMP",
+   "setName": "Tempest",
+   "signal": "stable"
+  },
+  "deals": null
+ },
+ {
+  "row": {
+   "box": true,
+   "lifecycle": {
+    "ageBand": {
+     "fromMonths": 240,
+     "products": 79,
+     "up": 0.49
+    },
+    "ahead": {
+     "change": 0,
+     "n": 79,
+     "up": 0.49
+    },
+    "bottomFrom": 3,
+    "bottomTo": 16,
+    "fromYear": 2021,
+    "month": 339,
+    "stage": "past",
+    "toYear": 2026
+   },
+   "marketPrice": 1504.99,
+   "mtgstocksId": 495,
+   "name": "Booster Box",
+   "packsPerBox": 48,
+   "priceChanges": 2,
+   "productType": "Booster Box",
+   "releasedAt": "1998-08-17",
+   "setCode": "UGL",
+   "setName": "Unglued",
+   "signal": "rising"
+  },
+  "deals": [
+   {
+    "aboveRecentLow": 0.2541687847398728,
+    "ageBand": {
+     "fromMonths": 240,
+     "products": 79,
+     "up": 0.49
+    },
+    "contents": 0,
+    "expected": 0,
+    "expectedFrom": "age",
+    "language": "en",
+    "lifecycle": {
+     "ageBand": {
+      "fromMonths": 240,
+      "products": 79,
+      "up": 0.49
+     },
+     "ahead": {
+      "change": 0,
+      "n": 79,
+      "up": 0.49
+     },
+     "bottomFrom": 3,
+     "bottomTo": 16,
+     "fromYear": 2021,
+     "month": 339,
+     "stage": "past",
+     "toYear": 2026
+    },
+    "market": 1504.99,
+    "mtgstocksId": 495,
+    "packsPerBox": 48,
+    "price": 1504.99,
+    "priceChanges": 2,
+    "productType": "Booster Box",
+    "releasedAt": "1998-08-17",
+    "setName": "Unglued",
+    "signal": "rising",
+    "store": "TCGplayer",
+    "title": "Unglued Booster Box (market price)",
+    "url": ""
+   }
+  ]
+ },
+ {
+  "row": {
+   "box": true,
+   "deal": {
+    "available": true,
+    "costsIncluded": true,
+    "delivered": 977.24,
+    "discount": 0.24827114054723498,
+    "isDeal": true,
+    "language": "en",
+    "marketPrice": 1299.99,
+    "mtgstocksId": 189,
+    "packsPerBox": 36,
+    "price": 899.99,
+    "productType": "Booster Box",
+    "releasedAt": "2004-06-04",
+    "setName": "Fifth Dawn",
+    "store": "Card Kingdom",
+    "title": "Fifth Dawn Booster Box",
+    "url": "https://www.cardkingdom.com/mtg-sealed/fifth-dawn-booster-box"
+   },
+   "lifecycle": {
+    "ageBand": {
+     "fromMonths": 240,
+     "products": 79,
+     "up": 0.49
+    },
+    "ahead": {
+     "change": 0,
+     "n": 79,
+     "up": 0.49
+    },
+    "bottomFrom": 3,
+    "bottomTo": 16,
+    "fromYear": 2021,
+    "month": 269,
+    "stage": "past",
+    "toYear": 2026
+   },
+   "marketPrice": 1299.99,
+   "mtgstocksId": 189,
+   "name": "Booster Box",
+   "packsPerBox": 36,
+   "priceChanges": 2,
+   "productType": "Booster Box",
+   "releasedAt": "2004-06-04",
+   "setCode": "5DN",
+   "setName": "Fifth Dawn",
+   "signal": "climbing"
+  },
+  "deals": [
+   {
+    "aboveRecentLow": 0.6458069580189396,
+    "ageBand": {
+     "fromMonths": 240,
+     "products": 79,
+     "up": 0.49
+    },
+    "contents": 0,
+    "delivered": 977.24,
+    "expected": 0,
+    "expectedFrom": "age",
+    "language": "en",
+    "lifecycle": {
+     "ageBand": {
+      "fromMonths": 240,
+      "products": 79,
+      "up": 0.49
+     },
+     "ahead": {
+      "change": 0,
+      "n": 79,
+      "up": 0.49
+     },
+     "bottomFrom": 3,
+     "bottomTo": 16,
+     "fromYear": 2021,
+     "month": 269,
+     "stage": "past",
+     "toYear": 2026
+    },
+    "market": 1299.99,
+    "mtgstocksId": 189,
+    "packsPerBox": 36,
+    "price": 899.99,
+    "priceChanges": 2,
+    "productType": "Booster Box",
+    "releasedAt": "2004-06-04",
+    "setName": "Fifth Dawn",
+    "signal": "climbing",
+    "store": "Card Kingdom",
+    "title": "Fifth Dawn Booster Box",
+    "url": "https://www.cardkingdom.com/mtg-sealed/fifth-dawn-booster-box"
+   },
+   {
+    "aboveRecentLow": 0.6458069580189396,
+    "ageBand": {
+     "fromMonths": 240,
+     "products": 79,
+     "up": 0.49
+    },
+    "contents": 0,
+    "expected": 0,
+    "expectedFrom": "age",
+    "language": "en",
+    "lifecycle": {
+     "ageBand": {
+      "fromMonths": 240,
+      "products": 79,
+      "up": 0.49
+     },
+     "ahead": {
+      "change": 0,
+      "n": 79,
+      "up": 0.49
+     },
+     "bottomFrom": 3,
+     "bottomTo": 16,
+     "fromYear": 2021,
+     "month": 269,
+     "stage": "past",
+     "toYear": 2026
+    },
+    "market": 1299.99,
+    "mtgstocksId": 189,
+    "packsPerBox": 36,
+    "price": 1299.99,
+    "priceChanges": 2,
+    "productType": "Booster Box",
+    "releasedAt": "2004-06-04",
+    "setName": "Fifth Dawn",
+    "signal": "climbing",
+    "store": "TCGplayer",
+    "title": "Fifth Dawn Booster Box (market price)",
+    "url": ""
+   }
+  ]
+ },
+ {
+  "row": {
+   "box": true,
+   "lifecycle": {
+    "ageBand": {
+     "fromMonths": 120,
+     "products": 114,
+     "toMonths": 240,
+     "up": 0.53
+    },
+    "ahead": {
+     "change": 0.005,
+     "n": 114,
+     "up": 0.53
+    },
+    "bottomFrom": 3,
+    "bottomTo": 16,
+    "fromYear": 2021,
+    "month": 205,
+    "stage": "past",
+    "toYear": 2026
+   },
+   "marketPrice": 1091.99,
+   "mtgstocksId": 580,
+   "name": "Booster Box",
+   "packsPerBox": 36,
+   "priceChanges": 3,
+   "productType": "Booster Box",
+   "releasedAt": "2009-10-02",
+   "setCode": "ZEN",
+   "setName": "Zendikar",
+   "signal": "climbing"
+  },
+  "deals": [
+   {
+    "aboveRecentLow": 0.27857201400353593,
+    "ageBand": {
+     "climbing": true,
+     "fromMonths": 120,
+     "products": 114,
+     "toMonths": 240,
+     "up": 0.53
+    },
+    "contents": 0,
+    "expected": 0.019,
+    "expectedFrom": "age",
+    "language": "en",
+    "lifecycle": {
+     "ageBand": {
+      "fromMonths": 120,
+      "products": 114,
+      "toMonths": 240,
+      "up": 0.53
+     },
+     "ahead": {
+      "change": 0.005,
+      "n": 114,
+      "up": 0.53
+     },
+     "bottomFrom": 3,
+     "bottomTo": 16,
+     "fromYear": 2021,
+     "month": 205,
+     "stage": "past",
+     "toYear": 2026
+    },
+    "market": 1091.99,
+    "mtgstocksId": 580,
+    "packsPerBox": 36,
+    "price": 1091.99,
+    "priceChanges": 3,
+    "productType": "Booster Box",
+    "releasedAt": "2009-10-02",
+    "setName": "Zendikar",
+    "signal": "climbing",
+    "store": "TCGplayer",
+    "title": "Zendikar Booster Box (market price)",
+    "url": ""
+   }
+  ]
+ },
+ {
+  "row": {
+   "box": true,
+   "lifecycle": {
+    "ageBand": {
+     "fromMonths": 120,
+     "products": 114,
+     "toMonths": 240,
+     "up": 0.53
+    },
+    "ahead": {
+     "change": 0.005,
+     "n": 114,
+     "up": 0.53
+    },
+    "bottomFrom": 3,
+    "bottomTo": 16,
+    "fromYear": 2021,
+    "month": 157,
+    "stage": "past",
+    "toYear": 2026
+   },
+   "marketPrice": 297.36,
+   "mtgstocksId": 508,
+   "name": "Booster Box",
+   "packsPerBox": 36,
+   "priceChanges": 11,
+   "productType": "Booster Box",
+   "releasedAt": "2013-09-27",
+   "setCode": "THS",
+   "setName": "Theros",
+   "signal": "climbing"
+  },
+  "deals": [
+   {
+    "aboveRecentLow": 0.041796587604666646,
+    "ageBand": {
+     "climbing": true,
+     "fromMonths": 120,
+     "products": 114,
+     "toMonths": 240,
+     "up": 0.53
+    },
+    "contents": 0,
+    "delivered": 278.49,
+    "expected": 0.019,
+    "expectedFrom": "age",
+    "language": "en",
+    "lifecycle": {
+     "ageBand": {
+      "fromMonths": 120,
+      "products": 114,
+      "toMonths": 240,
+      "up": 0.53
+     },
+     "ahead": {
+      "change": 0.005,
+      "n": 114,
+      "up": 0.53
+     },
+     "bottomFrom": 3,
+     "bottomTo": 16,
+     "fromYear": 2021,
+     "month": 157,
+     "stage": "past",
+     "toYear": 2026
+    },
+    "market": 297.36,
+    "mtgstocksId": 508,
+    "packsPerBox": 36,
+    "price": 249.99,
+    "priceChanges": 11,
+    "productType": "Booster Box",
+    "releasedAt": "2013-09-27",
+    "setName": "Theros",
+    "signal": "climbing",
+    "store": "Card Kingdom",
+    "title": "Theros Booster Box",
+    "url": "https://www.cardkingdom.com/mtg-sealed/theros-booster-box"
+   },
+   {
+    "aboveRecentLow": 0.041796587604666646,
+    "ageBand": {
+     "climbing": true,
+     "fromMonths": 120,
+     "products": 114,
+     "toMonths": 240,
+     "up": 0.53
+    },
+    "contents": 0,
+    "expected": 0.019,
+    "expectedFrom": "age",
+    "language": "en",
+    "lifecycle": {
+     "ageBand": {
+      "fromMonths": 120,
+      "products": 114,
+      "toMonths": 240,
+      "up": 0.53
+     },
+     "ahead": {
+      "change": 0.005,
+      "n": 114,
+      "up": 0.53
+     },
+     "bottomFrom": 3,
+     "bottomTo": 16,
+     "fromYear": 2021,
+     "month": 157,
+     "stage": "past",
+     "toYear": 2026
+    },
+    "market": 297.36,
+    "mtgstocksId": 508,
+    "packsPerBox": 36,
+    "price": 297.36,
+    "priceChanges": 11,
+    "productType": "Booster Box",
+    "releasedAt": "2013-09-27",
+    "setName": "Theros",
+    "signal": "climbing",
+    "store": "TCGplayer",
+    "title": "Theros Booster Box (market price)",
+    "url": ""
+   }
+  ]
+ },
+ {
+  "row": {
+   "deal": {
+    "available": true,
+    "costsIncluded": true,
+    "delivered": 23.66,
+    "discount": 0.1938671209540035,
+    "isDeal": true,
+    "language": "en",
+    "marketPrice": 29.35,
+    "mtgstocksId": 896,
+    "price": 18.99,
+    "productType": "Phyrexian Faction Booster Pack",
+    "releasedAt": "2011-02-04",
+    "setName": "Mirrodin Besieged",
+    "store": "Card Kingdom",
+    "title": "Mirrodin Besieged Phyrexian Faction Booster Pack",
+    "url": "https://www.cardkingdom.com/mtg-sealed/mirrodin-besieged-phyrexian-faction-booster-pack"
+   },
+   "lifecycle": {
+    "ageBand": {
+     "fromMonths": 120,
+     "products": 114,
+     "toMonths": 240,
+     "up": 0.53
+    },
+    "ahead": {
+     "change": 0.005,
+     "n": 114,
+     "up": 0.53
+    },
+    "bottomFrom": 3,
+    "bottomTo": 16,
+    "fromYear": 2021,
+    "month": 189,
+    "stage": "past",
+    "toYear": 2026
+   },
+   "marketPrice": 29.35,
+   "mtgstocksId": 896,
+   "name": "Phyrexian Faction Booster Pack",
+   "priceChanges": 7,
+   "productType": "Phyrexian Faction Booster Pack",
+   "releasedAt": "2011-02-04",
+   "setCode": "MBS",
+   "setName": "Mirrodin Besieged",
+   "signal": "climbing"
+  },
+  "deals": [
+   {
+    "aboveRecentLow": 0.15824782951854788,
+    "ageBand": {
+     "climbing": true,
+     "fromMonths": 120,
+     "products": 114,
+     "toMonths": 240,
+     "up": 0.53
+    },
+    "contents": 0,
+    "delivered": 23.66,
+    "expected": 0.019,
+    "expectedFrom": "age",
+    "language": "en",
+    "lifecycle": {
+     "ageBand": {
+      "fromMonths": 120,
+      "products": 114,
+      "toMonths": 240,
+      "up": 0.53
+     },
+     "ahead": {
+      "change": 0.005,
+      "n": 114,
+      "up": 0.53
+     },
+     "bottomFrom": 3,
+     "bottomTo": 16,
+     "fromYear": 2021,
+     "month": 189,
+     "stage": "past",
+     "toYear": 2026
+    },
+    "market": 29.35,
+    "mtgstocksId": 896,
+    "price": 18.99,
+    "priceChanges": 7,
+    "productType": "Phyrexian Faction Booster Pack",
+    "releasedAt": "2011-02-04",
+    "setName": "Mirrodin Besieged",
+    "signal": "climbing",
+    "store": "Card Kingdom",
+    "title": "Mirrodin Besieged Phyrexian Faction Booster Pack",
+    "url": "https://www.cardkingdom.com/mtg-sealed/mirrodin-besieged-phyrexian-faction-booster-pack"
+   },
+   {
+    "aboveRecentLow": 0.15824782951854788,
+    "ageBand": {
+     "climbing": true,
+     "fromMonths": 120,
+     "products": 114,
+     "toMonths": 240,
+     "up": 0.53
+    },
+    "contents": 0,
+    "expected": 0.019,
+    "expectedFrom": "age",
+    "language": "en",
+    "lifecycle": {
+     "ageBand": {
+      "fromMonths": 120,
+      "products": 114,
+      "toMonths": 240,
+      "up": 0.53
+     },
+     "ahead": {
+      "change": 0.005,
+      "n": 114,
+      "up": 0.53
+     },
+     "bottomFrom": 3,
+     "bottomTo": 16,
+     "fromYear": 2021,
+     "month": 189,
+     "stage": "past",
+     "toYear": 2026
+    },
+    "market": 29.35,
+    "mtgstocksId": 896,
+    "price": 29.35,
+    "priceChanges": 7,
+    "productType": "Phyrexian Faction Booster Pack",
+    "releasedAt": "2011-02-04",
+    "setName": "Mirrodin Besieged",
+    "signal": "climbing",
+    "store": "TCGplayer",
+    "title": "Mirrodin Besieged Phyrexian Faction Booster Pack (market price)",
+    "url": ""
+   }
+  ]
+ },
+ {
+  "row": {
+   "lifecycle": {
+    "ageBand": {
+     "fromMonths": 60,
+     "products": 121,
+     "toMonths": 120,
+     "up": 0.58
+    },
+    "ahead": {
+     "change": 0.014,
+     "n": 121,
+     "up": 0.58
+    },
+    "bottomFrom": 3,
+    "bottomTo": 16,
+    "fromYear": 2021,
+    "month": 84,
+    "stage": "past",
+    "toYear": 2026
+   },
+   "marketPrice": 25.25,
+   "mtgstocksId": 349,
+   "name": "Mystery Booster Pack [Convention Edition]",
+   "priceChanges": 6,
+   "productType": "Mystery Booster Pack [Convention Edition]",
+   "releasedAt": "2019-11-07",
+   "setCode": "",
+   "setName": "Mystery Booster: Playtest Cards",
+   "signal": "stable"
+  },
+  "deals": [
+   {
+    "aboveRecentLow": 0,
+    "ageBand": {
+     "fromMonths": 60,
+     "products": 121,
+     "toMonths": 120,
+     "up": 0.58
+    },
+    "contents": 0,
+    "delivered": 21.51,
+    "expected": 0.014,
+    "expectedFrom": "age",
+    "language": "en",
+    "lifecycle": {
+     "ageBand": {
+      "fromMonths": 60,
+      "products": 121,
+      "toMonths": 120,
+      "up": 0.58
+     },
+     "ahead": {
+      "change": 0.014,
+      "n": 121,
+      "up": 0.58
+     },
+     "bottomFrom": 3,
+     "bottomTo": 16,
+     "fromYear": 2021,
+     "month": 84,
+     "stage": "past",
+     "toYear": 2026
+    },
+    "market": 25.25,
+    "mtgstocksId": 349,
+    "price": 16.99,
+    "priceChanges": 6,
+    "productType": "Mystery Booster Pack [Convention Edition]",
+    "releasedAt": "2019-11-07",
+    "setName": "Mystery Booster: Playtest Cards",
+    "signal": "stable",
+    "store": "Card Kingdom",
+    "title": "Mystery Booster Booster Pack (Convention Edition - 2019)",
+    "url": "https://www.cardkingdom.com/mtg-sealed/mystery-booster-booster-pack-convention-edition-2019"
+   },
+   {
+    "aboveRecentLow": 0,
+    "ageBand": {
+     "fromMonths": 60,
+     "products": 121,
+     "toMonths": 120,
+     "up": 0.58
+    },
+    "contents": 0,
+    "expected": 0.014,
+    "expectedFrom": "age",
+    "language": "en",
+    "lifecycle": {
+     "ageBand": {
+      "fromMonths": 60,
+      "products": 121,
+      "toMonths": 120,
+      "up": 0.58
+     },
+     "ahead": {
+      "change": 0.014,
+      "n": 121,
+      "up": 0.58
+     },
+     "bottomFrom": 3,
+     "bottomTo": 16,
+     "fromYear": 2021,
+     "month": 84,
+     "stage": "past",
+     "toYear": 2026
+    },
+    "market": 25.25,
+    "mtgstocksId": 349,
+    "price": 25.25,
+    "priceChanges": 6,
+    "productType": "Mystery Booster Pack [Convention Edition]",
+    "releasedAt": "2019-11-07",
+    "setName": "Mystery Booster: Playtest Cards",
+    "signal": "stable",
+    "store": "TCGplayer",
+    "title": "Mystery Booster: Playtest Cards Mystery Booster Pack [Convention Edition] (market price)",
+    "url": ""
+   }
+  ]
+ },
+ {
+  "row": {
+   "lifecycle": {
+    "bottomFrom": 1,
+    "bottomTo": 14,
+    "fromYear": 2021,
+    "month": 76,
+    "stage": "past",
+    "toYear": 2026
+   },
+   "marketPrice": 52.24,
+   "mtgstocksId": 235,
+   "name": "Collector Booster Pack",
+   "priceChanges": 17,
+   "productType": "Collector Booster",
+   "releasedAt": "2020-07-03",
+   "setCode": "M21",
+   "setName": "Core 2021",
+   "signal": "climbing"
+  },
+  "deals": [
+   {
+    "aboveRecentLow": 0.07291024851098804,
+    "contents": 0,
+    "delivered": 48.39,
+    "expected": 0,
+    "expectedFrom": "",
+    "language": "en",
+    "lifecycle": {
+     "bottomFrom": 1,
+     "bottomTo": 14,
+     "fromYear": 2021,
+     "month": 76,
+     "stage": "past",
+     "toYear": 2026
+    },
+    "market": 52.24,
+    "mtgstocksId": 235,
+    "price": 41.99,
+    "priceChanges": 17,
+    "productType": "Collector Booster",
+    "releasedAt": "2020-07-03",
+    "setName": "Core 2021",
+    "signal": "climbing",
+    "store": "Card Kingdom",
+    "title": "Core Set 2021 Collector Booster Pack",
+    "url": "https://www.cardkingdom.com/mtg-sealed/core-set-2021-collector-booster-pack"
+   },
+   {
+    "aboveRecentLow": 0.07291024851098804,
+    "contents": 0,
+    "expected": 0,
+    "expectedFrom": "",
+    "language": "en",
+    "lifecycle": {
+     "bottomFrom": 1,
+     "bottomTo": 14,
+     "fromYear": 2021,
+     "month": 76,
+     "stage": "past",
+     "toYear": 2026
+    },
+    "market": 52.24,
+    "mtgstocksId": 235,
+    "price": 52.24,
+    "priceChanges": 17,
+    "productType": "Collector Booster",
+    "releasedAt": "2020-07-03",
+    "setName": "Core 2021",
+    "signal": "climbing",
+    "store": "TCGplayer",
+    "title": "Core 2021 Collector Booster (market price)",
+    "url": ""
+   }
+  ]
+ },
+ {
+  "row": {
+   "lifecycle": {
+    "bottomFrom": 1,
+    "bottomTo": 12,
+    "fromYear": 2022,
+    "month": 66,
+    "stage": "past",
+    "toYear": 2026
+   },
+   "marketPrice": 65.05,
+   "mtgstocksId": 541,
+   "name": "Collector Booster Pack",
+   "priceChanges": 13,
+   "productType": "Collector Booster",
+   "releasedAt": "2021-04-23",
+   "setCode": "STX",
+   "setName": "Strixhaven: School of Mages",
+   "signal": "climbing"
+  },
+  "deals": [
+   {
+    "aboveRecentLow": 0.11750558323312132,
+    "contents": 0,
+    "delivered": 56.99,
+    "expected": 0,
+    "expectedFrom": "",
+    "language": "en",
+    "lifecycle": {
+     "bottomFrom": 1,
+     "bottomTo": 12,
+     "fromYear": 2022,
+     "month": 66,
+     "stage": "past",
+     "toYear": 2026
+    },
+    "market": 65.05,
+    "mtgstocksId": 541,
+    "price": 49.99,
+    "priceChanges": 13,
+    "productType": "Collector Booster",
+    "releasedAt": "2021-04-23",
+    "setName": "Strixhaven: School of Mages",
+    "signal": "climbing",
+    "store": "Card Kingdom",
+    "title": "Strixhaven: School of Mages Collector Booster Pack",
+    "url": "https://www.cardkingdom.com/mtg-sealed/strixhaven-school-of-mages-collector-booster-pack"
+   },
+   {
+    "aboveRecentLow": 0.11750558323312132,
+    "contents": 0,
+    "expected": 0,
+    "expectedFrom": "",
+    "language": "en",
+    "lifecycle": {
+     "bottomFrom": 1,
+     "bottomTo": 12,
+     "fromYear": 2022,
+     "month": 66,
+     "stage": "past",
+     "toYear": 2026
+    },
+    "market": 65.05,
+    "mtgstocksId": 541,
+    "price": 65.05,
+    "priceChanges": 13,
+    "productType": "Collector Booster",
+    "releasedAt": "2021-04-23",
+    "setName": "Strixhaven: School of Mages",
+    "signal": "climbing",
+    "store": "TCGplayer",
+    "title": "Strixhaven: School of Mages Collector Booster (market price)",
+    "url": ""
+   }
+  ]
+ },
+ {
+  "row": {
+   "lifecycle": {
+    "ahead": {
+     "change": 0.1229464758876524,
+     "n": 1097,
+     "up": 0.8477666362807658
+    },
+    "bottomFrom": 1,
+    "bottomTo": 12,
+    "fromYear": 2022,
+    "month": 59,
+    "ratio": 1.88762830902215,
+    "stage": "past",
+    "toYear": 2026
+   },
+   "marketPrice": 35.18,
+   "mtgstocksId": 2018,
+   "name": "Collector Booster Pack",
+   "priceChanges": 46,
+   "productType": "Collector Booster",
+   "releasedAt": "2021-11-19",
+   "setCode": "VOW",
+   "setName": "Innistrad: Crimson Vow",
+   "signal": "climbing"
+  },
+  "deals": [
+   {
+    "aboveRecentLow": 0.6243607624360761,
+    "contents": 0,
+    "delivered": 30.11,
+    "expected": 0.12,
+    "expectedFrom": "signal",
+    "language": "en",
+    "lifecycle": {
+     "ahead": {
+      "change": 0.1229464758876524,
+      "n": 1097,
+      "up": 0.8477666362807658
+     },
+     "bottomFrom": 1,
+     "bottomTo": 12,
+     "fromYear": 2022,
+     "month": 59,
+     "ratio": 1.88762830902215,
+     "stage": "past",
+     "toYear": 2026
+    },
+    "market": 35.18,
+    "mtgstocksId": 2018,
+    "price": 24.99,
+    "priceChanges": 46,
+    "productType": "Collector Booster",
+    "releasedAt": "2021-11-19",
+    "setName": "Innistrad: Crimson Vow",
+    "signal": "climbing",
+    "store": "Card Kingdom",
+    "title": "Innistrad: Crimson Vow Collector Booster Pack",
+    "url": "https://www.cardkingdom.com/mtg-sealed/innistrad-crimson-vow-collector-booster-pack"
+   },
+   {
+    "aboveRecentLow": 0.6243607624360761,
+    "contents": 0,
+    "expected": 0.12,
+    "expectedFrom": "signal",
+    "language": "en",
+    "lifecycle": {
+     "ahead": {
+      "change": 0.1229464758876524,
+      "n": 1097,
+      "up": 0.8477666362807658
+     },
+     "bottomFrom": 1,
+     "bottomTo": 12,
+     "fromYear": 2022,
+     "month": 59,
+     "ratio": 1.88762830902215,
+     "stage": "past",
+     "toYear": 2026
+    },
+    "market": 35.18,
+    "mtgstocksId": 2018,
+    "price": 35.18,
+    "priceChanges": 46,
+    "productType": "Collector Booster",
+    "releasedAt": "2021-11-19",
+    "setName": "Innistrad: Crimson Vow",
+    "signal": "climbing",
+    "store": "TCGplayer",
+    "title": "Innistrad: Crimson Vow Collector Booster (market price)",
+    "url": ""
+   }
+  ]
+ },
+ {
+  "row": {
+   "box": true,
+   "lifecycle": {
+    "ahead": {
+     "change": 0.1229464758876524,
+     "n": 1097,
+     "up": 0.8477666362807658
+    },
+    "bottomFrom": 1,
+    "bottomTo": 12,
+    "fromYear": 2022,
+    "month": 59,
+    "ratio": 1.6520396801295678,
+    "stage": "past",
+    "toYear": 2026
+   },
+   "marketPrice": 326.52,
+   "mtgstocksId": 2017,
+   "name": "Collector Booster Display",
+   "packsPerBox": 12,
+   "priceChanges": 53,
+   "productType": "Collector Booster Box",
+   "releasedAt": "2021-11-19",
+   "setCode": "VOW",
+   "setName": "Innistrad: Crimson Vow",
+   "signal": "climbing"
+  },
+  "deals": [
+   {
+    "aboveRecentLow": 0.5503467274627152,
+    "contents": 0,
+    "expected": 0.12,
+    "expectedFrom": "signal",
+    "language": "en",
+    "lifecycle": {
+     "ahead": {
+      "change": 0.1229464758876524,
+      "n": 1097,
+      "up": 0.8477666362807658
+     },
+     "bottomFrom": 1,
+     "bottomTo": 12,
+     "fromYear": 2022,
+     "month": 59,
+     "ratio": 1.6520396801295678,
+     "stage": "past",
+     "toYear": 2026
+    },
+    "market": 326.52,
+    "mtgstocksId": 2017,
+    "packsPerBox": 12,
+    "price": 326.52,
+    "priceChanges": 53,
+    "productType": "Collector Booster Box",
+    "releasedAt": "2021-11-19",
+    "setName": "Innistrad: Crimson Vow",
+    "signal": "climbing",
+    "store": "TCGplayer",
+    "title": "Innistrad: Crimson Vow Collector Booster Box (market price)",
+    "url": ""
+   },
+   {
+    "aboveRecentLow": 0.5503467274627152,
+    "contents": 0,
+    "delivered": 332.24,
+    "expected": 0.12,
+    "expectedFrom": "signal",
+    "language": "en",
+    "lifecycle": {
+     "ahead": {
+      "change": 0.1229464758876524,
+      "n": 1097,
+      "up": 0.8477666362807658
+     },
+     "bottomFrom": 1,
+     "bottomTo": 12,
+     "fromYear": 2022,
+     "month": 59,
+     "ratio": 1.6520396801295678,
+     "stage": "past",
+     "toYear": 2026
+    },
+    "market": 326.52,
+    "mtgstocksId": 2017,
+    "packsPerBox": 12,
+    "price": 299.99,
+    "priceChanges": 53,
+    "productType": "Collector Booster Box",
+    "releasedAt": "2021-11-19",
+    "setName": "Innistrad: Crimson Vow",
+    "signal": "climbing",
+    "store": "Card Kingdom",
+    "title": "Innistrad: Crimson Vow Collector Booster Box",
+    "url": "https://www.cardkingdom.com/mtg-sealed/innistrad-crimson-vow-collector-booster-box"
+   }
+  ]
+ },
+ {
+  "row": {
+   "box": true,
+   "lifecycle": {
+    "ahead": {
+     "change": 0.09422041318559127,
+     "n": 820,
+     "up": 0.8219512195121951
+    },
+    "bottomFrom": 1,
+    "bottomTo": 17,
+    "fromYear": 2021,
+    "month": 40,
+    "stage": "past",
+    "toYear": 2026
+   },
+   "marketPrice": 2037.14,
+   "mtgstocksId": 5064,
+   "name": "Collector Booster Box",
+   "packsPerBox": 12,
+   "productType": "Collector Booster Box",
+   "releasedAt": "2023-06-23",
+   "setCode": "LTR",
+   "setName": "The Lord of the Rings: Tales of Middle-earth"
+  },
+  "deals": [
+   {
+    "contents": 0,
+    "expected": 0.09422041318559127,
+    "expectedFrom": "stage",
+    "language": "en",
+    "lifecycle": {
+     "ahead": {
+      "change": 0.09422041318559127,
+      "n": 820,
+      "up": 0.8219512195121951
+     },
+     "bottomFrom": 1,
+     "bottomTo": 17,
+     "fromYear": 2021,
+     "month": 40,
+     "stage": "past",
+     "toYear": 2026
+    },
+    "market": 2037.14,
+    "mtgstocksId": 5064,
+    "packsPerBox": 12,
+    "price": 2037.14,
+    "productType": "Collector Booster Box",
+    "releasedAt": "2023-06-23",
+    "setName": "The Lord of the Rings: Tales of Middle-earth",
+    "signal": "",
+    "store": "TCGplayer",
+    "title": "The Lord of the Rings: Tales of Middle-earth Collector Booster Box (market price)",
+    "url": ""
+   },
+   {
+    "contents": 0,
+    "delivered": 2589.74,
+    "expected": 0.09422041318559127,
+    "expectedFrom": "stage",
+    "language": "en",
+    "lifecycle": {
+     "ahead": {
+      "change": 0.09422041318559127,
+      "n": 820,
+      "up": 0.8219512195121951
+     },
+     "bottomFrom": 1,
+     "bottomTo": 17,
+     "fromYear": 2021,
+     "month": 40,
+     "stage": "past",
+     "toYear": 2026
+    },
+    "market": 2037.14,
+    "mtgstocksId": 5064,
+    "packsPerBox": 12,
+    "price": 2399.99,
+    "productType": "Collector Booster Box",
+    "releasedAt": "2023-06-23",
+    "setName": "The Lord of the Rings: Tales of Middle-earth",
+    "signal": "",
+    "store": "Card Kingdom",
+    "title": "The Lord of the Rings: Tales of Middle-earth Collector Booster Box",
+    "url": "https://www.cardkingdom.com/mtg-sealed/the-lord-of-the-rings-tales-of-middle-earth-collector-booster-box"
+   }
+  ]
+ },
+ {
+  "row": {
+   "lifecycle": {
+    "ahead": {
+     "change": 0.10350134515197806,
+     "n": 1026,
+     "up": 0.8284600389863548
+    },
+    "bottomFrom": 2,
+    "bottomTo": 17,
+    "fromYear": 2021,
+    "month": 29,
+    "ratio": 2.2471569370735405,
+    "stage": "past",
+    "toYear": 2026,
+    "typical": {
+     "hi": 1.9210299578569519,
+     "lo": 0.8622014157216777,
+     "median": 1.0377932232841007,
+     "n": 35
+    }
+   },
+   "marketPrice": 88.92,
+   "mtgstocksId": 7231,
+   "name": "Collector Booster Pack",
+   "priceChanges": 27,
+   "productType": "Collector Booster",
+   "releasedAt": "2024-06-14",
+   "setCode": "MH3",
+   "setName": "Modern Horizons 3",
+   "signal": "climbing"
+  },
+  "deals": [
+   {
+    "aboveRecentLow": 0.29206625980819534,
+    "contents": 0,
+    "expected": 0.12,
+    "expectedFrom": "signal",
+    "language": "en",
+    "lifecycle": {
+     "ahead": {
+      "change": 0.10350134515197806,
+      "n": 1026,
+      "up": 0.8284600389863548
+     },
+     "bottomFrom": 2,
+     "bottomTo": 17,
+     "fromYear": 2021,
+     "month": 29,
+     "ratio": 2.2471569370735405,
+     "stage": "past",
+     "toYear": 2026,
+     "typical": {
+      "hi": 1.9210299578569519,
+      "lo": 0.8622014157216777,
+      "median": 1.0377932232841007,
+      "n": 35
+     }
+    },
+    "market": 88.92,
+    "mtgstocksId": 7231,
+    "price": 88.92,
+    "priceChanges": 27,
+    "productType": "Collector Booster",
+    "releasedAt": "2024-06-14",
+    "setName": "Modern Horizons 3",
+    "signal": "climbing",
+    "store": "TCGplayer",
+    "title": "Modern Horizons 3 Collector Booster (market price)",
+    "url": ""
+   },
+   {
+    "aboveRecentLow": 0.29206625980819534,
+    "contents": 0,
+    "delivered": 102.14,
+    "expected": 0.12,
+    "expectedFrom": "signal",
+    "language": "en",
+    "lifecycle": {
+     "ahead": {
+      "change": 0.10350134515197806,
+      "n": 1026,
+      "up": 0.8284600389863548
+     },
+     "bottomFrom": 2,
+     "bottomTo": 17,
+     "fromYear": 2021,
+     "month": 29,
+     "ratio": 2.2471569370735405,
+     "stage": "past",
+     "toYear": 2026,
+     "typical": {
+      "hi": 1.9210299578569519,
+      "lo": 0.8622014157216777,
+      "median": 1.0377932232841007,
+      "n": 35
+     }
+    },
+    "market": 88.92,
+    "mtgstocksId": 7231,
+    "price": 91.99,
+    "priceChanges": 27,
+    "productType": "Collector Booster",
+    "releasedAt": "2024-06-14",
+    "setName": "Modern Horizons 3",
+    "signal": "climbing",
+    "store": "Card Kingdom",
+    "title": "Modern Horizons 3 Collector Booster Pack",
+    "url": "https://www.cardkingdom.com/mtg-sealed/modern-horizons-3-collector-booster-pack"
+   }
+  ]
+ },
+ {
+  "row": {
+   "box": true,
+   "lifecycle": {
+    "ahead": {
+     "change": 0.07350266062805821,
+     "n": 1930,
+     "up": 0.7735751295336788
+    },
+    "bottomFrom": 4,
+    "bottomTo": 17,
+    "fromYear": 2021,
+    "month": 27,
+    "ratio": 1.4650222965440356,
+    "stage": "past",
+    "toYear": 2026,
+    "typical": {
+     "hi": 1.1619653248250965,
+     "lo": 0.757599126344086,
+     "median": 0.8839562753036436,
+     "n": 62
+    }
+   },
+   "marketPrice": 209.98,
+   "mtgstocksId": 7196,
+   "name": "Play Booster Display",
+   "packsPerBox": 36,
+   "priceChanges": 90,
+   "productType": "Play Booster Box",
+   "releasedAt": "2024-08-02",
+   "setCode": "BLB",
+   "setName": "Bloomburrow",
+   "signal": "climbing"
+  },
+  "deals": [
+   {
+    "aboveRecentLow": 0.4284937835450777,
+    "contents": 0,
+    "expected": 0.082,
+    "expectedFrom": "signal",
+    "language": "en",
+    "lifecycle": {
+     "ahead": {
+      "change": 0.07350266062805821,
+      "n": 1930,
+      "up": 0.7735751295336788
+     },
+     "bottomFrom": 4,
+     "bottomTo": 17,
+     "fromYear": 2021,
+     "month": 27,
+     "ratio": 1.4650222965440356,
+     "stage": "past",
+     "toYear": 2026,
+     "typical": {
+      "hi": 1.1619653248250965,
+      "lo": 0.757599126344086,
+      "median": 0.8839562753036436,
+      "n": 62
+     }
+    },
+    "market": 209.98,
+    "mtgstocksId": 7196,
+    "packsPerBox": 36,
+    "price": 209.98,
+    "priceChanges": 90,
+    "productType": "Play Booster Box",
+    "releasedAt": "2024-08-02",
+    "setName": "Bloomburrow",
+    "signal": "climbing",
+    "store": "TCGplayer",
+    "title": "Bloomburrow Play Booster Box (market price)",
+    "url": ""
+   },
+   {
+    "aboveRecentLow": 0.4284937835450777,
+    "contents": 0,
+    "delivered": 305.36,
+    "expected": 0.082,
+    "expectedFrom": "signal",
+    "language": "en",
+    "lifecycle": {
+     "ahead": {
+      "change": 0.07350266062805821,
+      "n": 1930,
+      "up": 0.7735751295336788
+     },
+     "bottomFrom": 4,
+     "bottomTo": 17,
+     "fromYear": 2021,
+     "month": 27,
+     "ratio": 1.4650222965440356,
+     "stage": "past",
+     "toYear": 2026,
+     "typical": {
+      "hi": 1.1619653248250965,
+      "lo": 0.757599126344086,
+      "median": 0.8839562753036436,
+      "n": 62
+     }
+    },
+    "market": 209.98,
+    "mtgstocksId": 7196,
+    "packsPerBox": 36,
+    "price": 274.99,
+    "priceChanges": 90,
+    "productType": "Play Booster Box",
+    "releasedAt": "2024-08-02",
+    "setName": "Bloomburrow",
+    "signal": "climbing",
+    "store": "Card Kingdom",
+    "title": "Bloomburrow Play Booster Box",
+    "url": "https://www.cardkingdom.com/mtg-sealed/bloomburrow-play-booster-box"
+   }
+  ]
+ },
+ {
+  "row": {
+   "box": true,
+   "lifecycle": {
+    "ahead": {
+     "change": 0.10350134515197806,
+     "n": 1026,
+     "up": 0.8284600389863548
+    },
+    "bottomFrom": 2,
+    "bottomTo": 17,
+    "fromYear": 2021,
+    "month": 27,
+    "ratio": 5.868447383303606,
+    "stage": "past",
+    "toYear": 2026,
+    "typical": {
+     "hi": 1.8149433810413558,
+     "lo": 0.8115710631242614,
+     "median": 0.905811476012049,
+     "n": 35
+    }
+   },
+   "marketPrice": 1348.98,
+   "mtgstocksId": 7199,
+   "name": "Collector Booster Display",
+   "packsPerBox": 12,
+   "priceChanges": 23,
+   "productType": "Collector Booster Box",
+   "releasedAt": "2024-08-02",
+   "setCode": "BLB",
+   "setName": "Bloomburrow",
+   "signal": "climbing"
+  },
+  "deals": [
+   {
+    "aboveRecentLow": 0.6050496156866478,
+    "contents": 0,
+    "expected": 0.12,
+    "expectedFrom": "signal",
+    "language": "en",
+    "lifecycle": {
+     "ahead": {
+      "change": 0.10350134515197806,
+      "n": 1026,
+      "up": 0.8284600389863548
+     },
+     "bottomFrom": 2,
+     "bottomTo": 17,
+     "fromYear": 2021,
+     "month": 27,
+     "ratio": 5.868447383303606,
+     "stage": "past",
+     "toYear": 2026,
+     "typical": {
+      "hi": 1.8149433810413558,
+      "lo": 0.8115710631242614,
+      "median": 0.905811476012049,
+      "n": 35
+     }
+    },
+    "market": 1348.98,
+    "mtgstocksId": 7199,
+    "packsPerBox": 12,
+    "price": 1348.98,
+    "priceChanges": 23,
+    "productType": "Collector Booster Box",
+    "releasedAt": "2024-08-02",
+    "setName": "Bloomburrow",
+    "signal": "climbing",
+    "store": "TCGplayer",
+    "title": "Bloomburrow Collector Booster Box (market price)",
+    "url": ""
+   },
+   {
+    "aboveRecentLow": 0.6050496156866478,
+    "contents": 0,
+    "delivered": 1622.24,
+    "expected": 0.12,
+    "expectedFrom": "signal",
+    "language": "en",
+    "lifecycle": {
+     "ahead": {
+      "change": 0.10350134515197806,
+      "n": 1026,
+      "up": 0.8284600389863548
+     },
+     "bottomFrom": 2,
+     "bottomTo": 17,
+     "fromYear": 2021,
+     "month": 27,
+     "ratio": 5.868447383303606,
+     "stage": "past",
+     "toYear": 2026,
+     "typical": {
+      "hi": 1.8149433810413558,
+      "lo": 0.8115710631242614,
+      "median": 0.905811476012049,
+      "n": 35
+     }
+    },
+    "market": 1348.98,
+    "mtgstocksId": 7199,
+    "packsPerBox": 12,
+    "price": 1499.99,
+    "priceChanges": 23,
+    "productType": "Collector Booster Box",
+    "releasedAt": "2024-08-02",
+    "setName": "Bloomburrow",
+    "signal": "climbing",
+    "store": "Card Kingdom",
+    "title": "Bloomburrow Collector Booster Box",
+    "url": "https://www.cardkingdom.com/mtg-sealed/bloomburrow-collector-booster-box"
+   }
+  ]
+ },
+ {
+  "row": {
+   "box": true,
+   "lifecycle": {
+    "ahead": {
+     "change": 0.07350266062805821,
+     "n": 1930,
+     "up": 0.7735751295336788
+    },
+    "bottomFrom": 4,
+    "bottomTo": 17,
+    "fromYear": 2021,
+    "month": 24,
+    "ratio": 1.1809704108820642,
+    "stage": "past",
+    "toYear": 2026,
+    "typical": {
+     "hi": 1.0583154406138964,
+     "lo": 0.7404187731079755,
+     "median": 0.8846381548381137,
+     "n": 64
+    }
+   },
+   "marketPrice": 168.74,
+   "mtgstocksId": 7757,
+   "name": "Play Booster Display",
+   "packsPerBox": 36,
+   "priceChanges": 83,
+   "productType": "Play Booster Box",
+   "releasedAt": "2024-11-15",
+   "setCode": "FDN",
+   "setName": "Foundations",
+   "signal": "falling"
+  },
+  "deals": [
+   {
+    "aboveRecentLow": 0.2288778637093245,
+    "contents": 0,
+    "expected": 0.07350266062805821,
+    "expectedFrom": "stage",
+    "language": "en",
+    "lifecycle": {
+     "ahead": {
+      "change": 0.07350266062805821,
+      "n": 1930,
+      "up": 0.7735751295336788
+     },
+     "bottomFrom": 4,
+     "bottomTo": 17,
+     "fromYear": 2021,
+     "month": 24,
+     "ratio": 1.1809704108820642,
+     "stage": "past",
+     "toYear": 2026,
+     "typical": {
+      "hi": 1.0583154406138964,
+      "lo": 0.7404187731079755,
+      "median": 0.8846381548381137,
+      "n": 64
+     }
+    },
+    "market": 168.74,
+    "mtgstocksId": 7757,
+    "packsPerBox": 36,
+    "price": 168.74,
+    "priceChanges": 83,
+    "productType": "Play Booster Box",
+    "releasedAt": "2024-11-15",
+    "setName": "Foundations",
+    "signal": "falling",
+    "store": "TCGplayer",
+    "title": "Foundations Play Booster Box (market price)",
+    "url": ""
+   },
+   {
+    "aboveRecentLow": 0.2288778637093245,
+    "contents": 0,
+    "delivered": 224.74,
+    "expected": 0.07350266062805821,
+    "expectedFrom": "stage",
+    "language": "en",
+    "lifecycle": {
+     "ahead": {
+      "change": 0.07350266062805821,
+      "n": 1930,
+      "up": 0.7735751295336788
+     },
+     "bottomFrom": 4,
+     "bottomTo": 17,
+     "fromYear": 2021,
+     "month": 24,
+     "ratio": 1.1809704108820642,
+     "stage": "past",
+     "toYear": 2026,
+     "typical": {
+      "hi": 1.0583154406138964,
+      "lo": 0.7404187731079755,
+      "median": 0.8846381548381137,
+      "n": 64
+     }
+    },
+    "market": 168.74,
+    "mtgstocksId": 7757,
+    "packsPerBox": 36,
+    "price": 199.99,
+    "priceChanges": 83,
+    "productType": "Play Booster Box",
+    "releasedAt": "2024-11-15",
+    "setName": "Foundations",
+    "signal": "falling",
+    "store": "Card Kingdom",
+    "title": "Foundations Play Booster Box",
+    "url": "https://www.cardkingdom.com/mtg-sealed/foundations-play-booster-box"
+   }
+  ]
+ },
+ {
+  "row": {
+   "box": true,
+   "lifecycle": {
+    "ahead": {
+     "change": 0.10721868365180454,
+     "n": 1315,
+     "up": 0.8250950570342205
+    },
+    "bottomFrom": 1,
+    "bottomTo": 14,
+    "fromYear": 2021,
+    "month": 16,
+    "ratio": 1.3297523920573409,
+    "stage": "past",
+    "toYear": 2026,
+    "typical": {
+     "hi": 1.4124537245493471,
+     "lo": 0.6786565162011078,
+     "median": 1.0550991041173468,
+     "n": 51
+    }
+   },
+   "marketPrice": 1550.97,
+   "mtgstocksId": 8894,
+   "name": "Collector Booster Display",
+   "packsPerBox": 12,
+   "priceChanges": 66,
+   "productType": "Collector Booster Box",
+   "releasedAt": "2025-06-26",
+   "setCode": "FIN",
+   "setName": "Universes Beyond: Final Fantasy",
+   "signal": "falling"
+  },
+  "deals": [
+   {
+    "aboveRecentLow": 0.3465385216440069,
+    "contents": 0,
+    "expected": 0.10721868365180454,
+    "expectedFrom": "stage",
+    "language": "en",
+    "lifecycle": {
+     "ahead": {
+      "change": 0.10721868365180454,
+      "n": 1315,
+      "up": 0.8250950570342205
+     },
+     "bottomFrom": 1,
+     "bottomTo": 14,
+     "fromYear": 2021,
+     "month": 16,
+     "ratio": 1.3297523920573409,
+     "stage": "past",
+     "toYear": 2026,
+     "typical": {
+      "hi": 1.4124537245493471,
+      "lo": 0.6786565162011078,
+      "median": 1.0550991041173468,
+      "n": 51
+     }
+    },
+    "market": 1550.97,
+    "mtgstocksId": 8894,
+    "packsPerBox": 12,
+    "price": 1550.97,
+    "priceChanges": 66,
+    "productType": "Collector Booster Box",
+    "releasedAt": "2025-06-26",
+    "setName": "Universes Beyond: Final Fantasy",
+    "signal": "falling",
+    "store": "TCGplayer",
+    "title": "Universes Beyond: Final Fantasy Collector Booster Box (market price)",
+    "url": ""
+   },
+   {
+    "aboveRecentLow": 0.3465385216440069,
+    "contents": 0,
+    "delivered": 2052.24,
+    "expected": 0.10721868365180454,
+    "expectedFrom": "stage",
+    "language": "en",
+    "lifecycle": {
+     "ahead": {
+      "change": 0.10721868365180454,
+      "n": 1315,
+      "up": 0.8250950570342205
+     },
+     "bottomFrom": 1,
+     "bottomTo": 14,
+     "fromYear": 2021,
+     "month": 16,
+     "ratio": 1.3297523920573409,
+     "stage": "past",
+     "toYear": 2026,
+     "typical": {
+      "hi": 1.4124537245493471,
+      "lo": 0.6786565162011078,
+      "median": 1.0550991041173468,
+      "n": 51
+     }
+    },
+    "market": 1550.97,
+    "mtgstocksId": 8894,
+    "packsPerBox": 12,
+    "price": 1899.99,
+    "priceChanges": 66,
+    "productType": "Collector Booster Box",
+    "releasedAt": "2025-06-26",
+    "setName": "Universes Beyond: Final Fantasy",
+    "signal": "falling",
+    "store": "Card Kingdom",
+    "title": "Final Fantasy Collector Booster Box",
+    "url": "https://www.cardkingdom.com/mtg-sealed/final-fantasy-collector-booster-box"
+   }
+  ]
+ },
+ {
+  "row": {
+   "box": true,
+   "lifecycle": {
+    "ahead": {
+     "change": 0.10721868365180454,
+     "n": 1315,
+     "up": 0.8250950570342205
+    },
+    "bottomFrom": 1,
+    "bottomTo": 14,
+    "fromYear": 2021,
+    "month": 15,
+    "ratio": 1.8669793006076192,
+    "stage": "past",
+    "toYear": 2026,
+    "typical": {
+     "hi": 1.389470226301277,
+     "lo": 0.6622107219641103,
+     "median": 0.9991311902693311,
+     "n": 51
+    }
+   },
+   "marketPrice": 740.5,
+   "mtgstocksId": 8919,
+   "name": "Collector Booster Display",
+   "packsPerBox": 12,
+   "priceChanges": 69,
+   "productType": "Collector Booster Box",
+   "releasedAt": "2025-08-01",
+   "setCode": "EOE",
+   "setName": "Edge of Eternities",
+   "signal": "climbing"
+  },
+  "deals": [
+   {
+    "aboveRecentLow": 0.34553185303630474,
+    "contents": 0,
+    "expected": 0.12,
+    "expectedFrom": "signal",
+    "language": "en",
+    "lifecycle": {
+     "ahead": {
+      "change": 0.10721868365180454,
+      "n": 1315,
+      "up": 0.8250950570342205
+     },
+     "bottomFrom": 1,
+     "bottomTo": 14,
+     "fromYear": 2021,
+     "month": 15,
+     "ratio": 1.8669793006076192,
+     "stage": "past",
+     "toYear": 2026,
+     "typical": {
+      "hi": 1.389470226301277,
+      "lo": 0.6622107219641103,
+      "median": 0.9991311902693311,
+      "n": 51
+     }
+    },
+    "market": 740.5,
+    "mtgstocksId": 8919,
+    "packsPerBox": 12,
+    "price": 740.5,
+    "priceChanges": 69,
+    "productType": "Collector Booster Box",
+    "releasedAt": "2025-08-01",
+    "setName": "Edge of Eternities",
+    "signal": "climbing",
+    "store": "TCGplayer",
+    "title": "Edge of Eternities Collector Booster Box (market price)",
+    "url": ""
+   },
+   {
+    "aboveRecentLow": 0.34553185303630474,
+    "contents": 0,
+    "delivered": 950.36,
+    "expected": 0.12,
+    "expectedFrom": "signal",
+    "language": "en",
+    "lifecycle": {
+     "ahead": {
+      "change": 0.10721868365180454,
+      "n": 1315,
+      "up": 0.8250950570342205
+     },
+     "bottomFrom": 1,
+     "bottomTo": 14,
+     "fromYear": 2021,
+     "month": 15,
+     "ratio": 1.8669793006076192,
+     "stage": "past",
+     "toYear": 2026,
+     "typical": {
+      "hi": 1.389470226301277,
+      "lo": 0.6622107219641103,
+      "median": 0.9991311902693311,
+      "n": 51
+     }
+    },
+    "market": 740.5,
+    "mtgstocksId": 8919,
+    "packsPerBox": 12,
+    "price": 874.99,
+    "priceChanges": 69,
+    "productType": "Collector Booster Box",
+    "releasedAt": "2025-08-01",
+    "setName": "Edge of Eternities",
+    "signal": "climbing",
+    "store": "Card Kingdom",
+    "title": "Edge of Eternities Collector Booster Box",
+    "url": "https://www.cardkingdom.com/mtg-sealed/edge-of-eternities-collector-booster-box"
+   }
+  ]
+ },
+ {
+  "row": {
+   "box": true,
+   "lifecycle": {
+    "ahead": {
+     "change": 0.011357862983250033,
+     "n": 1206,
+     "up": 0.5538971807628524
+    },
+    "bottomFrom": 3,
+    "bottomTo": 16,
+    "fromYear": 2021,
+    "month": 9,
+    "ratio": 0.7418096723868954,
+    "stage": "bottom",
+    "toYear": 2025,
+    "typical": {
+     "hi": 0.9496100321150023,
+     "lo": 0.7533173843644515,
+     "median": 0.8389652134923955,
+     "n": 92
+    }
+   },
+   "marketPrice": 104.69,
+   "mtgstocksId": 10961,
+   "name": "Play Booster Display",
+   "packsPerBox": 30,
+   "priceChanges": 89,
+   "productType": "Play Booster Box",
+   "releasedAt": "2026-01-23",
+   "setCode": "ECL",
+   "setName": "Lorwyn Eclipsed",
+   "signal": "floor"
+  },
+  "deals": [
+   {
+    "aboveRecentLow": 0.027401296405421327,
+    "contents": 0,
+    "expected": 0.011357862983250033,
+    "expectedFrom": "stage",
+    "language": "en",
+    "lifecycle": {
+     "ahead": {
+      "change": 0.011357862983250033,
+      "n": 1206,
+      "up": 0.5538971807628524
+     },
+     "bottomFrom": 3,
+     "bottomTo": 16,
+     "fromYear": 2021,
+     "month": 9,
+     "ratio": 0.7418096723868954,
+     "stage": "bottom",
+     "toYear": 2025,
+     "typical": {
+      "hi": 0.9496100321150023,
+      "lo": 0.7533173843644515,
+      "median": 0.8389652134923955,
+      "n": 92
+     }
+    },
+    "market": 104.69,
+    "mtgstocksId": 10961,
+    "packsPerBox": 30,
+    "price": 104.69,
+    "priceChanges": 89,
+    "productType": "Play Booster Box",
+    "releasedAt": "2026-01-23",
+    "setName": "Lorwyn Eclipsed",
+    "signal": "floor",
+    "store": "TCGplayer",
+    "title": "Lorwyn Eclipsed Play Booster Box (market price)",
+    "url": ""
+   },
+   {
+    "aboveRecentLow": 0.027401296405421327,
+    "contents": 0,
+    "delivered": 149.49,
+    "expected": 0.011357862983250033,
+    "expectedFrom": "stage",
+    "language": "en",
+    "lifecycle": {
+     "ahead": {
+      "change": 0.011357862983250033,
+      "n": 1206,
+      "up": 0.5538971807628524
+     },
+     "bottomFrom": 3,
+     "bottomTo": 16,
+     "fromYear": 2021,
+     "month": 9,
+     "ratio": 0.7418096723868954,
+     "stage": "bottom",
+     "toYear": 2025,
+     "typical": {
+      "hi": 0.9496100321150023,
+      "lo": 0.7533173843644515,
+      "median": 0.8389652134923955,
+      "n": 92
+     }
+    },
+    "market": 104.69,
+    "mtgstocksId": 10961,
+    "packsPerBox": 30,
+    "price": 129.99,
+    "priceChanges": 89,
+    "productType": "Play Booster Box",
+    "releasedAt": "2026-01-23",
+    "setName": "Lorwyn Eclipsed",
+    "signal": "floor",
+    "store": "Card Kingdom",
+    "title": "Lorwyn Eclipsed Play Booster Box",
+    "url": "https://www.cardkingdom.com/mtg-sealed/lorwyn-eclipsed-play-booster-box"
+   }
+  ]
+ },
+ {
+  "row": {
+   "box": true,
+   "marketPrice": 106,
+   "mtgstocksId": 13047,
+   "name": "Play Booster Display",
+   "packsPerBox": 30,
+   "priceChanges": 89,
+   "productType": "Play Booster Box",
+   "releasedAt": "2026-11-13",
+   "setCode": "TRK",
+   "setName": "Star Trek",
+   "signal": "new"
+  },
+  "deals": [
+   {
+    "aboveRecentLow": 0,
+    "contents": 0,
+    "expected": -0.065,
+    "expectedFrom": "signal",
+    "language": "en",
+    "market": 106,
+    "mtgstocksId": 13047,
+    "packsPerBox": 30,
+    "price": 106,
+    "priceChanges": 89,
+    "productType": "Play Booster Box",
+    "releasedAt": "2026-11-13",
+    "setName": "Star Trek",
+    "signal": "new",
+    "store": "TCGplayer",
+    "title": "Star Trek Play Booster Box (market price)",
+    "url": ""
+   },
+   {
+    "aboveRecentLow": 0,
+    "contents": 0,
+    "delivered": 144.11,
+    "expected": -0.065,
+    "expectedFrom": "signal",
+    "language": "en",
+    "market": 106,
+    "mtgstocksId": 13047,
+    "packsPerBox": 30,
+    "price": 124.99,
+    "priceChanges": 89,
+    "productType": "Play Booster Box",
+    "releasedAt": "2026-11-13",
+    "setName": "Star Trek",
+    "signal": "new",
+    "store": "Card Kingdom",
+    "title": "Star Trek Play Booster Box",
+    "url": "https://www.cardkingdom.com/mtg-sealed/star-trek-play-booster-box"
+   }
+  ]
+ },
+ {
+  "row": {
+   "marketPrice": 27.92,
+   "mtgstocksId": 13300,
+   "name": "Booster Pack",
+   "priceChanges": 29,
+   "productType": "Booster Pack",
+   "releasedAt": "2026-11-13",
+   "setCode": "MBC",
+   "setName": "Mystery Booster: Commander Edition",
+   "signal": "new"
+  },
+  "deals": [
+   {
+    "aboveRecentLow": 0.051996985681989516,
+    "contents": 0,
+    "expected": -0.065,
+    "expectedFrom": "signal",
+    "language": "en",
+    "market": 27.92,
+    "mtgstocksId": 13300,
+    "price": 27.92,
+    "priceChanges": 29,
+    "productType": "Booster Pack",
+    "releasedAt": "2026-11-13",
+    "setName": "Mystery Booster: Commander Edition",
+    "signal": "new",
+    "store": "TCGplayer",
+    "title": "Mystery Booster: Commander Edition Booster Pack (market price)",
+    "url": ""
+   }
+  ]
+ },
+ {
+  "row": {
+   "box": true,
+   "marketPrice": 176.59,
+   "mtgstocksId": 13905,
+   "name": "Booster Display",
+   "packsPerBox": 30,
+   "priceChanges": 9,
+   "productType": "Booster Box",
+   "releasedAt": "2027-04-09",
+   "setCode": "MDD",
+   "setName": "Marvel: Darkhold Destiny",
+   "signal": "preorder"
+  },
+  "deals": null
+ }
+]

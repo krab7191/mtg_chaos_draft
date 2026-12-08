@@ -26,6 +26,8 @@ export interface Trend {
   spark: number[];
   sparkStart: string;
   historyDays: number;
+  /** Day-to-day price changes over the last 90 days: TCGplayer's market price moves with sales. */
+  priceChanges?: number;
   /** Day of the latest price (ISO). */
   lastDay?: string;
   released: string | null;
@@ -447,7 +449,9 @@ export function lifecycleText(l: RowLifecycle, released: string | undefined): {
   label: string; sub: string | null; title: string;
 } {
   const move = l.ahead ? Math.round(l.ahead.change * 100) : null;
-  const label = ageText(l.month) + (move == null ? '' : move === 0 ? ' · usually flat next 3 mo' : ` · usually ${move < 0 ? '−' : '+'}${Math.abs(move)}% next 3 mo`);
+  // Under 1% in 3 months is flat: rounding +0.5% up to "+1%" would overstate it.
+  const flat = l.ahead != null && Math.abs(l.ahead.change) < 0.01;
+  const label = ageText(l.month) + (move == null ? '' : flat ? ' · usually flat next 3 mo' : ` · usually ${move < 0 ? '−' : '+'}${Math.abs(move)}% next 3 mo`);
   if (l.ageBand && l.ahead) {
     const c = l.ahead.change;
     return { label, sub: null, title: `${ageText(l.month)} since release. Products ${ageBandText(l.ageBand)} moved ` +
@@ -471,8 +475,8 @@ export function lifecycleText(l: RowLifecycle, released: string | undefined): {
     if (l.ratio != null) {
       title += ` This one is at ${times(l.ratio)}.`;
       sub = `${times(l.ratio)} release · usual ${times(t.median)}`;
-      if (l.ratio < t.lo) title += ' Cheaper than most at this age; in the past such packs went on to rise less, not more.';
-      if (l.ratio > t.hi) title += ' Pricier than most at this age; in the past such packs kept rising more.';
+      if (l.ratio < t.lo) title += ' Cheaper than most at this age; in the past such products went on to rise less, not more.';
+      if (l.ratio > t.hi) title += ' Pricier than most at this age; in the past such products kept rising more.';
     } else {
       sub = `usual ${times(t.median)} release`;
       title += " This one's price history doesn't start at release, so it can't be compared.";
@@ -580,4 +584,15 @@ export function vsUsualText(v: number | null | undefined): string | null {
   const n = Math.round(Math.abs(v) * 100);
   // Stryker disable next-line EqualityOperator: v is never 0 once n isn't
   return n === 0 ? 'at usual' : `${n}% ${v < 0 ? 'under' : 'over'} usual`;
+}
+
+/** Under this many price changes in 90 days (about one a month), a product sells rarely. */
+export const FEW_SALES = 3;
+
+/** A note when a product sells rarely, so its market price is an old sale; '' otherwise. */
+export function fewSalesText(changes: number | undefined): string {
+  if (changes == null || changes >= FEW_SALES) return '';
+  return changes === 0
+    ? "Few sales: its market price hasn't changed in 90 days, so it's an old sale and a rough guide"
+    : `Few sales: its market price changed only ${changes === 1 ? 'once' : 'twice'} in 90 days, so it's a rough guide`;
 }

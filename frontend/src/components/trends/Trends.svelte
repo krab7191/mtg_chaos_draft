@@ -8,7 +8,7 @@
   import { toast } from '../../lib/toast.svelte';
   import { withinMax } from '../../lib/filters.svelte';
   import {
-    SIGNALS, dropAlertFrom, ruleKindName, backtestRows, backtestFindings, type BacktestSummary, pricesAsOf, staleNote, provenFor, unprovenSignal, signalTable, priceTone, priceToneText, lifecycleText, lateStart, watchAllMessage, evText, contentsTone, filterRows, YEAR_OPTIONS, yearsLabel, windowFor, isBox, perPack, money, pct, age, alertText, alertsFor, watchFeedback, stockNote, describeRule, groupBySet, MUTE_AT_STOCK, mutedStock,
+    SIGNALS, dropAlertFrom, ruleKindName, backtestRows, backtestFindings, type BacktestSummary, pricesAsOf, staleNote, fewSalesText, provenFor, unprovenSignal, signalTable, priceTone, priceToneText, lifecycleText, lateStart, watchAllMessage, evText, contentsTone, filterRows, YEAR_OPTIONS, yearsLabel, windowFor, isBox, perPack, money, pct, age, alertText, alertsFor, watchFeedback, stockNote, describeRule, groupBySet, MUTE_AT_STOCK, mutedStock,
     type TrendRow, type TrendsResponse, type PricePoint, type KindFilter, type ShowFilter, type RuleProposal,
   } from '../../lib/trends';
 
@@ -312,6 +312,7 @@
               {#if priceTone(t)}<span class="price tone--{priceTone(t)}" title={priceToneText(t!)}>{money(t!.current)}</span>{:else}{money(t?.current ?? r.marketPrice)}{/if}
               {#if isBox(r)}<span class="sub">{#if r.packsPerBox}{money(perPack(r))} / pack · {r.packsPerBox} packs{:else}pack count not verified yet{/if}</span>{/if}
               {#if r.priceDoubt}<span class="doubt" title={r.priceDoubt}>⚠ prices disagree</span>{/if}
+              {#if fewSalesText(t?.priceChanges)}<span class="sub" title={fewSalesText(t?.priceChanges)}>few sales</span>{/if}
               {#if staleNote(r, asOf)}<span class="doubt" title="This product's price stopped updating">{staleNote(r, asOf)}</span>{/if}
             </td>
             <!-- Preorders have no release price yet: their change is only since listing. -->

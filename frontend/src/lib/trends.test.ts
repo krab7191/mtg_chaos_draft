@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { SIGNALS, vsUsualText, dropAlertFrom, ruleKindName, backtestRows, watchAllMessage, perPack, money, pct, age, evText, contentsTone, valueTone, filterRows, windowFor, yearsLabel, mutedStock, alertText, alertsFor, watchFeedback, stockNote, describeRule, isBox, backtestFindings, pricesAsOf, staleNote, BUY_SIGNALS, lifecycleText, lateStart, type RowLifecycle, priceTone, priceToneText, provenFor, unprovenSignal, signalTable, type FloorRule, type SignalRecord, type TrendRow, type Trend } from './trends';
+import { SIGNALS, vsUsualText, dropAlertFrom, ruleKindName, backtestRows, watchAllMessage, perPack, money, pct, age, evText, contentsTone, valueTone, filterRows, windowFor, yearsLabel, mutedStock, alertText, alertsFor, watchFeedback, stockNote, describeRule, isBox, backtestFindings, pricesAsOf, staleNote, BUY_SIGNALS, lifecycleText, lateStart, fewSalesText, type RowLifecycle, priceTone, priceToneText, provenFor, unprovenSignal, signalTable, type FloorRule, type SignalRecord, type TrendRow, type Trend } from './trends';
 
 const trend = (over: Partial<Trend> = {}): Trend => ({
   current: 120, low: 100, lowDay: '2026-03-01', aboveLow: 0.2, change30: -0.02, releasePrice: 150,
@@ -357,6 +357,9 @@ describe('trends page helpers', () => {
       'Typical moves, not a forecast.');
     const seven = lifecycleText({ ...old, month: 86, ahead: { change: 0.014, up: 0.58, n: 124 }, ageBand: { fromMonths: 60, toMonths: 120, up: 0.58, products: 124 } }, undefined);
     expect(seven.label).toBe('7 years · usually +1% next 3 mo');
+    // +0.5% is flat, not a rounded-up +1%.
+    expect(lifecycleText({ ...old, month: 160, ahead: { change: 0.005, up: 0.53, n: 114 }, ageBand: { fromMonths: 120, toMonths: 240, up: 0.53, products: 114 } }, undefined).label)
+      .toBe('13 years · usually flat next 3 mo');
     expect(seven.title).toContain('Products 5–10 years old moved +1.4%');
     // An old collector product without a record: just its age.
     expect(lifecycleText({ ...old, month: 86, ahead: undefined, ageBand: undefined }, undefined).label).toBe('7 years');
@@ -375,12 +378,12 @@ describe('trends page helpers', () => {
     expect(cheap.title).toBe('Month 5 since release. Products like this have usually hit their lowest price between months 3 and 16 ' +
       'after release (the middle half of them): this one is in that window. Over the next 3 months, products at this stage moved +1.3% (median), rising 56% of the time. ' +
       'At this age they usually sell at 0.72×–0.95× their release price (median 0.86×). ' +
-      'This one is at 0.70×. Cheaper than most at this age; in the past such packs went on to rise less, not more. ' +
+      'This one is at 0.70×. Cheaper than most at this age; in the past such products went on to rise less, not more. ' +
       'From 2021–2026 releases other than 2025. Typical moves, not a forecast: sets vary a lot.');
     const pricey = lifecycleText(l({ ratio: 1.2, stage: 'past' }), '2025-02-14');
     expect(pricey.label).toBe('Month 5 · usually +1% next 3 mo');
     expect(pricey.title).toContain('this one is past that window.');
-    expect(pricey.title).toContain('Pricier than most at this age; in the past such packs kept rising more.');
+    expect(pricey.title).toContain('Pricier than most at this age; in the past such products kept rising more.');
     const falling = lifecycleText(l({ ratio: 0.9, stage: 'falling', ahead: { change: -0.04, up: 0.36, n: 238 } }), '2025-02-14');
     expect(falling.label).toBe('Month 5 · usually −4% next 3 mo');
     expect(falling.title).toContain("this one hasn't reached that window yet.");
@@ -414,5 +417,14 @@ describe('trends page helpers', () => {
     expect(lateStart(t('2026-08-14'), '2026-07-30')?.since).toBe('since Aug 2026');
     expect(lateStart(t(undefined), '2026-07-30')).toBeNull();
     expect(lateStart(t('2026-08-20'), undefined)).toBeNull();
+  });
+});
+
+describe('few sales', () => {
+  it('notes a product whose market price rarely changes', () => {
+    expect([undefined, 3, 12].map(fewSalesText)).toEqual(['', '', '']);
+    expect(fewSalesText(0)).toBe("Few sales: its market price hasn't changed in 90 days, so it's an old sale and a rough guide");
+    expect(fewSalesText(1)).toBe("Few sales: its market price changed only once in 90 days, so it's a rough guide");
+    expect(fewSalesText(2)).toBe("Few sales: its market price changed only twice in 90 days, so it's a rough guide");
   });
 });

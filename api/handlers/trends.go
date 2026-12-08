@@ -232,12 +232,16 @@ type Trend struct {
 	DropFromRelease float64   `json:"dropFromRelease"`
 	// Band is the spread between the highest and lowest price over the
 	// rule's window, as a fraction of the lowest; nil without the history.
-	Band        *float64   `json:"band"`
-	Signal      Signal     `json:"signal"`
-	Spark       []float64  `json:"spark"` // weekly prices since release, for a sparkline
-	SparkStart  time.Time  `json:"sparkStart"`
-	HistoryDays int        `json:"historyDays"`
-	Released    *time.Time `json:"released"`
+	Band        *float64  `json:"band"`
+	Signal      Signal    `json:"signal"`
+	Spark       []float64 `json:"spark"` // weekly prices since release, for a sparkline
+	SparkStart  time.Time `json:"sparkStart"`
+	HistoryDays int       `json:"historyDays"`
+	// PriceChanges: how many times the daily price changed over the last
+	// salesWindowDays. TCGplayer's market price moves with sales, so a low
+	// count means few sales: the price is an old sale, a rough guide.
+	PriceChanges int        `json:"priceChanges"`
+	Released     *time.Time `json:"released"`
 	// For older packs (dipMinAge+): the usual price (median over the 6
 	// months before the last 2 weeks), how far the last week's median is
 	// from it, and whether that's a dip worth a look.
@@ -369,6 +373,7 @@ func summarize(points []db.PricePoint, released *time.Time, today time.Time, rul
 		}
 	}
 	t.AboveLow = level/t.Low - 1
+	t.PriceChanges = priceChanges(points, last.Day.AddDate(0, 0, -salesWindowDays))
 	from := last.Day.AddDate(0, 0, -recentLowDays)
 	t.RecentLow = level
 	for _, p := range smSince {
@@ -930,4 +935,18 @@ func (h *TrendsHandler) History(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(points)
+}
+
+// salesWindowDays: the window PriceChanges counts over.
+const salesWindowDays = 90
+
+// priceChanges counts day-to-day price changes after from.
+func priceChanges(points []db.PricePoint, from time.Time) int {
+	n := 0
+	for i := 1; i < len(points); i++ {
+		if points[i].Day.After(from) && points[i].Price != points[i-1].Price {
+			n++
+		}
+	}
+	return n
 }

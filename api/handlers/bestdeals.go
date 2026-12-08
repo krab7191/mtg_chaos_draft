@@ -16,58 +16,21 @@ import (
 
 // Best deals: every buyable single pack and booster box with a verified
 // pack count (in-stock store listings, plus TCGplayer at its market price),
-// scored on how much cheaper buying it now
-// is than paying the market price in 3 months. The page adds shipping,
-// applies the viewer's filters and picks the top 3 from different sets.
+// ranked on how far under TCGplayer's market price it is today, delivered.
+// The page adds shipping, applies the viewer's filters, keeps only store
+// listings under market (TCGplayer at market is the yardstick) and picks the
+// top 3 from different sets.
 //
-//	later = market × (1 + expected 3-month change)
-//	score = 1 − (price + shipping) ÷ later: how far under that it is
+//	score = 1 − (price + shipping) ÷ market
 //
-// The expected change comes from records measured at the product's age.
+// Each candidate carries its expected 3-month change as context (the page
+// warns when it usually falls below the price paid). The expected change comes from records measured at the product's age.
 // Under ageBandFrom months: the move after a proven buy signal (climbing;
 // rising for Collector), the record of the product's lifecycle stage (see
 // lifecycle.go), or for a new set the move after release. Older: how
 // products that old moved (ageBands); those signal and stage records were
 // measured on sets released since 2019 and don't hold for old sets.
 // The contents value is shown, not scored: sealed is bought to keep.
-
-// ageBand: how products of one age moved over the next 3 months.
-type ageBand struct {
-	From     int     // months since release
-	All      float64 // median 3-month change, any day
-	Climbing float64 // median 3-month change while climbing
-	Up       float64 // share of days followed by a rise
-	Products int
-}
-
-// ageBandFrom: from this many months after release, a product's expected
-// change comes from ageBands.
-const ageBandFrom = 60
-
-// ageBands by rule kind, measured on 333 products released before 2022
-// (testdata/age_histories.json.gz: weekly prices from this server's history,
-// 2021-06 to 2026-11), every 2 weeks; TestAgeBands_RealHistories recomputes
-// them. Old sets barely move in 3 months, climbing or not: 20+ years, 0%.
-// Collector products have no band yet: under lcMinN of them are this old.
-var ageBands = map[string][]ageBand{
-	"regular": {
-		{From: 60, All: 0.014, Climbing: 0.04, Up: 0.58, Products: 124},
-		{From: 120, All: 0.004, Climbing: 0.019, Up: 0.53, Products: 121},
-		{From: 240, All: 0, Climbing: 0, Up: 0.48, Products: 96},
-	},
-}
-
-// ageBandFor: the band for a product kind at month m since release.
-func ageBandFor(kind string, m int) (ageBand, bool) {
-	var out ageBand
-	ok := false
-	for _, b := range ageBands[kind] {
-		if m >= b.From {
-			out, ok = b, true
-		}
-	}
-	return out, ok
-}
 
 // signalAhead: the median price change over the 90 days after a signal,
 // measured on real histories (2019–2026, every 14 days, TestRealHistories
@@ -143,7 +106,9 @@ type Candidate struct {
 	AgeBand *AgeBandInfo `json:"ageBand,omitempty"`
 	// AboveRecentLow: how far the market price is over its 6-month low.
 	AboveRecentLow *float64 `json:"aboveRecentLow,omitempty"`
-	EVChange       *float64 `json:"evChange,omitempty"`
+	// PriceChanges: see Trend.PriceChanges; nil without history.
+	PriceChanges *int     `json:"priceChanges,omitempty"`
+	EVChange     *float64 `json:"evChange,omitempty"`
 }
 
 // AgeBandInfo: the age record behind an expected change, for the page.
@@ -155,13 +120,13 @@ type AgeBandInfo struct {
 	Climbing   bool    `json:"climbing,omitempty"` // the climbing record was used
 }
 
-// score: how far under the likely market price in 3 months buying now is.
+// score: how far under today's market price buying it is.
 func (c Candidate) score() float64 {
 	price := c.Price
 	if c.Delivered != nil {
 		price = *c.Delivered
 	}
-	return 1 - price/(c.Market*(1+c.Expected))
+	return 1 - price/c.Market
 }
 
 // BestDeals lists scoring candidates (GET /api/best-deals).
@@ -216,6 +181,8 @@ func (h *TrendsHandler) BestDeals(w http.ResponseWriter, r *http.Request) {
 			base.Signal = row.Trend.Signal
 			above := row.Trend.AboveRecentLow
 			base.AboveRecentLow = &above
+			changes := row.Trend.PriceChanges
+			base.PriceChanges = &changes
 		}
 		if row.EV != nil {
 			base.EVChange = row.EV.Change
@@ -340,21 +307,4 @@ func monthsSince(released string, today time.Time) int {
 		return -1
 	}
 	return int(today.Sub(rel).Hours() / 24 / lcMonth)
-}
-
-// ageBandInfo: the band at month m, with its upper end.
-func ageBandInfo(kind string, m int, t *Trend) *AgeBandInfo {
-	b, ok := ageBandFor(kind, m)
-	if !ok {
-		return nil
-	}
-	info := &AgeBandInfo{FromMonths: b.From, Up: b.Up, Products: b.Products,
-		Climbing: t != nil && t.Signal == SignalClimbing && b.Climbing > b.All}
-	for _, n := range ageBands[kind] {
-		if n.From > b.From {
-			info.ToMonths = n.From
-			break
-		}
-	}
-	return info
 }

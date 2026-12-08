@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { rank, topPicks, reasons, verdict, perPackText, withLive, toCheck, shippingSettings, shippingCost, packsPerOrder, type Candidate } from './bestdeals';
+import { rank, topPicks, reasons, verdict, isDeal, perPackText, withLive, toCheck, shippingSettings, shippingCost, packsPerOrder, type Candidate } from './bestdeals';
 import type { RowLifecycle } from './trends';
 import { NO_FILTERS } from './deals';
 
@@ -13,17 +13,37 @@ const lifecycle = (over: Partial<RowLifecycle> = {}): RowLifecycle => ({
 });
 
 describe('best deals ranking', () => {
-  it('scores how much cheaper it is delivered than the likely market price in 3 months', () => {
+  it('scores how far under today\'s market price it is, delivered; the outlook doesn\'t change the score', () => {
     const [r] = rank([cand()], NO_FILTERS, ship);
     expect(r.delivered).toBe(12); // $10 + $6 / 3 packs
     expect([r.later, r.score]).toEqual([12, 0]);
     const up = rank([cand({ expected: 0.1 })], NO_FILTERS, ship)[0];
-    expect(up.later).toBeCloseTo(13.2);
-    // 1 − 12 ÷ 13.20: how far under the later price, not how far that is over the price.
-    expect(up.score).toBeCloseTo(0.0909);
-    const down = rank([cand({ expected: -0.1 })], NO_FILTERS, ship)[0];
-    expect(down.score).toBeCloseTo(1 - 12 / 10.8);
-    expect(verdict(down)).toBe('11% over the likely market price in 3 months ($10.80): waiting may pay');
+    expect([up.later, up.score]).toEqual([expect.closeTo(13.2), 0]);
+    const cheap = rank([cand({ price: 8 })], NO_FILTERS, ship)[0];
+    expect(cheap.score).toBeCloseTo(1 - 10 / 12);
+    expect(verdict(cheap)).toBe("17% under TCGplayer's market price ($12.00), with estimated shipping");
+    expect(verdict(rank([cand({ price: 13 })], NO_FILTERS, ship)[0])).toBe("25% over TCGplayer's market price ($12.00), with estimated shipping");
+    expect(verdict(rank([cand({ delivered: 9 })], NO_FILTERS, ship)[0])).toBe("25% under TCGplayer's market price ($12.00)");
+  });
+
+  it('a deal is a store listing under market; TCGplayer at market is the yardstick', () => {
+    const [deal, atMarket, tcgCheap, over] = [cand({ price: 8 }), cand({ price: 10 }), cand({ store: 'TCGplayer', price: 8 }), cand({ price: 13 })]
+      .map(c => rank([c], NO_FILTERS, ship)[0]);
+    expect([deal, atMarket, tcgCheap, over].map(isDeal)).toEqual([true, false, false, false]);
+  });
+
+  it('says when a product sells rarely, right under the verdict', () => {
+    const [r] = rank([cand({ price: 8, priceChanges: 2 })], NO_FILTERS, ship);
+    expect(reasons(r)[1]).toBe("Few sales: its market price changed only twice in 90 days, so it's a rough guide");
+    expect(reasons(rank([cand({ price: 8, priceChanges: 9 })], NO_FILTERS, ship)[0]).some(w => w.startsWith('Few sales'))).toBe(false);
+  });
+
+  it('warns when the product usually falls below what this costs', () => {
+    const down = rank([cand({ price: 8, expected: -0.2, expectedFrom: 'signal', signal: 'new' })], NO_FILTERS, ship)[0];
+    expect(reasons(down)).toContain('Usually about $9.60 in 3 months, under this price: waiting may pay');
+    // A smaller fall that stays above the price: no warning.
+    const mild = rank([cand({ price: 8, expected: -0.1, expectedFrom: 'signal', signal: 'new' })], NO_FILTERS, ship)[0];
+    expect(reasons(mild).some(w => w.includes('waiting may pay'))).toBe(false);
   });
 
   it('shipping can change the order', () => {
@@ -69,32 +89,35 @@ describe('best deals ranking', () => {
     const band = { fromMonths: 240, up: 0.48, products: 96 };
     const old = rank([cand({ setName: 'Planeshift', productType: 'Booster Box', packsPerBox: 36, price: 1499.99, delivered: 1620, market: 2350,
       signal: 'climbing', expected: 0, expectedFrom: 'age', ageBand: band, contents: 0 })], NO_FILTERS, ship)[0];
-    expect(reasons(old).slice(0, 3)).toEqual([
-      '31% under the likely market price in 3 months ($2350.00)',
-      "31% under TCGplayer's market price ($2350.00) today",
+    expect(reasons(old).slice(0, 2)).toEqual([
+      "31% under TCGplayer's market price ($2350.00)",
       'Products 20+ years old moved 0% over the next 3 months (up 48% of the time)',
     ]);
     const mid = rank([cand({ signal: 'climbing', expected: 0.019, expectedFrom: 'age', ageBand: { fromMonths: 120, toMonths: 240, up: 0.53, products: 121, climbing: true } })], NO_FILTERS, ship)[0];
     expect(reasons(mid)).toContain('↗ Climbing: climbing products 10–20 years old were up ~2% 3 months later');
     const slow = rank([cand({ expected: 0.014, expectedFrom: 'age', ageBand: { fromMonths: 60, toMonths: 120, up: 0.58, products: 124 } })], NO_FILTERS, ship)[0];
     expect(reasons(slow)).toContain('Products 5–10 years old moved +1% over the next 3 months (up 58% of the time)');
+    const flat = rank([cand({ expected: 0.005, expectedFrom: 'age', ageBand: { fromMonths: 120, toMonths: 240, up: 0.53, products: 114 } })], NO_FILTERS, ship)[0];
+    expect(reasons(flat)).toContain('Products 10–20 years old moved +0.5% over the next 3 months (up 53% of the time)');
+    const dip = rank([cand({ expected: -0.004, expectedFrom: 'age', ageBand: { fromMonths: 240, up: 0.45, products: 79 } })], NO_FILTERS, ship)[0];
+    expect(reasons(dip)).toContain('Products 20+ years old moved −0.4% over the next 3 months (up 45% of the time)');
     // No band sent: no outlook.
-    expect(reasons(rank([cand({ expectedFrom: 'age' })], NO_FILTERS, ship)[0])).toContain('No price outlook: not enough history, so this counts as no change');
+    expect(reasons(rank([cand({ expectedFrom: 'age' })], NO_FILTERS, ship)[0])).toContain('No price outlook: not enough history for products like this');
   });
 
   it('explains each pick', () => {
     const [r] = rank([cand({ price: 9, market: 12, contents: 13.66, signal: 'climbing', expected: 0.082, expectedFrom: 'signal', evChange: 0.05, aboveRecentLow: 0.2 })], NO_FILTERS, ship);
     expect(reasons(r)).toEqual([
-      '15% under the likely market price in 3 months ($12.98)',
-      "25% under TCGplayer's market price ($12.00) today",
+      "8% under TCGplayer's market price ($12.00), with estimated shipping",
       '↗ Climbing: products like this were up ~8% 3 months later, so waiting rarely pays',
       '20% over its lowest of the last 6 months',
       'Sellable cards inside: $13.66 (↑5% over 2 weeks)',
     ]);
     const tcg = reasons(rank([cand({ store: 'TCGplayer', price: 12, signal: 'new', expected: -0.065, expectedFrom: 'signal', contents: 0 })], NO_FILTERS, ship)[0]);
     expect(tcg).toEqual([
-      '7% over the likely market price in 3 months ($11.22): waiting may pay', // 6.5% rounds up
-      'New set: usually ~7% cheaper 3 months on',
+      "0% under TCGplayer's market price ($12.00), with estimated shipping",
+      'New set: usually ~7% cheaper 3 months on', // 6.5% rounds up
+      'Usually about $11.22 in 3 months, under this price: waiting may pay',
     ]);
     expect(reasons(rank([cand({ store: 'TCGplayer', price: 12, signal: 'rising', expected: 0.077, expectedFrom: 'signal' })], NO_FILTERS, ship)[0]))
       .toContain('↑ Rising: Collector products like this were up ~8% 3 months later');
@@ -106,14 +129,14 @@ describe('best deals ranking', () => {
       .toContain('Month 14, past the usual bottom: products at this stage moved +6% over the next 3 months (up 72% of the time)');
     expect(why({ expected: -0.04, expectedFrom: 'stage', lifecycle: lifecycle({ month: 2, stage: 'falling', ahead: { change: -0.04, up: 0.36, n: 200 } }) }))
       .toContain('Month 2, before the usual bottom: products at this stage moved −4% over the next 3 months (up 36% of the time)');
-    expect(why({ expectedFrom: 'stage' })).toContain('No price outlook: not enough history, so this counts as no change');
-    expect(why({})).toContain('No price outlook: not enough history, so this counts as no change');
+    expect(why({ expectedFrom: 'stage' })).toContain('No price outlook: not enough history for products like this');
+    expect(why({})).toContain('No price outlook: not enough history for products like this');
     expect(why({ aboveRecentLow: 0.004 })).toContain('At its lowest of the last 6 months');
     expect(why({ evChange: -0.05 })).toContain('Sellable cards inside: $12.00 (↓5% over 2 weeks)');
     expect(why({ evChange: 0.009 })).toContain('Sellable cards inside: $12.00');
     expect(why({ contents: 0 }).some(w => w.startsWith('Sellable'))).toBe(false);
     // At market, no outlook, no low, no contents: the verdict and the missing outlook.
-    expect(why({ contents: 0 })).toEqual(['0% under the likely market price in 3 months ($10.00)', 'No price outlook: not enough history, so this counts as no change']);
+    expect(why({ contents: 0 })).toEqual(["0% under TCGplayer's market price ($10.00), with estimated shipping", 'No price outlook: not enough history for products like this']);
   });
 
   it('keeps picks priced above market (that filter is for listings)', () => {
@@ -165,7 +188,7 @@ describe('confirmed store costs', () => {
     expect(reasons(r).some(w => w.includes('under TCGplayer'))).toBe(false); // 6% over, delivered
     const [est] = rank([cand({ price: 9, market: 12 })], NO_FILTERS, ship);
     expect([est.delivered, est.confirmed]).toEqual([11, false]);
-    expect(reasons(est)).toContain("25% under TCGplayer's market price ($12.00) today"); // listed vs market
+    expect(reasons(est)).toContain("8% under TCGplayer's market price ($12.00), with estimated shipping"); // $9 + $2 shipping
   });
 
   it('filters candidates on the price they cost', () => {
