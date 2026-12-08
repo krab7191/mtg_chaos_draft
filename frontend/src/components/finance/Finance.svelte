@@ -39,13 +39,30 @@
     try { return parseHoldingSort(localStorage.getItem(SORT_KEY)); } catch { return null; }
   }
   function sortBy(key: HoldingSortKey) {
-    holdingSort = nextHoldingSort(holdingSort, key);
+    setSort(nextHoldingSort(holdingSort, key));
+  }
+  function setSort(s: HoldingSort | null) {
+    holdingSort = s;
     try {
       if (holdingSort) localStorage.setItem(SORT_KEY, JSON.stringify(holdingSort));
       else localStorage.removeItem(SORT_KEY);
     } catch { /* storage unavailable */ }
   }
   const holdings = $derived(sortHoldings(pf.positions, holdingSort));
+  // Phones show cards without the header row: a menu sorts them instead.
+  const SORT_OPTIONS: [string, string][] = [
+    ['', 'Default order'],
+    ['unrealized:desc', 'Unrealized, highest'], ['unrealized:asc', 'Unrealized, lowest'],
+    ['gain:desc', '% gain, highest'], ['gain:asc', '% gain, lowest'],
+    ['realized:desc', 'Realized, highest'], ['realized:asc', 'Realized, lowest'],
+    ['avgCost:desc', 'Avg cost, highest'], ['avgCost:asc', 'Avg cost, lowest'],
+    ['name:asc', 'Name, A–Z'], ['name:desc', 'Name, Z–A'],
+  ];
+  const sortValue = $derived(holdingSort ? `${holdingSort.key}:${holdingSort.dir}` : '');
+  function pickSort(value: string) {
+    const [key, dir] = value.split(':') as [HoldingSortKey, HoldingSort['dir']];
+    setSort(value ? { key, dir } : null);
+  }
   const ariaSort = (key: HoldingSortKey) =>
     holdingSort?.key === key ? (holdingSort.dir === 'desc' ? 'descending' : 'ascending') : 'none';
   const active = (key: HoldingSortKey) => holdingSort?.key === key;
@@ -167,9 +184,21 @@
   <!-- ── Holdings ─────────────────────────────────────────── -->
   {#if pf.positions.length > 0}
     <section class="section">
-      <h2 class="section__title">Holdings</h2>
-      <div class="table-wrap sticky-head">
+      <div class="section__header">
+        <h2 class="section__title">Holdings</h2>
+        <label class="holdings__sort">
+          <span class="muted">Sort</span>
+          <select value={sortValue} onchange={e => pickSort(e.currentTarget.value)}>
+            {#each SORT_OPTIONS as [value, label] (value)}<option {value}>{label}</option>{/each}
+          </select>
+        </label>
+      </div>
+      <div class="table-wrap sticky-head holdings-wrap">
         <table class="holdings">
+          <colgroup>
+            <col />
+            {#each { length: 7 } as _, i (i)}<col class="holdings__col" />{/each}
+          </colgroup>
           <thead>
             <tr>
               <th aria-sort={ariaSort('name')}>
@@ -185,7 +214,7 @@
               </th>
               <th class="num">Market</th>
               <th class="num">Value</th>
-              <th class="num" aria-sort={ariaSort('unrealized')}>
+              <th class="num group-start" aria-sort={ariaSort('unrealized')}>
                 <button class="sort" class:sort--active={active('unrealized')} title="Sort by unrealized $" onclick={() => sortBy('unrealized')}>
                   Unrealized<span class="sort__icon" aria-hidden="true">{icon('unrealized')}</span>
                 </button>
@@ -218,13 +247,13 @@
                     </span>
                   {/if}
                 </td>
-                <td class="num">{h.stock}</td>
-                <td class="num">{h.costed > 0 ? money(h.avgCost) : '—'}</td>
-                <td class="num">{money(h.currentPrice)}</td>
-                <td class="num">{money(h.value)}</td>
-                <td class="num tone--{tone(h.unrealized)}">{h.unrealized != null ? signed(h.unrealized) : '—'}</td>
-                <td class="num muted-cell">{h.unrealizedPct != null ? formatReturn(h.unrealizedPct) : '—'}</td>
-                <td class="num tone--{tone(h.realized)}">{h.disposed > 0 ? signed(h.realized) : '—'}</td>
+                <td class="num" data-label="In stock">{h.stock}</td>
+                <td class="num" data-label="Avg cost">{h.costed > 0 ? money(h.avgCost) : '—'}</td>
+                <td class="num" data-label="Market">{money(h.currentPrice)}</td>
+                <td class="num" data-label="Value">{money(h.value)}</td>
+                <td class="num group-start tone--{tone(h.unrealized)}" data-label="Unrealized">{h.unrealized != null ? signed(h.unrealized) : '—'}</td>
+                <td class="num muted-cell" data-label="%">{h.unrealizedPct != null ? formatReturn(h.unrealizedPct) : '—'}</td>
+                <td class="num tone--{tone(h.realized)}" data-label="Realized">{h.disposed > 0 ? signed(h.realized) : '—'}</td>
               </tr>
             {/each}
           </tbody>
@@ -384,7 +413,7 @@
   .card__pct { font-size: 0.82rem; font-weight: 500; margin-left: 0.35rem; }
   .card__sub { font-size: 0.72rem; color: var(--color-text-muted); }
 
-  @media (max-width: 799px) { .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 959px) { .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (max-width: 479px) { .summary { grid-template-columns: 1fr; } }
 
   /* ── Sections ─────────────────────────────────────────────── */
@@ -465,7 +494,74 @@
   .holdings .muted-cell { color: var(--color-text-muted); font-size: 0.8rem; }
   /* The pack type wraps as a whole, never mid-name ("Play / Booster"). */
   .holdings__type { white-space: nowrap; }
-  .holdings__name { white-space: normal !important; min-width: 10rem; }
+  .holdings__name { white-space: normal !important; min-width: 12rem; }
+  /* Numbers fit their content until there's room for even columns; the name
+     always takes what's left. */
+  .holdings th:last-child, .holdings td:last-child { padding-right: 1rem; }
+  .holdings th:first-child, .holdings td:first-child { padding-left: 1rem; }
+  /* A rule between the position (what you hold) and the return columns. */
+  .holdings .group-start { border-left: 1px solid var(--color-border); }
+  .holdings__sort { display: none; align-items: center; gap: 0.4rem; font-size: 0.85rem; }
+  .holdings__sort select {
+    background: var(--color-surface);
+    color: var(--color-text);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    padding: 0.3rem 0.5rem;
+    font: inherit;
+  }
+  @media (min-width: 1100px) {
+    .holdings { font-size: 0.9rem; }
+    .holdings th, .holdings td { padding-top: 0.6rem; padding-bottom: 0.6rem; }
+  }
+  @media (min-width: 1300px) { .holdings__col { width: 7.5rem; } }
+  @media (min-width: 1600px) { .holdings__col { width: 9rem; } }
+
+  /* Phones and tablets: each pack is a card, the name on top, then its
+     labelled numbers: what you hold, then what it returned (two rows on a
+     phone, one on a tablet). */
+  @media (max-width: 959px) {
+    .holdings__sort { display: inline-flex; }
+    .holdings-wrap { max-height: none; overflow: visible; border: none; border-radius: 0; }
+    .holdings, .holdings tbody { display: block; }
+    .holdings colgroup { display: none; }
+    .holdings thead {
+      position: absolute; width: 1px; height: 1px; overflow: hidden;
+      clip-path: inset(50%); white-space: nowrap;
+    }
+    .holdings tr {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.5rem 0.6rem;
+      padding: 0.7rem 0.8rem;
+      margin-bottom: 0.5rem;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius);
+      background: var(--color-surface);
+    }
+    .holdings td, .holdings td:first-child, .holdings td:last-child {
+      display: flex;
+      flex-direction: column;
+      gap: 0.1rem;
+      padding: 0;
+      border: none;
+      text-align: left;
+      min-width: 0;
+    }
+    .holdings td::before {
+      content: attr(data-label);
+      font-size: 0.68rem;
+      color: var(--color-text-muted);
+    }
+    .holdings td.num { text-align: left; }
+    .holdings td.holdings__name { display: block; grid-column: 1 / -1; min-width: 0; font-size: 0.95rem; }
+    .holdings td.holdings__name::before { content: none; }
+    .holdings .group-start { border-left: none; }
+    .holdings .muted-cell { font-size: inherit; }
+  }
+  @media (min-width: 560px) and (max-width: 959px) {
+    .holdings tr { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  }
   .holdings__detail { display: block; font-size: 0.7rem; color: var(--color-text-muted); }
   .invested { font-size: 0.85rem; color: var(--color-text-muted); margin: 0 0 0.6rem; }
   .invested strong { color: var(--color-text); }

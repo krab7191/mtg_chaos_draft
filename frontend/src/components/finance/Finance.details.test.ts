@@ -119,6 +119,32 @@ describe('Finance holdings, cell by cell', () => {
     expect(localStorage.getItem('finance-holdings-sort')).toBeNull();
   });
 
+  it('sorts from the menu (phones), in step with the headers', async () => {
+    const { container } = setup();
+    const menu = container.querySelector<HTMLSelectElement>('.holdings__sort select')!;
+    const names = () => Array.from(container.querySelectorAll('.holdings tbody tr')).map(r => text(r.querySelector('.holdings__name')).split(' ')[0]);
+    expect(menu.value).toBe('');
+    expect(menu.options).toHaveLength(11); // default + both directions of every sortable header
+    menu.value = 'name:desc';
+    await act(() => fireEvent.change(menu));
+    expect(names()).toEqual(['Bloomburrow', 'Aetherdrift']);
+    expect(container.querySelector('button[title="Sort by name"]')!.closest('th')!.getAttribute('aria-sort')).toBe('descending');
+    expect(JSON.parse(localStorage.getItem('finance-holdings-sort')!)).toEqual({ key: 'name', dir: 'desc' });
+    await act(() => fireEvent.click(container.querySelector('button[title="Sort by % gain"]')!));
+    expect(menu.value).toBe('gain:desc');
+    menu.value = '';
+    await act(() => fireEvent.change(menu));
+    expect(localStorage.getItem('finance-holdings-sort')).toBeNull();
+  });
+
+  it('labels every number for the phone cards', () => {
+    const { container } = setup();
+    const row = container.querySelector('.holdings tbody tr')!;
+    expect(Array.from(row.querySelectorAll('td[data-label]')).map(td => td.getAttribute('data-label')))
+      .toEqual(['In stock', 'Avg cost', 'Market', 'Value', 'Unrealized', '%', 'Realized']);
+    expect(row.querySelector('.holdings__name')!.hasAttribute('data-label')).toBe(false);
+  });
+
   it('starts from the sort saved in this browser', () => {
     localStorage.setItem('finance-holdings-sort', JSON.stringify({ key: 'gain', dir: 'asc' }));
     const { container } = setup();
