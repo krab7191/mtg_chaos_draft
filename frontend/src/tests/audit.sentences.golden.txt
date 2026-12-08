@@ -6,8 +6,8 @@ Best deals: TCGplayer $58.77 — not a deal
   2% over TCGplayer's market price ($57.44), with estimated shipping
   Products 20+ years old moved 0% over the next 3 months (up 49% of the time)
   47% over its lowest of the last 6 months
-Best deals: Card Kingdom $63.44 — not a deal
-  10% over TCGplayer's market price ($57.44)
+Best deals: Card Kingdom $69.94 — not a deal
+  22% over TCGplayer's market price ($57.44)
   Products 20+ years old moved 0% over the next 3 months (up 49% of the time)
   47% over its lowest of the last 6 months
 
@@ -32,8 +32,8 @@ Trends: $1299.99 · signal climbing
   Few sales: its market price changed only twice in 90 days, so it's a rough guide
   Lifecycle: 22 years · usually flat next 3 mo
     22 years since release. Products 20+ years old moved +0.0% over the next 3 months (median of 79 products, prices 2021–2026), rising 49% of the time. Old sets move slowly: the release-curve records of newer sets don't apply. Typical moves, not a forecast.
-Best deals: Card Kingdom $977.24 ($27.15/pack · 36 packs) — a deal
-  25% under TCGplayer's market price ($1299.99)
+Best deals: Card Kingdom $981.71 ($27.27/pack · 36 packs) — a deal
+  24% under TCGplayer's market price ($1299.99)
   Few sales: its market price changed only twice in 90 days, so it's a rough guide
   Products 20+ years old moved 0% over the next 3 months (up 49% of the time)
   65% over its lowest of the last 6 months
@@ -56,8 +56,8 @@ Best deals: TCGplayer $1095.99 ($30.44/pack · 36 packs) — not a deal
 Trends: $297.36 · signal climbing
   Lifecycle: 13 years · usually flat next 3 mo
     13 years since release. Products 10–20 years old moved +0.5% over the next 3 months (median of 114 products, prices 2021–2026), rising 53% of the time. Old sets move slowly: the release-curve records of newer sets don't apply. Typical moves, not a forecast.
-Best deals: Card Kingdom $278.49 ($7.74/pack · 36 packs) — a deal
-  6% under TCGplayer's market price ($297.36)
+Best deals: Card Kingdom $282.96 ($7.86/pack · 36 packs) — a deal
+  5% under TCGplayer's market price ($297.36)
   ↗ Climbing: climbing products 10–20 years old were up ~2% 3 months later
   4% over its lowest of the last 6 months
 Best deals: TCGplayer $301.36 ($8.37/pack · 36 packs) — not a deal
@@ -69,8 +69,8 @@ Best deals: TCGplayer $301.36 ($8.37/pack · 36 packs) — not a deal
 Trends: $29.35 · signal climbing
   Lifecycle: 15 years · usually flat next 3 mo
     15 years since release. Products 10–20 years old moved +0.5% over the next 3 months (median of 114 products, prices 2021–2026), rising 53% of the time. Old sets move slowly: the release-curve records of newer sets don't apply. Typical moves, not a forecast.
-Best deals: Card Kingdom $23.66 — a deal
-  19% under TCGplayer's market price ($29.35)
+Best deals: Card Kingdom $30.16 — not a deal
+  3% over TCGplayer's market price ($29.35)
   ↗ Climbing: climbing products 10–20 years old were up ~2% 3 months later
   16% over its lowest of the last 6 months
 Best deals: TCGplayer $30.68 — not a deal
@@ -82,12 +82,12 @@ Best deals: TCGplayer $30.68 — not a deal
 Trends: $25.25 · signal stable
   Lifecycle: 7 years · usually +1% next 3 mo
     7 years since release. Products 5–10 years old moved +1.4% over the next 3 months (median of 121 products, prices 2021–2026), rising 58% of the time. Old sets move slowly: the release-curve records of newer sets don't apply. Typical moves, not a forecast.
-Best deals: Card Kingdom $21.51 — a deal
-  15% under TCGplayer's market price ($25.25)
-  Products 5–10 years old moved +1% over the next 3 months (up 58% of the time)
-  At its lowest of the last 6 months
 Best deals: TCGplayer $26.58 — not a deal
   5% over TCGplayer's market price ($25.25), with estimated shipping
+  Products 5–10 years old moved +1% over the next 3 months (up 58% of the time)
+  At its lowest of the last 6 months
+Best deals: Card Kingdom $28.01 — not a deal
+  11% over TCGplayer's market price ($25.25)
   Products 5–10 years old moved +1% over the next 3 months (up 58% of the time)
   At its lowest of the last 6 months
 
@@ -95,12 +95,12 @@ Best deals: TCGplayer $26.58 — not a deal
 Trends: $52.24 · signal climbing
   Lifecycle: 6 years
     6 years since release. Products like this have usually hit their lowest price between months 1 and 14 after release (the middle half of them): this one is past that window. From 2021–2026 releases. Typical moves, not a forecast: sets vary a lot.
-Best deals: Card Kingdom $48.39 — a deal
-  7% under TCGplayer's market price ($52.24)
-  No price outlook: not enough history for products like this
-  7% over its lowest of the last 6 months
 Best deals: TCGplayer $53.57 — not a deal
   3% over TCGplayer's market price ($52.24), with estimated shipping
+  No price outlook: not enough history for products like this
+  7% over its lowest of the last 6 months
+Best deals: Card Kingdom $54.89 — not a deal
+  5% over TCGplayer's market price ($52.24)
   No price outlook: not enough history for products like this
   7% over its lowest of the last 6 months
 
@@ -108,8 +108,8 @@ Best deals: TCGplayer $53.57 — not a deal
 Trends: $65.05 · signal climbing
   Lifecycle: 5 years
     5 years since release. Products like this have usually hit their lowest price between months 1 and 12 after release (the middle half of them): this one is past that window. From 2022–2026 releases. Typical moves, not a forecast: sets vary a lot.
-Best deals: Card Kingdom $56.99 — a deal
-  12% under TCGplayer's market price ($65.05)
+Best deals: Card Kingdom $63.49 — a deal
+  2% under TCGplayer's market price ($65.05)
   No price outlook: not enough history for products like this
   12% over its lowest of the last 6 months
 Best deals: TCGplayer $66.38 — not a deal
@@ -121,12 +121,12 @@ Best deals: TCGplayer $66.38 — not a deal
 Trends: $35.18 · signal climbing
   Lifecycle: 4 years · usually +12% next 3 mo
     4 years since release. Products like this have usually hit their lowest price between months 1 and 12 after release (the middle half of them): this one is past that window. Over the next 3 months, products at this stage moved +12.3% (median), rising 85% of the time. From 2022–2026 releases. Typical moves, not a forecast: sets vary a lot.
-Best deals: Card Kingdom $30.11 — a deal
-  14% under TCGplayer's market price ($35.18)
-  ↗ Climbing: products like this were up ~12% 3 months later, so waiting rarely pays
-  62% over its lowest of the last 6 months
 Best deals: TCGplayer $36.51 — not a deal
   4% over TCGplayer's market price ($35.18), with estimated shipping
+  ↗ Climbing: products like this were up ~12% 3 months later, so waiting rarely pays
+  62% over its lowest of the last 6 months
+Best deals: Card Kingdom $36.61 — not a deal
+  4% over TCGplayer's market price ($35.18)
   ↗ Climbing: products like this were up ~12% 3 months later, so waiting rarely pays
   62% over its lowest of the last 6 months
 
@@ -138,8 +138,8 @@ Best deals: TCGplayer $330.52 ($27.54/pack · 12 packs) — not a deal
   1% over TCGplayer's market price ($326.52), with estimated shipping
   ↗ Climbing: products like this were up ~12% 3 months later, so waiting rarely pays
   55% over its lowest of the last 6 months
-Best deals: Card Kingdom $332.24 ($27.69/pack · 12 packs) — not a deal
-  2% over TCGplayer's market price ($326.52)
+Best deals: Card Kingdom $336.71 ($28.06/pack · 12 packs) — not a deal
+  3% over TCGplayer's market price ($326.52)
   ↗ Climbing: products like this were up ~12% 3 months later, so waiting rarely pays
   55% over its lowest of the last 6 months
 
@@ -150,7 +150,7 @@ Trends: $2037.14 · signal none
 Best deals: TCGplayer $2041.14 ($170.09/pack · 12 packs) — not a deal
   0% over TCGplayer's market price ($2037.14), with estimated shipping
   3 years, past the usual bottom: products at this stage moved +9% over the next 3 months (up 82% of the time)
-Best deals: Card Kingdom $2589.74 ($215.81/pack · 12 packs) — not a deal
+Best deals: Card Kingdom $2594.21 ($216.18/pack · 12 packs) — not a deal
   27% over TCGplayer's market price ($2037.14)
   3 years, past the usual bottom: products at this stage moved +9% over the next 3 months (up 82% of the time)
 
@@ -162,8 +162,8 @@ Best deals: TCGplayer $90.25 — not a deal
   1% over TCGplayer's market price ($88.92), with estimated shipping
   ↗ Climbing: products like this were up ~12% 3 months later, so waiting rarely pays
   29% over its lowest of the last 6 months
-Best deals: Card Kingdom $102.14 — not a deal
-  15% over TCGplayer's market price ($88.92)
+Best deals: Card Kingdom $108.64 — not a deal
+  22% over TCGplayer's market price ($88.92)
   ↗ Climbing: products like this were up ~12% 3 months later, so waiting rarely pays
   29% over its lowest of the last 6 months
 
@@ -175,8 +175,8 @@ Best deals: TCGplayer $213.98 ($5.94/pack · 36 packs) — not a deal
   2% over TCGplayer's market price ($209.98), with estimated shipping
   ↗ Climbing: products like this were up ~8% 3 months later, so waiting rarely pays
   43% over its lowest of the last 6 months
-Best deals: Card Kingdom $305.36 ($8.48/pack · 36 packs) — not a deal
-  45% over TCGplayer's market price ($209.98)
+Best deals: Card Kingdom $309.84 ($8.61/pack · 36 packs) — not a deal
+  48% over TCGplayer's market price ($209.98)
   ↗ Climbing: products like this were up ~8% 3 months later, so waiting rarely pays
   43% over its lowest of the last 6 months
 
@@ -188,8 +188,8 @@ Best deals: TCGplayer $1352.98 ($112.75/pack · 12 packs) — not a deal
   0% over TCGplayer's market price ($1348.98), with estimated shipping
   ↗ Climbing: products like this were up ~12% 3 months later, so waiting rarely pays
   61% over its lowest of the last 6 months
-Best deals: Card Kingdom $1622.24 ($135.19/pack · 12 packs) — not a deal
-  20% over TCGplayer's market price ($1348.98)
+Best deals: Card Kingdom $1626.71 ($135.56/pack · 12 packs) — not a deal
+  21% over TCGplayer's market price ($1348.98)
   ↗ Climbing: products like this were up ~12% 3 months later, so waiting rarely pays
   61% over its lowest of the last 6 months
 
@@ -201,8 +201,8 @@ Best deals: TCGplayer $172.74 ($4.80/pack · 36 packs) — not a deal
   2% over TCGplayer's market price ($168.74), with estimated shipping
   2 years, past the usual bottom: products at this stage moved +7% over the next 3 months (up 77% of the time)
   23% over its lowest of the last 6 months
-Best deals: Card Kingdom $224.74 ($6.24/pack · 36 packs) — not a deal
-  33% over TCGplayer's market price ($168.74)
+Best deals: Card Kingdom $229.21 ($6.37/pack · 36 packs) — not a deal
+  36% over TCGplayer's market price ($168.74)
   2 years, past the usual bottom: products at this stage moved +7% over the next 3 months (up 77% of the time)
   23% over its lowest of the last 6 months
 
@@ -214,8 +214,8 @@ Best deals: TCGplayer $1554.97 ($129.58/pack · 12 packs) — not a deal
   0% over TCGplayer's market price ($1550.97), with estimated shipping
   Month 16, past the usual bottom: products at this stage moved +11% over the next 3 months (up 83% of the time)
   35% over its lowest of the last 6 months
-Best deals: Card Kingdom $2052.24 ($171.02/pack · 12 packs) — not a deal
-  32% over TCGplayer's market price ($1550.97)
+Best deals: Card Kingdom $2056.71 ($171.39/pack · 12 packs) — not a deal
+  33% over TCGplayer's market price ($1550.97)
   Month 16, past the usual bottom: products at this stage moved +11% over the next 3 months (up 83% of the time)
   35% over its lowest of the last 6 months
 
@@ -227,8 +227,8 @@ Best deals: TCGplayer $744.50 ($62.04/pack · 12 packs) — not a deal
   1% over TCGplayer's market price ($740.50), with estimated shipping
   ↗ Climbing: products like this were up ~12% 3 months later, so waiting rarely pays
   35% over its lowest of the last 6 months
-Best deals: Card Kingdom $950.36 ($79.20/pack · 12 packs) — not a deal
-  28% over TCGplayer's market price ($740.50)
+Best deals: Card Kingdom $954.84 ($79.57/pack · 12 packs) — not a deal
+  29% over TCGplayer's market price ($740.50)
   ↗ Climbing: products like this were up ~12% 3 months later, so waiting rarely pays
   35% over its lowest of the last 6 months
 
@@ -240,8 +240,8 @@ Best deals: TCGplayer $108.69 ($3.62/pack · 30 packs) — not a deal
   4% over TCGplayer's market price ($104.69), with estimated shipping
   Month 9, usual bottom months: products at this stage moved +1% over the next 3 months (up 55% of the time)
   3% over its lowest of the last 6 months
-Best deals: Card Kingdom $149.49 ($4.98/pack · 30 packs) — not a deal
-  43% over TCGplayer's market price ($104.69)
+Best deals: Card Kingdom $153.96 ($5.13/pack · 30 packs) — not a deal
+  47% over TCGplayer's market price ($104.69)
   Month 9, usual bottom months: products at this stage moved +1% over the next 3 months (up 55% of the time)
   3% over its lowest of the last 6 months
 
@@ -252,8 +252,8 @@ Best deals: TCGplayer $110.00 ($3.67/pack · 30 packs) — not a deal
   New set: usually ~7% cheaper 3 months on
   Usually about $99.11 in 3 months, under this price: waiting may pay
   At its lowest of the last 6 months
-Best deals: Card Kingdom $144.11 ($4.80/pack · 30 packs) — not a deal
-  36% over TCGplayer's market price ($106.00)
+Best deals: Card Kingdom $148.59 ($4.95/pack · 30 packs) — not a deal
+  40% over TCGplayer's market price ($106.00)
   New set: usually ~7% cheaper 3 months on
   Usually about $99.11 in 3 months, under this price: waiting may pay
   At its lowest of the last 6 months

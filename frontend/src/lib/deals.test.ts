@@ -24,7 +24,7 @@ describe('deals', () => {
     // Every store searches for the pack, except those whose search doesn't work: Dave & Adam's
     // (filtered by set), Miniature Market and Magic Omens (their Magic sections).
     expect(links.filter(l => !l.url.includes('Shards%20of%20Alara%20Booster%20Pack')).map(l => l.store))
-      .toEqual(['Miniature Market (all MTG packs)', "Dave & Adam's", 'Magic Omens (EU, all MTG)', 'Star City Games', 'Cardmarket (EU)']);
+      .toEqual(['Miniature Market (all MTG packs, in stock)', "Dave & Adam's", 'Magic Omens (EU, all MTG)', 'Star City Games', 'Cardmarket (EU)']);
     expect(searchLinks("Dragon's Maze", 'Booster Pack').find(l => l.store === 'Star City Games')!.url)
       .toBe('https://starcitygames.com/mtg/dragons-maze/sealed/');
     expect(searchLinks('Fallen Empires', 'Booster Pack').find(l => l.store === 'ABU Games')!.url)
@@ -141,7 +141,7 @@ describe('deals', () => {
   it('lists every store to search, with its caveat', () => {
     expect(searchLinks('Prophecy', 'Booster Pack').map(l => [l.store, l.note ?? ''])).toEqual([
       ['TCGplayer', ''], ['Card Kingdom', ''], ['eBay', ''], ['Troll and Toad', ''],
-      ['Miniature Market (all MTG packs)', ''], ["Dave & Adam's", ''],
+      ['Miniature Market (all MTG packs, in stock)', ''], ["Dave & Adam's", ''],
       ['Magic Omens (EU, all MTG)', 'Ships from Europe: only worth it for a bigger order'],
       ['Galactic Toys', 'Shipping is $8+ per order: only worth it for several packs'],
       ['Collector Store', ''], ['Star City Games', ''], ['ABU Games', ''], ['CoolStuffInc', ''],
@@ -187,7 +187,8 @@ describe('deals', () => {
   it('words confirmed store costs', () => {
     const ck = { shippingPerOrder: 9.07, packsPerOrder: 3, taxRate: 0.075 };
     expect(costsNote(ck)).toBe('$9.07 shipping per 3 packs + 7.5% sales tax');
-    expect(costsNote({ shippingPerOrder: 4, packsPerOrder: 1, taxRate: 0.0475 })).toBe('$4.00 shipping per 1 pack + 4.75% sales tax');
+    expect(costsNote({ shippingPerOrder: 4, packsPerOrder: 1, taxRate: 0.0475 })).toBe('$4.00 shipping a pack + 4.75% sales tax');
+    expect(costsNote({ shippingPerOrder: 9.07, packsPerOrder: 3, taxRate: 0.075, shippingPerBox: 13.23 })).toBe('$9.07 shipping per 3 packs ($13.23 a box) + 7.5% sales tax');
     expect(confirmedNote({})).toBeNull();
     expect(confirmedNote({ 'Card Kingdom': ck, Alpha: ck })).toBe(
       'Alpha prices include shipping & tax ($9.07 shipping per 3 packs + 7.5% sales tax); Card Kingdom prices include shipping & tax ($9.07 shipping per 3 packs + 7.5% sales tax).');

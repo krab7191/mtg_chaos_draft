@@ -79,7 +79,7 @@
      "up": 0.49
     },
     "contents": 0,
-    "delivered": 63.44,
+    "delivered": 69.94,
     "expected": 0,
     "expectedFrom": "age",
     "language": "en",
@@ -231,8 +231,8 @@
    "deal": {
     "available": true,
     "costsIncluded": true,
-    "delivered": 977.24,
-    "discount": 0.24827114054723498,
+    "delivered": 981.71,
+    "discount": 0.24483265255886577,
     "isDeal": true,
     "language": "en",
     "marketPrice": 1299.99,
@@ -284,7 +284,7 @@
      "up": 0.49
     },
     "contents": 0,
-    "delivered": 977.24,
+    "delivered": 981.71,
     "expected": 0,
     "expectedFrom": "age",
     "language": "en",
@@ -488,7 +488,7 @@
      "up": 0.53
     },
     "contents": 0,
-    "delivered": 278.49,
+    "delivered": 282.96,
     "expected": 0.019,
     "expectedFrom": "age",
     "language": "en",
@@ -573,23 +573,6 @@
  },
  {
   "row": {
-   "deal": {
-    "available": true,
-    "costsIncluded": true,
-    "delivered": 23.66,
-    "discount": 0.1938671209540035,
-    "isDeal": true,
-    "language": "en",
-    "marketPrice": 29.35,
-    "mtgstocksId": 896,
-    "price": 18.99,
-    "productType": "Phyrexian Faction Booster Pack",
-    "releasedAt": "2011-02-04",
-    "setName": "Mirrodin Besieged",
-    "store": "Card Kingdom",
-    "title": "Mirrodin Besieged Phyrexian Faction Booster Pack",
-    "url": "https://www.cardkingdom.com/mtg-sealed/mirrodin-besieged-phyrexian-faction-booster-pack"
-   },
    "lifecycle": {
     "ageBand": {
      "fromMonths": 120,
@@ -620,51 +603,6 @@
    "signal": "climbing"
   },
   "deals": [
-   {
-    "aboveRecentLow": 0.15824782951854788,
-    "ageBand": {
-     "climbing": true,
-     "fromMonths": 120,
-     "products": 114,
-     "toMonths": 240,
-     "up": 0.53
-    },
-    "contents": 0,
-    "delivered": 23.66,
-    "expected": 0.019,
-    "expectedFrom": "age",
-    "language": "en",
-    "lifecycle": {
-     "ageBand": {
-      "fromMonths": 120,
-      "products": 114,
-      "toMonths": 240,
-      "up": 0.53
-     },
-     "ahead": {
-      "change": 0.005,
-      "n": 114,
-      "up": 0.53
-     },
-     "bottomFrom": 3,
-     "bottomTo": 16,
-     "fromYear": 2021,
-     "month": 189,
-     "stage": "past",
-     "toYear": 2026
-    },
-    "market": 29.35,
-    "mtgstocksId": 896,
-    "price": 18.99,
-    "priceChanges": 7,
-    "productType": "Phyrexian Faction Booster Pack",
-    "releasedAt": "2011-02-04",
-    "setName": "Mirrodin Besieged",
-    "signal": "climbing",
-    "store": "Card Kingdom",
-    "title": "Mirrodin Besieged Phyrexian Faction Booster Pack",
-    "url": "https://www.cardkingdom.com/mtg-sealed/mirrodin-besieged-phyrexian-faction-booster-pack"
-   },
    {
     "aboveRecentLow": 0.15824782951854788,
     "ageBand": {
@@ -708,6 +646,51 @@
     "store": "TCGplayer",
     "title": "Mirrodin Besieged Phyrexian Faction Booster Pack (market price)",
     "url": ""
+   },
+   {
+    "aboveRecentLow": 0.15824782951854788,
+    "ageBand": {
+     "climbing": true,
+     "fromMonths": 120,
+     "products": 114,
+     "toMonths": 240,
+     "up": 0.53
+    },
+    "contents": 0,
+    "delivered": 30.16,
+    "expected": 0.019,
+    "expectedFrom": "age",
+    "language": "en",
+    "lifecycle": {
+     "ageBand": {
+      "fromMonths": 120,
+      "products": 114,
+      "toMonths": 240,
+      "up": 0.53
+     },
+     "ahead": {
+      "change": 0.005,
+      "n": 114,
+      "up": 0.53
+     },
+     "bottomFrom": 3,
+     "bottomTo": 16,
+     "fromYear": 2021,
+     "month": 189,
+     "stage": "past",
+     "toYear": 2026
+    },
+    "market": 29.35,
+    "mtgstocksId": 896,
+    "price": 18.99,
+    "priceChanges": 7,
+    "productType": "Phyrexian Faction Booster Pack",
+    "releasedAt": "2011-02-04",
+    "setName": "Mirrodin Besieged",
+    "signal": "climbing",
+    "store": "Card Kingdom",
+    "title": "Mirrodin Besieged Phyrexian Faction Booster Pack",
+    "url": "https://www.cardkingdom.com/mtg-sealed/mirrodin-besieged-phyrexian-faction-booster-pack"
    }
   ]
  },
@@ -752,50 +735,6 @@
      "up": 0.58
     },
     "contents": 0,
-    "delivered": 21.51,
-    "expected": 0.014,
-    "expectedFrom": "age",
-    "language": "en",
-    "lifecycle": {
-     "ageBand": {
-      "fromMonths": 60,
-      "products": 121,
-      "toMonths": 120,
-      "up": 0.58
-     },
-     "ahead": {
-      "change": 0.014,
-      "n": 121,
-      "up": 0.58
-     },
-     "bottomFrom": 3,
-     "bottomTo": 16,
-     "fromYear": 2021,
-     "month": 84,
-     "stage": "past",
-     "toYear": 2026
-    },
-    "market": 25.25,
-    "mtgstocksId": 349,
-    "price": 16.99,
-    "priceChanges": 6,
-    "productType": "Mystery Booster Pack [Convention Edition]",
-    "releasedAt": "2019-11-07",
-    "setName": "Mystery Booster: Playtest Cards",
-    "signal": "stable",
-    "store": "Card Kingdom",
-    "title": "Mystery Booster Booster Pack (Convention Edition - 2019)",
-    "url": "https://www.cardkingdom.com/mtg-sealed/mystery-booster-booster-pack-convention-edition-2019"
-   },
-   {
-    "aboveRecentLow": 0,
-    "ageBand": {
-     "fromMonths": 60,
-     "products": 121,
-     "toMonths": 120,
-     "up": 0.58
-    },
-    "contents": 0,
     "expected": 0.014,
     "expectedFrom": "age",
     "language": "en",
@@ -829,6 +768,50 @@
     "store": "TCGplayer",
     "title": "Mystery Booster: Playtest Cards Mystery Booster Pack [Convention Edition] (market price)",
     "url": ""
+   },
+   {
+    "aboveRecentLow": 0,
+    "ageBand": {
+     "fromMonths": 60,
+     "products": 121,
+     "toMonths": 120,
+     "up": 0.58
+    },
+    "contents": 0,
+    "delivered": 28.01,
+    "expected": 0.014,
+    "expectedFrom": "age",
+    "language": "en",
+    "lifecycle": {
+     "ageBand": {
+      "fromMonths": 60,
+      "products": 121,
+      "toMonths": 120,
+      "up": 0.58
+     },
+     "ahead": {
+      "change": 0.014,
+      "n": 121,
+      "up": 0.58
+     },
+     "bottomFrom": 3,
+     "bottomTo": 16,
+     "fromYear": 2021,
+     "month": 84,
+     "stage": "past",
+     "toYear": 2026
+    },
+    "market": 25.25,
+    "mtgstocksId": 349,
+    "price": 16.99,
+    "priceChanges": 6,
+    "productType": "Mystery Booster Pack [Convention Edition]",
+    "releasedAt": "2019-11-07",
+    "setName": "Mystery Booster: Playtest Cards",
+    "signal": "stable",
+    "store": "Card Kingdom",
+    "title": "Mystery Booster Booster Pack (Convention Edition - 2019)",
+    "url": "https://www.cardkingdom.com/mtg-sealed/mystery-booster-booster-pack-convention-edition-2019"
    }
   ]
  },
@@ -856,33 +839,6 @@
    {
     "aboveRecentLow": 0.07291024851098804,
     "contents": 0,
-    "delivered": 48.39,
-    "expected": 0,
-    "expectedFrom": "",
-    "language": "en",
-    "lifecycle": {
-     "bottomFrom": 1,
-     "bottomTo": 14,
-     "fromYear": 2021,
-     "month": 76,
-     "stage": "past",
-     "toYear": 2026
-    },
-    "market": 52.24,
-    "mtgstocksId": 235,
-    "price": 41.99,
-    "priceChanges": 17,
-    "productType": "Collector Booster",
-    "releasedAt": "2020-07-03",
-    "setName": "Core 2021",
-    "signal": "climbing",
-    "store": "Card Kingdom",
-    "title": "Core Set 2021 Collector Booster Pack",
-    "url": "https://www.cardkingdom.com/mtg-sealed/core-set-2021-collector-booster-pack"
-   },
-   {
-    "aboveRecentLow": 0.07291024851098804,
-    "contents": 0,
     "expected": 0,
     "expectedFrom": "",
     "language": "en",
@@ -905,6 +861,33 @@
     "store": "TCGplayer",
     "title": "Core 2021 Collector Booster (market price)",
     "url": ""
+   },
+   {
+    "aboveRecentLow": 0.07291024851098804,
+    "contents": 0,
+    "delivered": 54.89,
+    "expected": 0,
+    "expectedFrom": "",
+    "language": "en",
+    "lifecycle": {
+     "bottomFrom": 1,
+     "bottomTo": 14,
+     "fromYear": 2021,
+     "month": 76,
+     "stage": "past",
+     "toYear": 2026
+    },
+    "market": 52.24,
+    "mtgstocksId": 235,
+    "price": 41.99,
+    "priceChanges": 17,
+    "productType": "Collector Booster",
+    "releasedAt": "2020-07-03",
+    "setName": "Core 2021",
+    "signal": "climbing",
+    "store": "Card Kingdom",
+    "title": "Core Set 2021 Collector Booster Pack",
+    "url": "https://www.cardkingdom.com/mtg-sealed/core-set-2021-collector-booster-pack"
    }
   ]
  },
@@ -932,7 +915,7 @@
    {
     "aboveRecentLow": 0.11750558323312132,
     "contents": 0,
-    "delivered": 56.99,
+    "delivered": 63.49,
     "expected": 0,
     "expectedFrom": "",
     "language": "en",
@@ -1014,39 +997,6 @@
    {
     "aboveRecentLow": 0.6243607624360761,
     "contents": 0,
-    "delivered": 30.11,
-    "expected": 0.12,
-    "expectedFrom": "signal",
-    "language": "en",
-    "lifecycle": {
-     "ahead": {
-      "change": 0.1229464758876524,
-      "n": 1097,
-      "up": 0.8477666362807658
-     },
-     "bottomFrom": 1,
-     "bottomTo": 12,
-     "fromYear": 2022,
-     "month": 59,
-     "ratio": 1.88762830902215,
-     "stage": "past",
-     "toYear": 2026
-    },
-    "market": 35.18,
-    "mtgstocksId": 2018,
-    "price": 24.99,
-    "priceChanges": 46,
-    "productType": "Collector Booster",
-    "releasedAt": "2021-11-19",
-    "setName": "Innistrad: Crimson Vow",
-    "signal": "climbing",
-    "store": "Card Kingdom",
-    "title": "Innistrad: Crimson Vow Collector Booster Pack",
-    "url": "https://www.cardkingdom.com/mtg-sealed/innistrad-crimson-vow-collector-booster-pack"
-   },
-   {
-    "aboveRecentLow": 0.6243607624360761,
-    "contents": 0,
     "expected": 0.12,
     "expectedFrom": "signal",
     "language": "en",
@@ -1075,6 +1025,39 @@
     "store": "TCGplayer",
     "title": "Innistrad: Crimson Vow Collector Booster (market price)",
     "url": ""
+   },
+   {
+    "aboveRecentLow": 0.6243607624360761,
+    "contents": 0,
+    "delivered": 36.61,
+    "expected": 0.12,
+    "expectedFrom": "signal",
+    "language": "en",
+    "lifecycle": {
+     "ahead": {
+      "change": 0.1229464758876524,
+      "n": 1097,
+      "up": 0.8477666362807658
+     },
+     "bottomFrom": 1,
+     "bottomTo": 12,
+     "fromYear": 2022,
+     "month": 59,
+     "ratio": 1.88762830902215,
+     "stage": "past",
+     "toYear": 2026
+    },
+    "market": 35.18,
+    "mtgstocksId": 2018,
+    "price": 24.99,
+    "priceChanges": 46,
+    "productType": "Collector Booster",
+    "releasedAt": "2021-11-19",
+    "setName": "Innistrad: Crimson Vow",
+    "signal": "climbing",
+    "store": "Card Kingdom",
+    "title": "Innistrad: Crimson Vow Collector Booster Pack",
+    "url": "https://www.cardkingdom.com/mtg-sealed/innistrad-crimson-vow-collector-booster-pack"
    }
   ]
  },
@@ -1143,7 +1126,7 @@
    {
     "aboveRecentLow": 0.5503467274627152,
     "contents": 0,
-    "delivered": 332.24,
+    "delivered": 336.71,
     "expected": 0.12,
     "expectedFrom": "signal",
     "language": "en",
@@ -1234,7 +1217,7 @@
    },
    {
     "contents": 0,
-    "delivered": 2589.74,
+    "delivered": 2594.21,
     "expected": 0.09422041318559127,
     "expectedFrom": "stage",
     "language": "en",
@@ -1339,7 +1322,7 @@
    {
     "aboveRecentLow": 0.29206625980819534,
     "contents": 0,
-    "delivered": 102.14,
+    "delivered": 108.64,
     "expected": 0.12,
     "expectedFrom": "signal",
     "language": "en",
@@ -1454,7 +1437,7 @@
    {
     "aboveRecentLow": 0.4284937835450777,
     "contents": 0,
-    "delivered": 305.36,
+    "delivered": 309.84,
     "expected": 0.082,
     "expectedFrom": "signal",
     "language": "en",
@@ -1570,7 +1553,7 @@
    {
     "aboveRecentLow": 0.6050496156866478,
     "contents": 0,
-    "delivered": 1622.24,
+    "delivered": 1626.71,
     "expected": 0.12,
     "expectedFrom": "signal",
     "language": "en",
@@ -1686,7 +1669,7 @@
    {
     "aboveRecentLow": 0.2288778637093245,
     "contents": 0,
-    "delivered": 224.74,
+    "delivered": 229.21,
     "expected": 0.07350266062805821,
     "expectedFrom": "stage",
     "language": "en",
@@ -1802,7 +1785,7 @@
    {
     "aboveRecentLow": 0.3465385216440069,
     "contents": 0,
-    "delivered": 2052.24,
+    "delivered": 2056.71,
     "expected": 0.10721868365180454,
     "expectedFrom": "stage",
     "language": "en",
@@ -1918,7 +1901,7 @@
    {
     "aboveRecentLow": 0.34553185303630474,
     "contents": 0,
-    "delivered": 950.36,
+    "delivered": 954.84,
     "expected": 0.12,
     "expectedFrom": "signal",
     "language": "en",
@@ -2034,7 +2017,7 @@
    {
     "aboveRecentLow": 0.027401296405421327,
     "contents": 0,
-    "delivered": 149.49,
+    "delivered": 153.96,
     "expected": 0.011357862983250033,
     "expectedFrom": "stage",
     "language": "en",
@@ -2110,7 +2093,7 @@
    {
     "aboveRecentLow": 0,
     "contents": 0,
-    "delivered": 144.11,
+    "delivered": 148.59,
     "expected": -0.065,
     "expectedFrom": "signal",
     "language": "en",

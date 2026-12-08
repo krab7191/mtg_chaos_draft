@@ -75,11 +75,13 @@ export interface OffersResponse {
 }
 
 /** A store's confirmed buying costs (shipping per usual order, sales tax on items + shipping). */
-export interface StoreCosts { shippingPerOrder: number; packsPerOrder: number; taxRate: number }
+export interface StoreCosts { shippingPerOrder: number; packsPerOrder: number; taxRate: number; shippingPerBox?: number }
 
 /** "$9.07 shipping per 3 packs + 7.5% sales tax". */
 export function costsNote(c: StoreCosts): string {
-  return `$${c.shippingPerOrder.toFixed(2)} shipping per ${c.packsPerOrder} pack${c.packsPerOrder === 1 ? '' : 's'} + ${+(c.taxRate * 100).toFixed(2)}% sales tax`;
+  const box = c.shippingPerBox ? ` ($${c.shippingPerBox.toFixed(2)} a box)` : '';
+  const per = c.packsPerOrder === 1 ? 'a pack' : `per ${c.packsPerOrder} packs`;
+  return `$${c.shippingPerOrder.toFixed(2)} shipping ${per}${box} + ${+(c.taxRate * 100).toFixed(2)}% sales tax`;
 }
 
 /** "Card Kingdom prices include shipping & tax ($9.07 shipping per 3 packs + 7.5% sales tax)." */
@@ -207,7 +209,7 @@ export function searchLinks(setName: string, productType: string, tcgUrl?: strin
     { store: 'eBay', url: `https://www.ebay.com/sch/i.html?_nkw=${q}&LH_BIN=1&LH_ItemCondition=1000` },
     { store: 'Troll and Toad', url: `https://www.trollandtoad.com/category.php?search-words=${q}` },
     // Their search address 404s; their Magic boxes-and-packs list is short (~80 items).
-    { store: 'Miniature Market (all MTG packs)', url: 'https://www.miniaturemarket.com/trading-card-games/magic-the-gathering.html?limit=100&order=best_seller&p=1&properties=019959097ce27034829069c675c1b6f8%7C01995909920d74bb87b962a425474041' },
+    { store: 'Miniature Market (all MTG packs, in stock)', url: 'https://www.miniaturemarket.com/trading-card-games/magic-the-gathering.html?filter-inStock=1&limit=100&order=best_seller&p=1&properties=019959097ce27034829069c675c1b6f8%7C01995909920d74bb87b962a425474041%7C01995909a96f742c837d4a3eebc4ae1f' },
     // Their site search ignores the query; their boosters page filters by set.
     { store: "Dave & Adam's", url: `https://www.dacardworld.com/gaming/booster-boxes-from-the-magic-the-gathering-tcg?set=${encodeURIComponent(daveAndAdamsSet(setName))}` },
     // European (prices in euros); their search mixes in other games, so open their Magic section.

@@ -8,15 +8,16 @@ import (
 	"mtg-chaos-draft/db"
 )
 
-// The checkout that set Card Kingdom's costs: 3 packs at $6.49 came to
-// $30.68 with shipping and tax, $10.23 a pack.
+// Card Kingdom checkouts of one item each (2026-12-07): the page shows
+// exactly what you pay.
 func TestDelivered_CardKingdomCheckout(t *testing.T) {
-	got, ok := delivered(6.49, cardKingdomName, false)
-	if !ok || got != 10.23 {
-		t.Errorf("Card Kingdom $6.49: %v %v, want $10.23", got, ok)
-	}
-	if math.Abs(got*3-30.68) > 0.02 { // each pack rounded to the cent
-		t.Errorf("3 packs: $%.2f, the checkout said $30.68", got*3)
+	for _, c := range []struct {
+		price, want float64
+		box         bool
+	}{{18.99, 30.16, false}, {49.99, 63.49, false}, {279.99, 315.21, true}, {899.99, 981.71, true}} {
+		if got, ok := delivered(c.price, cardKingdomName, c.box); !ok || got != c.want {
+			t.Errorf("$%.2f (box %v): %v %v, the checkout said $%.2f", c.price, c.box, got, ok, c.want)
+		}
 	}
 	// Stores without confirmed costs keep their listed price.
 	if got, ok := delivered(6.49, cardTraderName, false); ok || got != 6.49 {
@@ -25,7 +26,7 @@ func TestDelivered_CardKingdomCheckout(t *testing.T) {
 }
 
 // Conspiracy: Take the Crown at Card Kingdom: $6.49 listed looked 33% under
-// TCGplayer's $9.64, but delivered it's $10.23, over market: no deal.
+// TCGplayer's $9.64, but delivered it's $16.73, over market: no deal.
 func TestOffersWithMarket_CardKingdomDelivered(t *testing.T) {
 	market := 9.64
 	products := []SearchResult{{MTGStocksID: 1, SetName: "Conspiracy: Take the Crown", ProductType: "Booster Pack", ReleasedAt: "2016-08-26", MarketPrice: &market}}
@@ -38,7 +39,7 @@ func TestOffersWithMarket_CardKingdomDelivered(t *testing.T) {
 		byStore[d.Store] = d
 	}
 	ck := byStore[cardKingdomName]
-	if ck.Delivered != 10.23 || !ck.CostsIncluded || ck.IsDeal || math.Abs(ck.Discount-(1-10.23/9.64)) > 1e-9 {
+	if ck.Delivered != 16.73 || !ck.CostsIncluded || ck.IsDeal || math.Abs(ck.Discount-(1-16.73/9.64)) > 1e-9 {
 		t.Errorf("Card Kingdom: %+v", ck)
 	}
 	ct := byStore[cardTraderName]

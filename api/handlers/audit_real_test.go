@@ -97,6 +97,7 @@ func loadAuditWorld(t *testing.T) *auditWorld {
 		catalogMu.Lock()
 		currentCatalog, lastLiveAttempt = prevC, prevAt
 		catalogMu.Unlock()
+		setAgeBands(defaultAgeBands) // the backtest below installs measured ones
 	})
 	if _, err := RunBacktest(ctx, pool); err != nil {
 		t.Fatal(err)

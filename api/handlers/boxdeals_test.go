@@ -45,11 +45,10 @@ func TestMatch_Boxes(t *testing.T) {
 	}
 }
 
-// A box ships as its own order: Card Kingdom's whole $9.07 shipping, then
-// 7.5% tax. Walmart's $382.95 Reality Fracture collector box at Card Kingdom
-// prices would be $421.42 delivered.
+// A box ships as its own order: Card Kingdom's $13.23 box shipping, then
+// 7.5% tax. The real checkout: $279.99 came to $315.21.
 func TestDelivered_Box(t *testing.T) {
-	if got, ok := delivered(382.95, cardKingdomName, true); !ok || got != 421.42 {
+	if got, ok := delivered(279.99, cardKingdomName, true); !ok || got != 315.21 {
 		t.Errorf("box: %v %v", got, ok)
 	}
 	if got, ok := delivered(382.95, cardTraderName, true); ok || got != 382.95 {
@@ -64,12 +63,12 @@ func TestOffersWithMarket_Box(t *testing.T) {
 		t.Fatalf("%+v", got)
 	}
 	d := got[0]
-	// ($320 + $9.07) × 1.075 = $353.75: 11.6% under the $400 box: no deal (15%).
-	if d.PacksPerBox != 12 || d.Delivered != 353.75 || !d.CostsIncluded || math.Abs(d.Discount-(1-353.75/400)) > 1e-9 || d.IsDeal {
+	// ($320 + $13.23) × 1.075 = $358.22: 10.4% under the $400 box: no deal (15%).
+	if d.PacksPerBox != 12 || d.Delivered != 358.22 || !d.CostsIncluded || math.Abs(d.Discount-(1-358.22/400)) > 1e-9 || d.IsDeal {
 		t.Errorf("%+v", d)
 	}
-	offers[0].Price = 300 // $332.25: 16.9% under: a deal
-	if d := offersWithMarket(offers, boxCatalog())[0]; !d.IsDeal || d.Delivered != 332.25 {
+	offers[0].Price = 300 // $336.72: 15.8% under: a deal
+	if d := offersWithMarket(offers, boxCatalog())[0]; !d.IsDeal || d.Delivered != 336.72 {
 		t.Errorf("%+v", d)
 	}
 }

@@ -169,12 +169,12 @@ func TestBestDeals_Boxes(t *testing.T) {
 			t.Errorf("box: %+v", c)
 		}
 	}
-	// ($80 + $9.07 shipping) × 1.075 tax = $95.75
+	// ($80 + $13.23 box shipping) × 1.075 tax = $100.22
 	ck := boxes[1]
 	if boxes[0].Store == cardKingdomName {
 		ck = boxes[0]
 	}
-	if ck.Store != cardKingdomName || ck.Delivered == nil || *ck.Delivered != 95.75 {
+	if ck.Store != cardKingdomName || ck.Delivered == nil || *ck.Delivered != 100.22 {
 		t.Errorf("Card Kingdom box: %+v", ck)
 	}
 	for _, c := range b.Candidates {
