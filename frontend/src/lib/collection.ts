@@ -7,6 +7,8 @@ export interface Pack {
   cardsPerPack: number;
   /** The set's release date (YYYY-MM-DD), when the catalog knows it. */
   releasedAt?: string;
+  /** "en", "ja", "de", … */
+  language?: string;
 }
 
 export type CollectionSort = 'name' | 'price' | 'qty' | 'released';

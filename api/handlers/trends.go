@@ -506,6 +506,11 @@ type stockIndex map[string]int
 func newStockIndex(packs []db.CollectionPack) stockIndex {
 	idx := stockIndex{}
 	for _, p := range packs {
+		// Rows are products in their own language; a Japanese row of an
+		// English product isn't stock of that product.
+		if p.Language != "" && p.Language != productLanguage(p.Name) {
+			continue
+		}
 		kind := packKind(p.ProductType)
 		if p.SetCode != "" {
 			idx["code|"+strings.ToLower(p.SetCode)+"|"+kind] += p.Quantity

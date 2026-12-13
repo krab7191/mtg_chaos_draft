@@ -264,7 +264,7 @@ func TestPurchaseHandler_Update(t *testing.T) {
 	pool := testhelper.Pool(t)
 	testhelper.Truncate(t, pool, "collection_packs")
 	pack := addTestPack(t, 62008, "SPM", "Marvel's Spider-Man", "Play Booster", 30)
-	created, err := db.LogPurchase(context.Background(), pool, pack.ID, 30, 130, 0, "2026-11-01", false)
+	created, err := db.LogPurchase(context.Background(), pool, pack.ID, db.NewPurchase{Quantity: 30, TotalPrice: 130, Fees: 0, PurchasedOn: "2026-11-01"}, false)
 	if err != nil {
 		t.Fatalf("seed: %v", err)
 	}
@@ -347,5 +347,76 @@ func TestCollectionHandler_Add_NoPurchaseInResponseWithoutPrice(t *testing.T) {
 	_ = json.NewDecoder(rr.Body).Decode(&got)
 	if _, ok := got["purchase"]; ok || got["quantity"] != float64(2) {
 		t.Errorf("unexpected response: %v", got)
+	}
+}
+
+func TestPurchaseHandler_Gift(t *testing.T) {
+	pool := testhelper.Pool(t)
+	testhelper.Truncate(t, pool, "collection_packs")
+	ctx := context.Background()
+	price := 6.5
+	pack, err := db.AddPack(ctx, pool, 62101, "Play Booster Pack", "Duskmourn", "DSK", "Play Booster", 0, 1, &price, 14)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := handlers.NewPurchaseHandler(pool)
+
+	// No value given: the market price now.
+	rr := postJSON(t, h.Create, "/api/purchases", map[string]any{
+		"packId": pack.ID, "quantity": 2, "gift": true, "addToStock": true, "purchasedOn": "2026-12-01",
+	})
+	var gift db.Purchase
+	_ = json.NewDecoder(rr.Body).Decode(&gift)
+	if rr.Code != http.StatusCreated || gift.Kind != db.KindGift || gift.TotalPrice != 13 || gift.Fees != 0 {
+		t.Fatalf("gift: %d %+v", rr.Code, gift)
+	}
+
+	// Editing keeps it a gift, so tax & shipping are refused.
+	if rr := putJSON(t, h.Update, itoa(gift.ID), map[string]any{
+		"quantity": 2, "paidTotal": 14, "fees": 1, "purchasedOn": "2026-12-01",
+	}); rr.Code != http.StatusBadRequest {
+		t.Errorf("gift with fees: want 400, got %d", rr.Code)
+	}
+	rr = putJSON(t, h.Update, itoa(gift.ID), map[string]any{"quantity": 2, "paidTotal": 14, "purchasedOn": "2026-12-01"})
+	var got db.Purchase
+	_ = json.NewDecoder(rr.Body).Decode(&got)
+	if rr.Code != http.StatusOK || got.Kind != db.KindGift || got.TotalPrice != 14 {
+		t.Errorf("gift update: %d %+v", rr.Code, got)
+	}
+	// It can be turned into a purchase, and moved to another pack.
+	other, _ := db.InsertPack(ctx, pool, db.NewPack{MTGStocksID: 62101, Name: "Play Booster Pack", SetName: "Duskmourn",
+		ProductType: "Play Booster", Language: "ja", Weight: 1, CardsPerPack: 14})
+	rr = putJSON(t, h.Update, itoa(gift.ID), map[string]any{
+		"quantity": 2, "paidTotal": 10, "fees": 1, "purchasedOn": "2026-12-01", "kind": "purchase", "packId": other.ID,
+	})
+	_ = json.NewDecoder(rr.Body).Decode(&got)
+	if rr.Code != http.StatusOK || got.Kind != db.KindPurchase || got.PackID != other.ID || got.Language != "ja" || got.Fees != 1 {
+		t.Errorf("to purchase, moved: %d %+v", rr.Code, got)
+	}
+
+	bad := map[string]struct {
+		id   string
+		body any
+		want int
+	}{
+		"bad kind":     {itoa(gift.ID), map[string]any{"quantity": 1, "paidTotal": 1, "purchasedOn": "2026-12-01", "kind": "loot"}, http.StatusBadRequest},
+		"unknown pack": {itoa(gift.ID), map[string]any{"quantity": 1, "paidTotal": 1, "purchasedOn": "2026-12-01", "packId": 999999}, http.StatusNotFound},
+	}
+	for name, tc := range bad {
+		if rr := putJSON(t, h.Update, tc.id, tc.body); rr.Code != tc.want {
+			t.Errorf("%s: want %d, got %d", name, tc.want, rr.Code)
+		}
+	}
+
+	// No market price and no value: refused.
+	unpriced, _ := db.AddPack(ctx, pool, 62102, "X", "X", "", "Play Booster", 0, 1, nil, 14)
+	if rr := postJSON(t, h.Create, "/api/purchases", map[string]any{"packId": unpriced.ID, "quantity": 1, "gift": true}); rr.Code != http.StatusBadRequest {
+		t.Errorf("unpriced gift: want 400, got %d", rr.Code)
+	}
+	if rr := postJSON(t, h.Create, "/api/purchases", map[string]any{"packId": 999999, "quantity": 1, "gift": true}); rr.Code != http.StatusNotFound {
+		t.Errorf("gift of unknown pack: want 404, got %d", rr.Code)
+	}
+	if rr := postJSON(t, h.Create, "/api/purchases", map[string]any{"packId": unpriced.ID, "quantity": 1, "gift": true, "paidTotal": 3, "fees": 1}); rr.Code != http.StatusBadRequest {
+		t.Errorf("gift with fees: want 400, got %d", rr.Code)
 	}
 }

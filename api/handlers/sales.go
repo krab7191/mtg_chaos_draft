@@ -26,27 +26,38 @@ type saleBody struct {
 	Quantity  int      `json:"quantity"`
 	SalePrice *float64 `json:"salePrice"` // per pack
 	SaleTotal *float64 `json:"saleTotal"` // for all packs
-	Fees      *float64 `json:"fees"`      // selling fees & shipping, paid out of the sale
+	Fees      *float64 `json:"fees"`      // the marketplace's fee, paid out of the sale
+	Shipping  *float64 `json:"shipping"`  // what shipping cost the seller
 	SoldOn    string   `json:"soldOn"`
 }
 
-// check validates a sale and returns its total and fees, or a message for the client.
-func (b *saleBody) check() (total, fees float64, msg string) {
+// check validates a sale, or returns a message for the client.
+func (b *saleBody) check() (db.Sale, string) {
 	if b.Quantity <= 0 {
-		return 0, 0, "quantity must be at least 1"
+		return db.Sale{}, "quantity must be at least 1"
 	}
 	t, msg := resolveTotal(b.SalePrice, b.SaleTotal, b.Quantity, "salePrice", "saleTotal")
 	if msg != "" {
-		return 0, 0, msg
+		return db.Sale{}, msg
 	}
 	if t == nil {
-		return 0, 0, "salePrice or saleTotal required"
+		return db.Sale{}, "salePrice or saleTotal required"
 	}
 	if msg := validateDate(b.SoldOn); msg != "" {
-		return 0, 0, msg
+		return db.Sale{}, msg
 	}
-	fees, msg = checkFees(b.Fees, *t)
-	return *t, fees, msg
+	fees, msg := checkFees(b.Fees, *t)
+	if msg != "" {
+		return db.Sale{}, msg
+	}
+	var shipping float64
+	if b.Shipping != nil {
+		if *b.Shipping < 0 {
+			return db.Sale{}, "shipping must not be negative"
+		}
+		shipping = *b.Shipping
+	}
+	return db.Sale{Quantity: b.Quantity, Proceeds: *t, Fees: fees, Shipping: shipping, SoldOn: b.SoldOn}, ""
 }
 
 func writeSaleError(w http.ResponseWriter, err error) {
@@ -83,7 +94,7 @@ func (h *SaleHandler) Create(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
-	total, fees, msg := body.check()
+	sale, msg := body.check()
 	if msg == "" && body.PackID == 0 {
 		msg = "packId required"
 	}
@@ -91,7 +102,7 @@ func (h *SaleHandler) Create(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, msg, http.StatusBadRequest)
 		return
 	}
-	d, err := db.RecordSale(r.Context(), h.pool, body.PackID, body.Quantity, total, fees, body.SoldOn)
+	d, err := db.RecordSale(r.Context(), h.pool, body.PackID, sale)
 	if err != nil {
 		writeSaleError(w, err)
 		return
@@ -113,7 +124,7 @@ func (h *SaleHandler) Update(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
-	total, fees, msg := body.check()
+	sale, msg := body.check()
 	if msg == "" && body.SoldOn == "" {
 		msg = "soldOn required"
 	}
@@ -121,7 +132,7 @@ func (h *SaleHandler) Update(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, msg, http.StatusBadRequest)
 		return
 	}
-	d, err := db.UpdateSale(r.Context(), h.pool, id, body.Quantity, total, fees, body.SoldOn)
+	d, err := db.UpdateSale(r.Context(), h.pool, id, sale)
 	if err != nil {
 		writeSaleError(w, err)
 		return

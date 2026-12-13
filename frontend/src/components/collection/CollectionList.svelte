@@ -40,6 +40,25 @@
     }
   }
 
+  // ── Language ───────────────────────────────────────────────
+  // Moving every pack relabels the row (or merges it into the row already in
+  // that language); moving some splits them off. The server returns the row
+  // the packs are in now.
+  async function onLanguage(id: number, language: string, quantity: number | null): Promise<boolean> {
+    const source = packs.find(p => p.id === id);
+    // Stryker disable next-line ConditionalExpression: rows come from packs, so it's always found
+    if (!source) return false;
+    const moved = await send<Pack>(`/api/collection/${id}/language`, 'POST',
+      quantity == null ? { language } : { language, quantity }, 'Failed to change language');
+    if (!moved || moved === true) return false;
+    const rest = quantity == null
+      ? packs.filter(p => p.id !== id)
+      : packs.map(p => (p.id === id ? { ...p, quantity: p.quantity - quantity } : p));
+    const kept = { ...moved, releasedAt: moved.releasedAt ?? source.releasedAt };
+    packs = rest.some(p => p.id === kept.id) ? rest.map(p => (p.id === kept.id ? kept : p)) : [...rest, kept];
+    return true;
+  }
+
   // ── Delete ─────────────────────────────────────────────────
   function onDelete(id: number, label: string) {
     toast.confirm(`Remove "${label}"?`, async () => {
@@ -106,6 +125,7 @@
         packs={setPacks}
         {onQtyChange}
         {onDelete}
+        {onLanguage}
       />
     {/each}
   </div>

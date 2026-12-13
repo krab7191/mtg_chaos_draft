@@ -167,7 +167,7 @@ describe('Finance activity rows, exactly', () => {
     const second = { ...draft, id: 22, packId: 4, setName: 'Aetherdrift', productType: 'Collector Booster', quantity: 1, proceeds: 0, marketValue: 20 };
     const { container } = setup({ disposals: [draft, second, sale] });
     const s = rowOf(container, 'Sale').querySelectorAll('.log__nums > span');
-    expect(text(s[0])).toBe('$12.00 for 2 packs ($6.00 each) · $1.00 fees');
+    expect(text(s[0])).toBe('$12.00 for 2 packs ($6.00 each) − $1.00 fee = $11.00 net');
     expect([text(s[1]), s[1].classList.contains('tone--good')]).toEqual(['+$2.90 gain', true]);
     const d = rowOf(container, 'Draft');
     expect(text(d.querySelector('.log__name'))).toBe('19 packs opened Bloomburrow, Aetherdrift');

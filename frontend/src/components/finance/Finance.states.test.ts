@@ -56,7 +56,7 @@ describe('Finance page states', () => {
   it('shows multi-pack purchases and sales with each-price and fees', () => {
     const { container } = setup({
       purchases: [purchase({ quantity: 4, totalPrice: 20, fees: 2, unitPrice: 5 })],
-      disposals: [disposal({ quantity: 2, proceeds: 14, fees: 1 })],
+      disposals: [disposal({ quantity: 2, proceeds: 14, fees: 1, shipping: 0.5 })],
       packs: [pack(1)],
     });
     const log = text(container.querySelector('.log'));
@@ -64,7 +64,7 @@ describe('Finance page states', () => {
     expect(log).toContain('($4.50 each)'); // fees excluded: (20 − 2) / 4
     expect(log).toContain('incl. $2.00 tax & shipping');
     expect(log).toContain('($7.00 each)');
-    expect(log).toContain('$1.00 fees');
+    expect(log).toContain('− $1.00 fee − $0.50 shipping = $12.50 net');
     expect(log).toContain('$14.00 for 2 packs');
   });
 

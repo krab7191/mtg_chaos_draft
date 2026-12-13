@@ -117,7 +117,7 @@ describe('Finance activity', () => {
   it('lists buys, drafts and sales with their results', () => {
     const { container } = setup();
     expect(Array.from(container.querySelectorAll('.tag')).map(t => t.textContent)).toEqual(['Sale', 'Draft', 'Buy']);
-    expect(text(rowOf(container, 'Sale'))).toContain('$12.00 for 2 packs ($6.00 each) · $1.00 fees');
+    expect(text(rowOf(container, 'Sale'))).toContain('$12.00 for 2 packs ($6.00 each) − $1.00 fee = $11.00 net');
     expect(text(rowOf(container, 'Sale'))).toContain('+$2.90 gain');
     expect(text(rowOf(container, 'Draft'))).toContain('18 packs opened');
     expect(text(rowOf(container, 'Draft'))).toContain('$60.00 collected · market $90.00');
@@ -337,7 +337,7 @@ describe('Finance sales', () => {
 
     expect(fetchMock.mock.calls[0][0]).toBe('/api/sales');
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
-      packId: 1, quantity: 4, salePrice: 7.5, fees: 2, soldOn: localToday(),
+      packId: 1, quantity: 4, salePrice: 7.5, fees: 2, shipping: 0, soldOn: localToday(),
     });
     expect(container.querySelectorAll('.tag--sale')).toHaveLength(2);
     await openPicker(form);

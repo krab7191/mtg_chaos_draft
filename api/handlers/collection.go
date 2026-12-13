@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"encoding/json"
+	"errors"
 	"log"
 	"net/http"
 	"strconv"
@@ -78,6 +79,11 @@ func (h *CollectionHandler) Add(w http.ResponseWriter, r *http.Request) {
 		PurchasedOn string   `json:"purchasedOn"`
 		// Default true. False logs the purchase without adding stock (packs since opened).
 		AddToStock *bool `json:"addToStock"`
+		// Optional pack language ("ja", "de", …); default the product's own.
+		Language string `json:"language"`
+		// Gift: the packs were received, not bought. Their value defaults to
+		// the market price now.
+		Gift bool `json:"gift"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		http.Error(w, "bad request", http.StatusBadRequest)
@@ -90,13 +96,32 @@ func (h *CollectionHandler) Add(w http.ResponseWriter, r *http.Request) {
 	if body.Quantity == 0 {
 		body.Quantity = 1
 	}
-	total, msg := paidTotal(body.PaidPrice, body.PaidTotal, body.Quantity)
-	if msg == "" {
-		msg = validateDate(body.PurchasedOn)
+	lang := productLanguage(body.Name)
+	if body.Language != "" {
+		if !validLanguage(body.Language) {
+			http.Error(w, "unknown language", http.StatusBadRequest)
+			return
+		}
+		lang = body.Language
 	}
-	var fees float64
-	if msg == "" && total != nil {
-		fees, msg = checkFees(body.Fees, *total)
+	// A pack in another language than its product is priced from that
+	// language's product, or not at all: never at the other language's price.
+	if src := priceSource(body.MTGStocksID, body.Name, lang); src != body.MTGStocksID {
+		body.MarketPrice = catalogPrice(src)
+	}
+	if body.Gift && body.PaidPrice == nil && body.PaidTotal == nil {
+		if body.MarketPrice == nil {
+			http.Error(w, "this pack has no market price: enter what the gift is worth", http.StatusBadRequest)
+			return
+		}
+		body.PaidPrice = body.MarketPrice
+	}
+	var buy *db.NewPurchase
+	msg := validateDate(body.PurchasedOn)
+	if msg == "" && (body.PaidPrice != nil || body.PaidTotal != nil) {
+		var b db.NewPurchase
+		b, msg = checkPurchase(body.Quantity, body.PaidPrice, body.PaidTotal, body.Fees, body.PurchasedOn, body.Gift)
+		buy = &b
 	}
 	if msg != "" {
 		http.Error(w, msg, http.StatusBadRequest)
@@ -109,14 +134,16 @@ func (h *CollectionHandler) Add(w http.ResponseWriter, r *http.Request) {
 	if body.AddToStock != nil && !*body.AddToStock {
 		stock = 0
 	}
-	cardsPerPack := lookupCardsPerPack(body.SetCode, body.ProductType)
+	newPack := db.NewPack{MTGStocksID: body.MTGStocksID, Name: body.Name, SetName: body.SetName, SetCode: body.SetCode,
+		ProductType: body.ProductType, Language: lang, Quantity: stock, Weight: body.Weight, MarketPrice: body.MarketPrice,
+		CardsPerPack: lookupCardsPerPack(body.SetCode, body.ProductType)}
 	var pack *db.CollectionPack
 	var purchase *db.Purchase
 	var err error
-	if total != nil {
-		pack, purchase, err = db.AddPackWithPurchase(r.Context(), h.pool, body.MTGStocksID, body.Name, body.SetName, body.SetCode, body.ProductType, body.Quantity, stock, body.Weight, body.MarketPrice, cardsPerPack, *total, fees, body.PurchasedOn)
+	if buy != nil {
+		pack, purchase, err = db.AddPackWithPurchase(r.Context(), h.pool, newPack, *buy)
 	} else {
-		pack, err = db.AddPack(r.Context(), h.pool, body.MTGStocksID, body.Name, body.SetName, body.SetCode, body.ProductType, stock, body.Weight, body.MarketPrice, cardsPerPack)
+		pack, err = db.InsertPack(r.Context(), h.pool, newPack)
 	}
 	if err != nil {
 		log.Printf("collection add: %v", err) // details stay in the server log
@@ -172,9 +199,20 @@ func (h *CollectionHandler) LinkPrice(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	packs, err := db.GetPacksByIDs(r.Context(), h.pool, []int{id})
+	if err != nil {
+		http.Error(w, "db error", http.StatusInternalServerError)
+		return
+	}
+	if len(packs) == 0 {
+		http.Error(w, "pack not found", http.StatusNotFound)
+		return
+	}
 	var pricePtr *float64
-	if price, ok := fetchSealedPrice(body.MTGStocksID); ok {
-		pricePtr = &price
+	if src := priceSource(body.MTGStocksID, packs[0].Name, packs[0].Language); src != 0 {
+		if price, ok := fetchSealedPrice(src); ok {
+			pricePtr = &price
+		}
 	}
 
 	pack, err := db.UpdatePack(r.Context(), h.pool, id, nil, nil, nil, &body.MTGStocksID, pricePtr, nil)
@@ -206,17 +244,85 @@ func (h *CollectionHandler) RefreshPrice(w http.ResponseWriter, r *http.Request)
 	}
 	pack := &packs[0]
 	if pack.MTGStocksID != nil {
-		if price, ok := fetchSealedPrice(*pack.MTGStocksID); ok {
-			updated, err := db.UpdatePack(r.Context(), h.pool, id, nil, nil, nil, nil, &price, nil)
-			if err != nil {
+		// No validated price in the pack's language: it stays unpriced.
+		var price *float64
+		src := priceSource(*pack.MTGStocksID, pack.Name, pack.Language)
+		if src != 0 {
+			if p, ok := fetchSealedPrice(src); ok {
+				price = &p
+			}
+		}
+		if src == 0 || price != nil {
+			if err := db.SetPackPrices(r.Context(), h.pool, map[int]*float64{id: price}); err != nil {
 				http.Error(w, "db error", http.StatusInternalServerError)
 				return
 			}
-			pack = updated
+			pack.MarketPrice = price
 		}
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(pack)
+}
+
+// SetLanguage marks packs as being in another language (body:
+// {"language": "ja", "quantity": 2}). Without a quantity the whole row moves,
+// its purchases and sales with it; with one, only that many packs of its stock
+// move to the row for that language. Returns the row the packs are in now.
+func (h *CollectionHandler) SetLanguage(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.Atoi(r.PathValue("id"))
+	if err != nil {
+		http.Error(w, "invalid id", http.StatusBadRequest)
+		return
+	}
+	var body struct {
+		Language string `json:"language"`
+		Quantity *int   `json:"quantity"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	if !validLanguage(body.Language) {
+		http.Error(w, "unknown language", http.StatusBadRequest)
+		return
+	}
+	if body.Quantity != nil && *body.Quantity < 1 {
+		http.Error(w, "quantity must be at least 1", http.StatusBadRequest)
+		return
+	}
+	packs, err := db.GetPacksByIDs(r.Context(), h.pool, []int{id})
+	if err != nil {
+		http.Error(w, "db error", http.StatusInternalServerError)
+		return
+	}
+	if len(packs) == 0 {
+		http.Error(w, "pack not found", http.StatusNotFound)
+		return
+	}
+	p := packs[0]
+	qty := p.Quantity
+	if body.Quantity != nil {
+		qty = *body.Quantity
+	}
+	var price *float64
+	if p.MTGStocksID != nil {
+		price = catalogPrice(priceSource(*p.MTGStocksID, p.Name, body.Language))
+	}
+	moved, err := db.MovePackLanguage(r.Context(), h.pool, id, body.Language, qty, price)
+	switch {
+	case errors.Is(err, db.ErrPackNotFound):
+		http.Error(w, "pack not found", http.StatusNotFound)
+		return
+	case errors.Is(err, db.ErrNotEnoughStock):
+		http.Error(w, "not enough packs in stock", http.StatusConflict)
+		return
+	case err != nil:
+		log.Printf("collection language: %v", err)
+		http.Error(w, "db error", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(moved)
 }
 
 func (h *CollectionHandler) Delete(w http.ResponseWriter, r *http.Request) {

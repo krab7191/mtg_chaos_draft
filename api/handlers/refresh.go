@@ -4,8 +4,6 @@ import (
 	"context"
 	"log"
 
-	"mtg-chaos-draft/db"
-
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -19,7 +17,7 @@ func RefreshPrices(ctx context.Context, pool *pgxpool.Pool) {
 	}
 	prices := c.prices
 
-	if err := db.BulkUpdatePrices(ctx, pool, prices); err != nil {
+	if err := applyCatalogPrices(ctx, pool, prices); err != nil {
 		log.Printf("price refresh: db update failed: %v", err)
 		return
 	}

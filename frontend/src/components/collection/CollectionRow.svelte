@@ -1,21 +1,52 @@
 <script lang="ts">
+  import { LANGUAGES, languageLabel } from '../../lib/deals';
+
   interface Pack {
     id: number;
     productType: string;
     marketPrice: number | null;
     quantity: number;
     cardsPerPack: number;
+    language?: string;
   }
 
-  let { pack, onQtyChange, onDelete }: {
+  let { pack, onQtyChange, onDelete, onLanguage }: {
     pack: Pack;
     onQtyChange: (id: number, delta: number) => void;
     onDelete: (id: number, label: string) => void;
+    /** Mark quantity packs (all of them when null) as being in another language. */
+    onLanguage?: (id: number, language: string, quantity: number | null) => Promise<boolean>;
   } = $props();
+
+  const CHOICES = Object.entries(LANGUAGES).filter(([code]) => code !== 'other');
+  const current = $derived(pack.language ?? 'en');
+  const lang = $derived(languageLabel(pack.language));
+
+  let editing  = $state(false);
+  let target   = $state('ja');
+  let moveQty  = $state(1);
+  let moving   = $state(false);
+
+  function open() {
+    target = current === 'en' ? 'ja' : 'en';
+    moveQty = pack.quantity;
+    editing = true;
+  }
+  const canMove = $derived(target !== current && (pack.quantity === 0 || (moveQty >= 1 && moveQty <= pack.quantity)) && !moving);
+
+  async function move(e: SubmitEvent) {
+    e.preventDefault();
+    if (!canMove || !onLanguage) return;
+    moving = true;
+    // All of them moves the row with its purchases and sales; fewer moves only stock.
+    const ok = await onLanguage(pack.id, target, moveQty >= pack.quantity ? null : moveQty);
+    moving = false;
+    if (ok) editing = false;
+  }
 </script>
 
 <div class="pack-row" class:row--empty={pack.quantity === 0}>
-  <span class="pack-row__type">{pack.productType}</span>
+  <span class="pack-row__type">{pack.productType}{#if lang}&nbsp;<span class="pack-row__lang" title="{lang} packs: priced only from a verified {lang} product">{lang}</span>{/if}</span>
   <span class="pack-row__cpp">({pack.cardsPerPack})</span>
   <div class="qty">
     <button
@@ -32,12 +63,33 @@
   <span class="price-val">
     {pack.marketPrice != null ? `$${pack.marketPrice.toFixed(2)}` : '—'}
   </span>
+  {#if onLanguage}
+    <button class="btn-lang" onclick={() => (editing ? (editing = false) : open())} title="Mark as another language">Lang</button>
+  {/if}
   <button
     class="btn-delete"
     onclick={() => onDelete(pack.id, pack.productType)}
     title="Remove"
   >✕</button>
 </div>
+{#if editing}
+  <form class="lang-form" onsubmit={move}>
+    {#if pack.quantity > 0}
+      <label>Move <input type="number" min="1" max={pack.quantity} bind:value={moveQty} aria-label="Packs to move" /> of {pack.quantity}</label>
+    {/if}
+    <label>to
+      <select bind:value={target} aria-label="Language">
+        {#each CHOICES as [code, name] (code)}<option value={code} disabled={code === current}>{name}</option>{/each}
+      </select>
+    </label>
+    <button type="submit" class="btn-lang" disabled={!canMove}>{moving ? 'Moving…' : 'Move'}</button>
+    <button type="button" class="btn-lang" onclick={() => (editing = false)}>Cancel</button>
+    <span class="lang-form__hint">
+      {#if pack.quantity === 0 || moveQty >= pack.quantity}Its purchases and sales move too.{:else}Only stock moves; purchases stay here (move them on Finance).{/if}
+      Foreign packs are priced only from their own language's product.
+    </span>
+  </form>
+{/if}
 
 <style>
   .pack-row {
@@ -109,6 +161,49 @@
   }
   .qty__btn:hover { border-color: var(--color-accent); color: var(--color-accent); }
   .qty__btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+  .pack-row__lang {
+    font-size: 0.72rem;
+    padding: 0.05rem 0.35rem;
+    border: 1px solid var(--color-accent);
+    border-radius: var(--radius);
+    color: var(--color-accent);
+  }
+
+  .btn-lang {
+    background: none;
+    border: 1px solid var(--color-border);
+    color: var(--color-text-muted);
+    border-radius: var(--radius);
+    padding: 0.2rem 0.45rem;
+    font-size: 0.78rem;
+    flex-shrink: 0;
+    cursor: pointer;
+  }
+  .btn-lang:hover:not(:disabled) { border-color: var(--color-accent); color: var(--color-accent); }
+  .btn-lang:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .lang-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid var(--color-border);
+    background: var(--color-surface);
+    font-size: 0.8rem;
+    color: var(--color-text-muted);
+  }
+  .lang-form input, .lang-form select {
+    padding: 0.2rem 0.35rem;
+    background: var(--color-bg);
+    color: var(--color-text);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    font-size: 0.8rem;
+  }
+  .lang-form input { width: 3.5rem; }
+  .lang-form__hint { flex-basis: 100%; font-size: 0.72rem; }
 
   .btn-delete {
     background: none;

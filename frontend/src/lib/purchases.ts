@@ -3,8 +3,12 @@ export interface Purchase {
   packId: number;
   setName: string;
   productType: string;
+  /** The pack's language: "en", "ja", … */
+  language?: string;
+  /** Bought, or received as a gift. */
+  kind?: 'purchase' | 'gift';
   quantity: number;
-  /** What was paid for the whole purchase, tax & shipping included. */
+  /** What was paid for the whole purchase, tax & shipping included. A gift: its market value when received (its cost basis). */
   totalPrice: number;
   /** Tax & shipping within totalPrice. */
   fees: number;
@@ -23,6 +27,9 @@ export interface Purchase {
 export function packCost(p: Pick<Purchase, 'totalPrice' | 'fees'>): number {
   return p.totalPrice - (p.fees ?? 0);
 }
+
+/** A gift rather than a purchase: valued at market when received, not money spent. */
+export const isGift = (p: Pick<Purchase, 'kind'>) => p.kind === 'gift';
 
 /**
  * How far below the market a price is, as a fraction of the market price:

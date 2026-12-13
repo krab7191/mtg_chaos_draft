@@ -16,10 +16,11 @@
   let price  = $state<number | null>(start.proceeds);
   let mode   = $state<PriceMode>('total');
   let fees   = $state<number | null>(start.fees || null);
+  let shipping = $state<number | null>(start.shipping || null);
   let date   = $state(start.disposedOn);
   let saving = $state(false);
 
-  const ok = $derived(qty >= 1 && price != null && price >= 0 && (fees == null || fees >= 0) && !!date && !saving);
+  const ok = $derived(qty >= 1 && price != null && price >= 0 && (fees == null || fees >= 0) && (shipping == null || shipping >= 0) && !!date && !saving);
 
   async function save(e: SubmitEvent) {
     e.preventDefault();
@@ -27,7 +28,7 @@
     saving = true;
     const updated = await send<Disposal>(`/api/sales/${start.id}`, 'PUT', {
       quantity: qty, ...(mode === 'total' ? { saleTotal: price } : { salePrice: price }),
-      fees: fees ?? 0, soldOn: date,
+      fees: fees ?? 0, shipping: shipping ?? 0, soldOn: date,
     }, 'Failed to save');
     saving = false;
     if (updated && updated !== true) onsaved(updated);
@@ -41,8 +42,12 @@
   </label>
   <PriceInput bind:value={price} bind:mode quantity={qty} label="Sold for" />
   <label class="field">
-    <span>Fees & shipping</span>
+    <span>Marketplace fee</span>
     <input type="number" min="0" step="0.01" inputmode="decimal" bind:value={fees} />
+  </label>
+  <label class="field">
+    <span>Shipping</span>
+    <input type="number" min="0" step="0.01" inputmode="decimal" bind:value={shipping} />
   </label>
   <label class="field">
     <span>Date</span>

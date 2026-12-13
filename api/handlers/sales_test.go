@@ -40,22 +40,22 @@ func TestSaleHandler_Flow(t *testing.T) {
 	h := handlers.NewSaleHandler(pool)
 
 	rr := serve(h.Create, saleRequest(http.MethodPost, "", map[string]any{
-		"packId": pack.ID, "quantity": 4, "saleTotal": 30.0, "fees": 3.0, "soldOn": "2026-11-02",
+		"packId": pack.ID, "quantity": 4, "saleTotal": 30.0, "fees": 3.0, "shipping": 1.25, "soldOn": "2026-11-02",
 	}))
 	if rr.Code != http.StatusCreated {
 		t.Fatalf("create: want 201, got %d — %s", rr.Code, rr.Body)
 	}
 	var sale db.Disposal
 	_ = json.NewDecoder(rr.Body).Decode(&sale)
-	if sale.Proceeds != 30 || sale.Fees != 3 || sale.Quantity != 4 {
+	if sale.Proceeds != 30 || sale.Fees != 3 || sale.Shipping != 1.25 || sale.Quantity != 4 {
 		t.Errorf("unexpected sale: %+v", sale)
 	}
 
 	rr = serve(h.Update, saleRequest(http.MethodPut, itoa(sale.ID), map[string]any{
-		"quantity": 5, "salePrice": 8.0, "soldOn": "2026-11-02",
+		"quantity": 5, "salePrice": 8.0, "shipping": 2.0, "soldOn": "2026-11-02",
 	}))
 	_ = json.NewDecoder(rr.Body).Decode(&sale)
-	if rr.Code != http.StatusOK || sale.Proceeds != 40 || sale.Quantity != 5 {
+	if rr.Code != http.StatusOK || sale.Proceeds != 40 || sale.Quantity != 5 || sale.Shipping != 2 || sale.Fees != 0 {
 		t.Errorf("update: %d %+v", rr.Code, sale)
 	}
 
@@ -100,6 +100,7 @@ func TestSaleHandler_Errors(t *testing.T) {
 		"both prices":    {map[string]any{"packId": pack.ID, "quantity": 1, "salePrice": 1, "saleTotal": 1}, http.StatusBadRequest},
 		"bad date":       {map[string]any{"packId": pack.ID, "quantity": 1, "saleTotal": 5, "soldOn": "soon"}, http.StatusBadRequest},
 		"fees > total":   {map[string]any{"packId": pack.ID, "quantity": 1, "saleTotal": 5, "fees": 6}, http.StatusBadRequest},
+		"neg. shipping":  {map[string]any{"packId": pack.ID, "quantity": 1, "saleTotal": 5, "shipping": -1}, http.StatusBadRequest},
 		"no pack":        {map[string]any{"quantity": 1, "saleTotal": 5}, http.StatusBadRequest},
 		"unknown pack":   {map[string]any{"packId": 999999, "quantity": 1, "saleTotal": 5}, http.StatusNotFound},
 		"too many packs": {map[string]any{"packId": pack.ID, "quantity": 2, "saleTotal": 5}, http.StatusConflict},

@@ -7,8 +7,9 @@
   import PurchaseEdit from './PurchaseEdit.svelte';
   import SaleEdit from './SaleEdit.svelte';
   import DraftEdit from './DraftEdit.svelte';
-  import { packCost, discount, verdict, formatDiscount, formatReturn, type Purchase } from '../../lib/purchases';
-  import { portfolio, activity, sortHoldings, nextHoldingSort, parseHoldingSort, type Disposal, type HoldingSort, type HoldingSortKey, money, signed, tone, packsLabel } from '../../lib/portfolio';
+  import { packCost, discount, verdict, formatDiscount, formatReturn, isGift, type Purchase } from '../../lib/purchases';
+  import { languageLabel } from '../../lib/deals';
+  import { portfolio, activity, netProceeds, sortHoldings, nextHoldingSort, parseHoldingSort, type Disposal, type HoldingSort, type HoldingSortKey, money, signed, tone, packsLabel } from '../../lib/portfolio';
 
   interface Pack {
     id: number;
@@ -17,6 +18,7 @@
     quantity: number;
     marketPrice: number | null;
     mtgstocksId?: number | null;
+    language?: string;
   }
 
   let { purchases: initialPurchases, disposals: initialDisposals, packs: initialPacks, canEdit = false }: {
@@ -69,6 +71,16 @@
   const icon = (key: HoldingSortKey) => (active(key) ? (holdingSort!.dir === 'desc' ? '↓' : '↑') : '⇅');
   const rows    = $derived(activity(purchases, disposals));
   const loggedIds = $derived(new Set(purchases.map(p => p.packId)));
+  /** Average cost of a pack's costed packs in stock (for a sale's profit preview). */
+  const avgCostOf = (packId: number) => {
+    const pos = pf.positions.find(p => p.packId === packId);
+    return pos && pos.costed > 0 ? { avg: pos.avgCost, costed: pos.costed } : null;
+  };
+  /** Other rows of the same product (another language), to move a purchase to. */
+  const siblingsOf = (packId: number) => {
+    const me = packs.find(p => p.id === packId);
+    return me?.mtgstocksId == null ? [] : packs.filter(p => p.mtgstocksId === me.mtgstocksId && p.id !== packId);
+  };
   const packOptions = $derived(
     [...packs].sort((a, b) => a.setName.localeCompare(b.setName) || a.productType.localeCompare(b.productType)),
   );
@@ -142,9 +154,14 @@
 
 <div class="finance">
   <!-- ── Overview ─────────────────────────────────────────── -->
-  {#if pf.boughtPacks > 0}
+  {#if pf.boughtPacks > 0 || pf.giftedPacks > 0}
     <p class="invested">
-      All purchases: <strong>{money(pf.invested)}</strong> for {packsLabel(pf.boughtPacks)}{#if pf.purchaseFees > 0}&nbsp;(incl. {money(pf.purchaseFees)} tax & shipping){/if}.
+      {#if pf.boughtPacks > 0}
+        All purchases: <strong>{money(pf.invested)}</strong> for {packsLabel(pf.boughtPacks)}{#if pf.purchaseFees > 0}&nbsp;(incl. {money(pf.purchaseFees)} tax & shipping){/if}.
+      {/if}
+      {#if pf.giftedPacks > 0}
+        Gifts: {packsLabel(pf.giftedPacks)} worth <strong>{money(pf.giftValue)}</strong> at market when received (their cost).
+      {/if}
       Of those, {[
         `${pf.stockPacks - pf.uncostedPacks} in stock`,
         pf.openedPacks > 0 ? `${pf.openedPacks} opened or given away` : '',
@@ -177,7 +194,7 @@
     <div class="card">
       <span class="card__label">Opened or given away</span>
       <span class="card__value">{money(pf.openedCost)}</span>
-      <span class="card__sub">cost of {packsLabel(pf.openedPacks)} that left stock without a sale: opened, free drafts, prizes or gifts</span>
+      <span class="card__sub">cost of {packsLabel(pf.openedPacks)} that left stock without a sale: opened, free drafts, prizes or gifts. Not a loss{#if pf.openedGiftValue > 0.005}; gifts among them, worth {money(pf.openedGiftValue)}, cost nothing{/if}</span>
     </div>
   </div>
 
@@ -235,14 +252,15 @@
             {#each holdings as h (h.packId)}
               <tr class:closed={h.stock === 0}>
                 <td class="holdings__name">
-                  {h.setName} <span class="muted holdings__type">{h.productType}</span>
-                  {#if h.bought > 0 || h.uncosted > 0}
+                  {h.setName} <span class="muted holdings__type">{h.productType}</span>{#if languageLabel(h.language)}&nbsp;<span class="lang">{languageLabel(h.language)}</span>{/if}
+                  {#if h.bought > 0 || h.gifted > 0 || h.uncosted > 0}
                     <span class="holdings__detail">
                       {[
                         h.bought > 0 ? `${h.bought} bought` : '',
+                        h.gifted > 0 ? `${h.gifted} gifted` : '',
                         h.disposed > 0 ? `${h.disposed} sold/drafted` : '',
                         h.opened > 0 ? `${h.opened} opened or given away` : '',
-                        h.uncosted > 0 && h.bought > 0 ? `${h.uncosted} with no logged cost` : '',
+                        h.uncosted > 0 && h.bought + h.gifted > 0 ? `${h.uncosted} with no logged cost` : '',
                       ].filter(Boolean).join(' · ')}
                     </span>
                   {/if}
@@ -285,7 +303,7 @@
     {#if canEdit && openForm === 'buy'}
       <PurchaseForm packs={packOptions} {loggedIds} oncreated={onPurchase} onpackadded={onPackAdded} />
     {:else if canEdit && openForm === 'sale'}
-      <SaleForm packs={packOptions} oncreated={onSale} />
+      <SaleForm packs={packOptions} costOf={avgCostOf} oncreated={onSale} />
     {/if}
 
     {#if rows.length === 0}
@@ -300,22 +318,27 @@
             {#if row.type === 'buy'}
               {@const p = row.purchase}
               {@const each = packCost(p) / p.quantity}
-              {@const d = discount(each, p.currentPrice)}
+              {@const gift = isGift(p)}
+              {@const d = gift ? null : discount(each, p.currentPrice)}
               <div class="log__main">
-                <span class="tag tag--buy">Buy</span>
+                {#if gift}<span class="tag tag--gift">Gift</span>{:else}<span class="tag tag--buy">Buy</span>{/if}
                 <span class="log__date">{p.purchasedOn}</span>
-                <span class="log__name">{p.setName} <span class="muted">{p.productType}</span></span>
+                <span class="log__name">{p.setName} <span class="muted">{p.productType}</span>{#if languageLabel(p.language)}&nbsp;<span class="lang">{languageLabel(p.language)}</span>{/if}</span>
                 {#if canEdit && editing !== row.key}
                   <button class="btn-row" onclick={() => (editing = row.key)}>Edit</button>
                   <button class="btn-row btn-row--danger" title="Delete purchase" onclick={() => deletePurchase(p)}>✕</button>
                 {/if}
               </div>
               {#if editing === row.key}
-                <PurchaseEdit purchase={p} onsaved={onPurchaseSaved} oncancel={() => (editing = null)} />
+                <PurchaseEdit purchase={p} siblings={siblingsOf(p.packId)} onsaved={onPurchaseSaved} oncancel={() => (editing = null)} />
               {/if}
               <div class="log__nums">
                 <span>
-                  <strong>{money(p.totalPrice)}</strong> for {packsLabel(p.quantity)}{#if p.quantity > 1}&nbsp;({money(each)} each){/if}{#if p.fees > 0}&nbsp;· incl. {money(p.fees)} tax & shipping{/if}
+                  {#if gift}
+                    <strong>{money(p.totalPrice)}</strong> at market for {packsLabel(p.quantity)}{#if p.quantity > 1}&nbsp;({money(each)} each){/if} · its cost
+                  {:else}
+                    <strong>{money(p.totalPrice)}</strong> for {packsLabel(p.quantity)}{#if p.quantity > 1}&nbsp;({money(each)} each){/if}{#if p.fees > 0}&nbsp;· incl. {money(p.fees)} tax & shipping{/if}
+                  {/if}
                 </span>
                 <span title="Market price per pack today">
                   market {money(p.currentPrice)}
@@ -328,7 +351,7 @@
               <div class="log__main">
                 <span class="tag tag--sale">Sale</span>
                 <span class="log__date">{s.disposedOn}</span>
-                <span class="log__name">{s.setName} <span class="muted">{s.productType}</span></span>
+                <span class="log__name">{s.setName} <span class="muted">{s.productType}</span>{#if languageLabel(s.language)}&nbsp;<span class="lang">{languageLabel(s.language)}</span>{/if}</span>
                 {#if canEdit && editing !== row.key}
                   <button class="btn-row" onclick={() => (editing = row.key)}>Edit</button>
                   <button class="btn-row btn-row--danger" title="Undo sale" onclick={() => undoSale(s)}>✕</button>
@@ -339,7 +362,7 @@
               {/if}
               <div class="log__nums">
                 <span>
-                  <strong>{money(s.proceeds)}</strong> for {packsLabel(s.quantity)}{#if s.quantity > 1}&nbsp;({money(s.proceeds / s.quantity)} each){/if}{#if s.fees > 0}&nbsp;· {money(s.fees)} fees{/if}
+                  <strong>{money(s.proceeds)}</strong> for {packsLabel(s.quantity)}{#if s.quantity > 1}&nbsp;({money(s.proceeds / s.quantity)} each){/if}{#if s.fees > 0}&nbsp;− {money(s.fees)} fee{/if}{#if (s.shipping ?? 0) > 0}&nbsp;− {money(s.shipping)} shipping{/if}{#if s.fees > 0 || (s.shipping ?? 0) > 0}&nbsp;= <strong>{money(netProceeds(s))}</strong> net{/if}
                 </span>
                 <span class="tone--{tone(r?.gain)} strong">
                   {r?.gain != null ? `${signed(r.gain)} gain` : 'no logged cost'}
@@ -631,6 +654,14 @@
   .tag--buy   { color: var(--color-accent); }
   .tag--sale  { color: var(--color-success); }
   .tag--draft { color: var(--color-text-muted); }
+  .tag--gift  { color: var(--color-text); }
+  .lang {
+    font-size: 0.72rem;
+    padding: 0 0.3rem;
+    border: 1px solid var(--color-accent);
+    border-radius: var(--radius);
+    color: var(--color-accent);
+  }
 
   /* ── Forms (shared by the form components) ────────────────── */
   .finance :global(.form) {
@@ -681,6 +712,21 @@
     align-self: center;
   }
   .finance :global(.check input) { accent-color: var(--color-accent); }
+  .finance :global(.kind) { display: flex; }
+  .finance :global(.kind__btn) {
+    background: var(--color-bg);
+    border: 1px solid var(--color-border);
+    color: var(--color-text-muted);
+    font-size: 0.82rem;
+    padding: 0.35rem 0.6rem;
+    cursor: pointer;
+  }
+  .finance :global(.kind__btn:first-child) { border-radius: var(--radius) 0 0 var(--radius); }
+  .finance :global(.kind__btn:last-child) { border-radius: 0 var(--radius) var(--radius) 0; border-left: none; }
+  .finance :global(.kind__btn--on) { border-color: var(--color-accent); color: var(--color-accent); }
+  .finance :global(.kind__btn--on + .kind__btn) { border-left: 1px solid var(--color-accent); }
+  .finance :global(.form__net) { align-self: center; font-size: 0.82rem; color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+  .finance :global(.form__net strong) { color: var(--color-text); }
   .finance :global(.btn-save) {
     background: var(--color-accent);
     color: white;

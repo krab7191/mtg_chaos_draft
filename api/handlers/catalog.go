@@ -384,7 +384,7 @@ func (h *CatalogHandler) Upload(w http.ResponseWriter, r *http.Request) {
 	currentCatalog = c
 	catalogMu.Unlock()
 
-	if err := db.BulkUpdatePrices(r.Context(), h.pool, c.prices); err != nil {
+	if err := applyCatalogPrices(r.Context(), h.pool, c.prices); err != nil {
 		log.Printf("catalog upload: updating collection prices: %v", err)
 	}
 	log.Printf("catalog upload: %d sealed products", len(c.products))

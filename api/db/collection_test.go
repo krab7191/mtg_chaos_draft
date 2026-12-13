@@ -167,26 +167,33 @@ func TestGetPacksByIDs_Empty(t *testing.T) {
 	}
 }
 
-func TestBulkUpdatePrices(t *testing.T) {
+func TestSetPackPrices(t *testing.T) {
 	pool := testhelper.Pool(t)
 	testhelper.Truncate(t, pool, "collection_packs")
 	ctx := context.Background()
 
 	pack, _ := db.AddPack(ctx, pool, 88888, "Eldraine", "Throne of Eldraine", "", "draft_booster", 1, 1.0, nil, 15)
 
-	err := db.BulkUpdatePrices(ctx, pool, map[int]float64{88888: 24.99})
-	if err != nil {
-		t.Fatalf("BulkUpdatePrices: %v", err)
+	if err := db.SetPackPrices(ctx, pool, map[int]*float64{pack.ID: fptr(24.99)}); err != nil {
+		t.Fatalf("SetPackPrices: %v", err)
 	}
 	packs, _ := db.GetPacksByIDs(ctx, pool, []int{pack.ID})
 	if len(packs) == 0 || packs[0].MarketPrice == nil || *packs[0].MarketPrice != 24.99 {
 		t.Errorf("price not updated, got: %v", packs)
 	}
+	// nil clears a price (no validated price in the pack's language).
+	if err := db.SetPackPrices(ctx, pool, map[int]*float64{pack.ID: nil}); err != nil {
+		t.Fatalf("SetPackPrices nil: %v", err)
+	}
+	packs, _ = db.GetPacksByIDs(ctx, pool, []int{pack.ID})
+	if packs[0].MarketPrice != nil {
+		t.Errorf("price not cleared: %v", *packs[0].MarketPrice)
+	}
 }
 
-func TestBulkUpdatePrices_EmptyMap(t *testing.T) {
+func TestSetPackPrices_EmptyMap(t *testing.T) {
 	pool := testhelper.Pool(t)
-	if err := db.BulkUpdatePrices(context.Background(), pool, map[int]float64{}); err != nil {
-		t.Errorf("BulkUpdatePrices with empty map: %v", err)
+	if err := db.SetPackPrices(context.Background(), pool, map[int]*float64{}); err != nil {
+		t.Errorf("SetPackPrices with empty map: %v", err)
 	}
 }

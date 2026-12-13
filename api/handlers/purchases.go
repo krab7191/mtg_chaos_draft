@@ -84,29 +84,46 @@ func (h *PurchaseHandler) Create(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		PackID      int      `json:"packId"`
 		Quantity    int      `json:"quantity"`
-		PaidPrice   *float64 `json:"paidPrice"` // per pack
+		PaidPrice   *float64 `json:"paidPrice"` // per pack (a gift: its value)
 		PaidTotal   *float64 `json:"paidTotal"` // for all packs
 		Fees        *float64 `json:"fees"`      // tax & shipping within the total
 		PurchasedOn string   `json:"purchasedOn"`
 		AddToStock  bool     `json:"addToStock"`
+		// Gift: received, not bought. Without a value it's the pack's market price now.
+		Gift bool `json:"gift"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
-	total, msg := checkPurchase(body.Quantity, body.PaidPrice, body.PaidTotal, body.PurchasedOn)
-	if msg == "" && body.PackID == 0 {
+	msg := ""
+	if body.PackID == 0 {
 		msg = "packId required"
 	}
-	var fees float64
+	if msg == "" && body.Gift && body.PaidPrice == nil && body.PaidTotal == nil {
+		packs, err := db.GetPacksByIDs(r.Context(), h.pool, []int{body.PackID})
+		if err != nil {
+			http.Error(w, "db error", http.StatusInternalServerError)
+			return
+		}
+		if len(packs) == 0 {
+			http.Error(w, "pack not found", http.StatusNotFound)
+			return
+		}
+		body.PaidPrice = packs[0].MarketPrice
+		if body.PaidPrice == nil {
+			msg = "this pack has no market price: enter what the gift is worth"
+		}
+	}
+	var b db.NewPurchase
 	if msg == "" {
-		fees, msg = checkFees(body.Fees, total)
+		b, msg = checkPurchase(body.Quantity, body.PaidPrice, body.PaidTotal, body.Fees, body.PurchasedOn, body.Gift)
 	}
 	if msg != "" {
 		http.Error(w, msg, http.StatusBadRequest)
 		return
 	}
-	p, err := db.LogPurchase(r.Context(), h.pool, body.PackID, body.Quantity, total, fees, body.PurchasedOn, body.AddToStock)
+	p, err := db.LogPurchase(r.Context(), h.pool, body.PackID, b, body.AddToStock)
 	if errors.Is(err, db.ErrPackNotFound) {
 		http.Error(w, "pack not found", http.StatusNotFound)
 		return
@@ -120,7 +137,6 @@ func (h *PurchaseHandler) Create(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(p)
 }
 
-// checkFees validates optional tax & shipping against the total paid.
 func checkFees(fees *float64, total float64) (float64, string) {
 	if fees == nil {
 		return 0, ""
@@ -134,26 +150,34 @@ func checkFees(fees *float64, total float64) (float64, string) {
 	return *fees, ""
 }
 
-// checkPurchase validates the fields every logged purchase needs and returns
-// the total paid, or a message for the client.
-func checkPurchase(quantity int, perPack, total *float64, purchasedOn string) (float64, string) {
+// checkPurchase validates a purchase, or a gift (whose price is its value at
+// market, with no tax or shipping), and returns it or a message for the client.
+func checkPurchase(quantity int, perPack, total, fees *float64, purchasedOn string, gift bool) (db.NewPurchase, string) {
 	if quantity <= 0 {
-		return 0, "quantity must be at least 1"
+		return db.NewPurchase{}, "quantity must be at least 1"
 	}
 	t, msg := paidTotal(perPack, total, quantity)
 	if msg != "" {
-		return 0, msg
+		return db.NewPurchase{}, msg
 	}
 	if t == nil {
-		return 0, "paidPrice or paidTotal required"
+		return db.NewPurchase{}, "paidPrice or paidTotal required"
 	}
 	if msg := validateDate(purchasedOn); msg != "" {
-		return 0, msg
+		return db.NewPurchase{}, msg
 	}
-	return *t, ""
+	b := db.NewPurchase{Kind: db.KindPurchase, Quantity: quantity, TotalPrice: *t, PurchasedOn: purchasedOn}
+	if gift {
+		if fees != nil && *fees != 0 {
+			return db.NewPurchase{}, "a gift has no tax or shipping"
+		}
+		b.Kind = db.KindGift
+		return b, ""
+	}
+	b.Fees, msg = checkFees(fees, *t)
+	return b, msg
 }
 
-// Update corrects a logged purchase (quantity, price paid, date).
 func (h *PurchaseHandler) Update(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.Atoi(r.PathValue("id"))
 	if err != nil {
@@ -166,26 +190,54 @@ func (h *PurchaseHandler) Update(w http.ResponseWriter, r *http.Request) {
 		PaidTotal   *float64 `json:"paidTotal"`
 		Fees        *float64 `json:"fees"`
 		PurchasedOn string   `json:"purchasedOn"`
+		// Optional: "purchase" or "gift"; empty keeps the kind.
+		Kind string `json:"kind"`
+		// Optional: move the purchase to another collection pack (e.g. the
+		// same product in another language).
+		PackID int `json:"packId"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
-	total, msg := checkPurchase(body.Quantity, body.PaidPrice, body.PaidTotal, body.PurchasedOn)
+	msg := ""
+	if body.Kind != "" && body.Kind != db.KindPurchase && body.Kind != db.KindGift {
+		msg = "kind must be purchase or gift"
+	}
+	var b db.NewPurchase
+	if msg == "" {
+		b, msg = checkPurchase(body.Quantity, body.PaidPrice, body.PaidTotal, body.Fees, body.PurchasedOn, body.Kind == db.KindGift)
+	}
 	if msg == "" && body.PurchasedOn == "" {
 		msg = "purchasedOn required"
-	}
-	var fees float64
-	if msg == "" {
-		fees, msg = checkFees(body.Fees, total)
 	}
 	if msg != "" {
 		http.Error(w, msg, http.StatusBadRequest)
 		return
 	}
-	p, err := db.UpdatePurchase(r.Context(), h.pool, id, body.Quantity, total, fees, body.PurchasedOn)
+	if body.Kind == "" {
+		// The kind stays: a gift can't gain tax & shipping.
+		b.Kind, err = db.PurchaseKind(r.Context(), h.pool, id)
+		if errors.Is(err, db.ErrPurchaseNotFound) {
+			http.Error(w, "purchase not found", http.StatusNotFound)
+			return
+		}
+		if err != nil {
+			http.Error(w, "db error", http.StatusInternalServerError)
+			return
+		}
+		if b.Kind == db.KindGift && b.Fees != 0 {
+			http.Error(w, "a gift has no tax or shipping", http.StatusBadRequest)
+			return
+		}
+	}
+	p, err := db.UpdatePurchase(r.Context(), h.pool, id, body.PackID, b)
 	if errors.Is(err, db.ErrPurchaseNotFound) {
 		http.Error(w, "purchase not found", http.StatusNotFound)
+		return
+	}
+	if errors.Is(err, db.ErrPackNotFound) {
+		http.Error(w, "pack not found", http.StatusNotFound)
 		return
 	}
 	if err != nil {

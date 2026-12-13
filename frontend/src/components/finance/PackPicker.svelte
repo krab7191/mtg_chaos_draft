@@ -4,6 +4,9 @@
     setName: string;
     productType: string;
     mtgstocksId?: number | null;
+    /** "en", "ja", … */
+    language?: string;
+    marketPrice?: number | null;
   }
 
   /** A product from the MTGStocks search, not in the collection yet. */
@@ -23,6 +26,7 @@
 
 <script lang="ts">
   import { getJSON } from '../../lib/api';
+  import { languageLabel } from '../../lib/deals';
 
   // Type to find a pack: the collection first, then (optionally) MTGStocks for
   // packs that aren't in the collection yet.
@@ -44,7 +48,10 @@
   let timer: ReturnType<typeof setTimeout> | null = null;
   let seq = 0;
 
-  const nameOf = (p: { setName: string; productType: string }) => `${p.setName} — ${p.productType}`;
+  const nameOf = (p: { setName: string; productType: string; language?: string }) => {
+    const lang = languageLabel(p.language);
+    return `${p.setName} — ${p.productType}${lang ? ` (${lang})` : ''}`;
+  };
 
   const words = $derived(query.toLowerCase().split(/\s+/).filter(Boolean));
   const matches = $derived(

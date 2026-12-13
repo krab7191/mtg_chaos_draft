@@ -20,7 +20,7 @@ function mount(over: Partial<Disposal> = {}) {
   const c = r.container;
   return {
     ...r, onsaved, oncancel,
-    qty: field(c, 'Qty'), price: c.querySelector('.price__input') as HTMLInputElement, fees: field(c, 'Fees'),
+    qty: field(c, 'Qty'), price: c.querySelector('.price__input') as HTMLInputElement, fees: field(c, 'Marketplace fee'), shipping: field(c, 'Shipping'),
     date: field(c, 'Date'), save: c.querySelector('.btn-save') as HTMLButtonElement, form: c.querySelector('form')!,
   };
 }
@@ -32,10 +32,11 @@ describe('SaleEdit', () => {
     expect(m.date.max).toBe(localToday());
     expect(m.save.disabled).toBe(false);
     expect(mount({ fees: 1.5 }).fees.value).toBe('1.5');
+    expect(mount({ shipping: 1.1 }).shipping.value).toBe('1.1');
   });
 
   it('needs a pack, a price of $0 or more, fees of $0 or more and a date', async () => {
-    for (const [input, bad, good] of [['qty', '0', '1'], ['price', '-1', '0'], ['price', '', '0'], ['fees', '-0.5', '0'], ['date', '', '2026-10-01']] as const) {
+    for (const [input, bad, good] of [['qty', '0', '1'], ['price', '-1', '0'], ['price', '', '0'], ['fees', '-0.5', '0'], ['shipping', '-1', '0'], ['date', '', '2026-10-01']] as const) {
       const m = mount();
       await type(m[input], bad);
       expect(m.save.disabled, `${input} ${bad}`).toBe(true);
@@ -49,10 +50,11 @@ describe('SaleEdit', () => {
     const { fn, answer } = pendingFetch();
     const m = mount();
     await type(m.fees, '2');
+    await type(m.shipping, '1.25');
     expect(await submit(m.form)).toBe(true);
     expect(fn.mock.calls[0][0]).toBe('/api/sales/9');
     expect(fn.mock.calls[0][1]?.method).toBe('PUT');
-    expect(sentBody(fn)).toEqual({ quantity: 3, saleTotal: 15, fees: 2, soldOn: '2026-11-01' });
+    expect(sentBody(fn)).toEqual({ quantity: 3, saleTotal: 15, fees: 2, shipping: 1.25, soldOn: '2026-11-01' });
     expect([m.save.textContent, m.save.disabled]).toEqual(['Saving…', true]);
     await submit(m.form);
     expect(fn).toHaveBeenCalledTimes(1);
@@ -67,7 +69,7 @@ describe('SaleEdit', () => {
     await act(() => fireEvent.click(button(m.container, 'Each')));
     await type(m.price, '5.5');
     await submit(m.form);
-    expect(sentBody(fn)).toEqual({ quantity: 3, salePrice: 5.5, fees: 0, soldOn: '2026-11-01' });
+    expect(sentBody(fn)).toEqual({ quantity: 3, salePrice: 5.5, fees: 0, shipping: 0, soldOn: '2026-11-01' });
   });
 
   it('says why saving failed, and hands back nothing then or for an empty reply', async () => {

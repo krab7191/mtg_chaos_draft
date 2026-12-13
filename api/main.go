@@ -306,6 +306,7 @@ func newRouter(pool *pgxpool.Pool, oauthConfig *oauth2.Config, adminEmail string
 			r.Post("/api/collection", collectionHandler.Add)
 			r.Put("/api/collection/{id}", collectionHandler.Update)
 			r.Post("/api/collection/{id}/link-price", collectionHandler.LinkPrice)
+			r.Post("/api/collection/{id}/language", collectionHandler.SetLanguage)
 			r.Delete("/api/collection/{id}", collectionHandler.Delete)
 			r.Post("/api/purchases", purchaseHandler.Create)
 			r.Put("/api/purchases/{id}", purchaseHandler.Update)

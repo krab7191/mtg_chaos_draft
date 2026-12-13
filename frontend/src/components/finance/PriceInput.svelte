@@ -3,11 +3,14 @@
 
   // A price that can be typed as the total paid (a whole display at once) or
   // per pack; shows the other figure underneath so it's easy to check.
-  let { value = $bindable(null), mode = $bindable('total'), quantity, label = 'Paid' }: {
+  let { value = $bindable(null), mode = $bindable('total'), quantity, label = 'Paid', required = true, placeholder }: {
     value?: number | null;
     mode?: PriceMode;
     quantity: number;
     label?: string;
+    required?: boolean;
+    /** Shown when empty instead of "$ total" / "$ per pack". */
+    placeholder?: string;
   } = $props();
 
   const other = $derived.by(() => {
@@ -33,10 +36,10 @@
     min="0"
     step="0.01"
     inputmode="decimal"
-    placeholder={mode === 'total' ? '$ total' : '$ per pack'}
+    placeholder={placeholder ?? (mode === 'total' ? '$ total' : '$ per pack')}
     aria-label={mode === 'total' ? `${label}, total` : `${label}, per pack`}
     bind:value
-    required
+    {required}
   />
   <span class="price__other">{other}</span>
 </div>

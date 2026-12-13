@@ -1,11 +1,12 @@
 <script lang="ts">
   import CollectionRow from './CollectionRow.svelte';
 
-  let { setName, packs, onQtyChange, onDelete }: {
+  let { setName, packs, onQtyChange, onDelete, onLanguage }: {
     setName: string;
     packs: any[];
     onQtyChange: (id: number, delta: number) => void;
     onDelete: (id: number, label: string) => void;
+    onLanguage?: (id: number, language: string, quantity: number | null) => Promise<boolean>;
   } = $props();
 </script>
 
@@ -17,7 +18,7 @@
     {/if}
   </div>
   {#each packs as pack (pack.id)}
-    <CollectionRow {pack} {onQtyChange} {onDelete} />
+    <CollectionRow {pack} {onQtyChange} {onDelete} {onLanguage} />
   {/each}
 </div>
 

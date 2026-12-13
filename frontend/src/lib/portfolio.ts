@@ -1,4 +1,4 @@
-import { packCost, returnPct, type Purchase } from './purchases';
+import { packCost, returnPct, isGift, type Purchase } from './purchases';
 
 /** Packs that left the collection: opened in an approved draft, or sold. */
 export interface Disposal {
@@ -6,6 +6,8 @@ export interface Disposal {
   packId: number;
   setName: string;
   productType: string;
+  /** The pack's language: "en", "ja", … */
+  language?: string;
   kind: 'draft' | 'sale';
   draftId: number | null;
   quantity: number;
@@ -13,10 +15,17 @@ export interface Disposal {
   proceeds: number;
   /** Drafts: what the packs were worth at market. */
   marketValue: number | null;
-  /** Selling fees & shipping paid out of the proceeds. */
+  /** Sales: the marketplace's fee (older sales: fees & shipping together). */
   fees: number;
+  /** Sales: what shipping the packs cost the seller. */
+  shipping?: number;
   /** YYYY-MM-DD */
   disposedOn: string;
+}
+
+/** What a sale or draft brought in after the marketplace's fee and shipping. */
+export function netProceeds(d: Pick<Disposal, 'proceeds' | 'fees' | 'shipping'>): number {
+  return d.proceeds - (d.fees ?? 0) - (d.shipping ?? 0);
 }
 
 /** What a draft or sale made, against the average cost of the packs it used. */
@@ -38,6 +47,7 @@ export interface StockPack {
   productType: string;
   quantity: number;
   marketPrice: number | null;
+  language?: string;
 }
 
 /**
@@ -48,8 +58,11 @@ export interface Position {
   packId: number;
   setName: string;
   productType: string;
+  language?: string;
   /** Packs logged as bought. */
   bought: number;
+  /** Packs logged as gifts (valued at market when received). */
+  gifted: number;
   /** Packs gone through recorded drafts and sales. */
   disposed: number;
   /** Packs in stock now. */
@@ -60,7 +73,10 @@ export interface Position {
   uncosted: number;
   /** Logged packs no longer in stock and not sold or drafted: opened, used in a free draft, or given away. */
   opened: number;
+  /** What the opened packs cost in money: their share of gift value is in openedGiftValue instead. */
   openedCost: number;
+  /** Market value (when received) of the gifts among the opened packs: cost nothing, so no loss. */
+  openedGiftValue: number;
   /** Cost of the costed packs in stock. */
   cost: number;
   avgCost: number;
@@ -78,10 +94,13 @@ export interface Position {
 export interface Portfolio {
   positions: Position[];
   results: Map<number, DisposalResult>;
-  /** Everything spent on logged purchases, tax & shipping included. */
+  /** Everything spent on logged purchases, tax & shipping included (gifts aren't spending). */
   invested: number;
   purchaseFees: number;
   boughtPacks: number;
+  giftedPacks: number;
+  /** What the gifts were worth at market when received. */
+  giftValue: number;
   stockPacks: number;
   /** Packs gone through recorded drafts and sales. */
   disposedPacks: number;
@@ -101,6 +120,7 @@ export interface Portfolio {
   unknownPacks: number;
   openedPacks: number;
   openedCost: number;
+  openedGiftValue: number;
 }
 
 type Event =
@@ -139,20 +159,23 @@ export function portfolio(purchases: Purchase[], disposals: Disposal[], stock: S
 
     const sp = stockById.get(packId);
     const named = sp ?? (list[0].kind === 'buy' ? list[0].p : list[0].d);
-    let held = 0, cost = 0, lastPrice: number | null = null;
+    // giftCost: the part of cost that is gifts' value, shrinking with it as packs leave.
+    let held = 0, cost = 0, giftCost = 0, lastPrice: number | null = null;
     const pos: Position = {
-      packId, setName: named.setName, productType: named.productType,
-      bought: 0, disposed: 0, stock: sp?.quantity ?? 0, costed: 0, uncosted: 0, opened: 0, openedCost: 0,
+      packId, setName: named.setName, productType: named.productType, language: named.language,
+      bought: 0, gifted: 0, disposed: 0, stock: sp?.quantity ?? 0, costed: 0, uncosted: 0, opened: 0, openedCost: 0, openedGiftValue: 0,
       cost: 0, avgCost: 0, currentPrice: null, value: null, unrealized: null, unrealizedPct: null,
       realized: 0, purchaseFees: 0,
     };
 
     for (const e of list) {
       if (e.kind === 'buy') {
-        pos.bought += e.p.quantity;
+        if (isGift(e.p)) pos.gifted += e.p.quantity;
+        else pos.bought += e.p.quantity;
         pos.purchaseFees += e.p.fees ?? 0;
         held += e.p.quantity;
         cost += packCost(e.p);
+        if (isGift(e.p)) giftCost += packCost(e.p);
         lastPrice = e.p.currentPrice;
         continue;
       }
@@ -160,12 +183,13 @@ export function portfolio(purchases: Purchase[], disposals: Disposal[], stock: S
       pos.disposed += d.quantity;
       const basisPacks = Math.min(d.quantity, held);
       const out = basisPacks > 0 ? (cost * basisPacks) / held : 0;
+      if (basisPacks > 0) giftCost -= (giftCost * basisPacks) / held;
       held -= basisPacks;
       // No rounding dust on a closed position. (Stryker: equivalent, the dust is
       // also cleared below once nothing costed is left.)
       // Stryker disable next-line ConditionalExpression,EqualityOperator
       cost = held > 0 ? cost - out : 0;
-      const net = d.proceeds - (d.fees ?? 0);
+      const net = netProceeds(d);
       const gain = basisPacks > 0 ? (net * basisPacks) / d.quantity - out : null;
       pos.realized += gain ?? 0;
       results.set(d.id, { basisPacks, unknownPacks: d.quantity - basisPacks, cost: out, gain });
@@ -175,8 +199,12 @@ export function portfolio(purchases: Purchase[], disposals: Disposal[], stock: S
     pos.costed = Math.min(pos.stock, held);
     pos.uncosted = pos.stock - pos.costed;
     pos.opened = held - pos.costed;
-    pos.openedCost = held > 0 ? (cost * pos.opened) / held : 0;
-    pos.cost = cost - pos.openedCost;
+    // Opening packs is neither a gain nor a loss: they leave at their cost.
+    // Gifts' share of that cost is value received, not money spent.
+    const openedTotal = held > 0 ? (cost * pos.opened) / held : 0;
+    pos.openedGiftValue = held > 0 ? (giftCost * pos.opened) / held : 0;
+    pos.openedCost = openedTotal - pos.openedGiftValue;
+    pos.cost = cost - openedTotal;
     if (pos.costed === 0) pos.cost = 0;
     pos.avgCost = pos.costed > 0 ? pos.cost / pos.costed : 0;
 
@@ -195,11 +223,12 @@ export function portfolio(purchases: Purchase[], disposals: Disposal[], stock: S
   positions.sort((a, b) => (b.value ?? 0) - (a.value ?? 0) || b.cost - a.cost || b.realized - a.realized);
 
   const t = {
-    boughtPacks: 0, stockPacks: 0, disposedPacks: 0, uncostedPacks: 0, cost: 0, value: 0, pricedCost: 0,
-    costedValue: 0, realized: 0, openedPacks: 0, openedCost: 0,
+    boughtPacks: 0, giftedPacks: 0, stockPacks: 0, disposedPacks: 0, uncostedPacks: 0, cost: 0, value: 0, pricedCost: 0,
+    costedValue: 0, realized: 0, openedPacks: 0, openedCost: 0, openedGiftValue: 0,
   };
   for (const p of positions) {
     t.boughtPacks += p.bought;
+    t.giftedPacks += p.gifted;
     t.stockPacks += p.stock;
     t.disposedPacks += p.disposed;
     t.uncostedPacks += p.uncosted;
@@ -207,6 +236,7 @@ export function portfolio(purchases: Purchase[], disposals: Disposal[], stock: S
     t.realized += p.realized;
     t.openedPacks += p.opened;
     t.openedCost += p.openedCost;
+    t.openedGiftValue += p.openedGiftValue;
     t.value += p.value ?? 0;
     if (p.unrealized != null) {
       t.pricedCost += p.cost;
@@ -219,9 +249,11 @@ export function portfolio(purchases: Purchase[], disposals: Disposal[], stock: S
   return {
     positions,
     results,
-    invested: purchases.reduce((s, p) => s + p.totalPrice, 0),
+    invested: purchases.reduce((s, p) => s + (isGift(p) ? 0 : p.totalPrice), 0),
     purchaseFees: purchases.reduce((s, p) => s + (p.fees ?? 0), 0),
     boughtPacks: t.boughtPacks,
+    giftedPacks: t.giftedPacks,
+    giftValue: purchases.reduce((s, p) => s + (isGift(p) ? p.totalPrice : 0), 0),
     stockPacks: t.stockPacks,
     disposedPacks: t.disposedPacks,
     uncostedPacks: t.uncostedPacks,
@@ -231,10 +263,11 @@ export function portfolio(purchases: Purchase[], disposals: Disposal[], stock: S
     unrealized: t.costedValue - t.pricedCost,
     unrealizedPct: returnPct(t.costedValue, t.pricedCost),
     realized: t.realized,
-    proceeds: disposals.reduce((s, d) => s + d.proceeds - (d.fees ?? 0), 0),
+    proceeds: disposals.reduce((s, d) => s + netProceeds(d), 0),
     unknownPacks,
     openedPacks: t.openedPacks,
     openedCost: t.openedCost,
+    openedGiftValue: t.openedGiftValue,
   };
 }
 

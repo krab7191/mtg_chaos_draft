@@ -1,5 +1,7 @@
 ---
 // Client-side search component — talks to /api/search (MTGStocks-backed)
+import { LANGUAGES } from '../lib/deals';
+const languages = Object.entries(LANGUAGES).filter(([code]) => code !== 'other' && code !== 'en');
 ---
 
 <div class="search" id="pack-search">
@@ -15,7 +17,18 @@
         <option value="each">per pack</option>
       </select>
     </label>
-    <span class="search__hint">Optional: type what you paid next to + Add (tax & shipping can be added on Finance).</span>
+    <label class="search__date">
+      Language
+      <select id="pack-language" title="Foreign packs are separate from English ones, and priced only from their own language's product">
+        <option value="">As listed</option>
+        {languages.map(([code, name]) => <option value={code}>{name}</option>)}
+      </select>
+    </label>
+    <label class="search__date">
+      <input type="checkbox" id="pack-gift" />
+      Gift
+    </label>
+    <span class="search__hint">Optional: type what you paid next to + Add (tax & shipping can be added on Finance). A gift is valued at today's market unless you type its value.</span>
   </div>
   <input
     type="text"
@@ -209,6 +222,8 @@
   dateInput.value = today;
   dateInput.max = today;
   const paidMode = document.getElementById('paid-mode') as HTMLSelectElement;
+  const languageSelect = document.getElementById('pack-language') as HTMLSelectElement;
+  const giftBox = document.getElementById('pack-gift') as HTMLInputElement;
 
   const input = document.getElementById('search-input') as HTMLInputElement;
   const results = document.getElementById('search-results') as HTMLDivElement;
@@ -338,6 +353,7 @@
         const paid = paidRaw !== '' && Number.isFinite(parseFloat(paidRaw)) ? parseFloat(paidRaw) : null;
         const paidField = paidMode.value === 'each' ? 'paidPrice' : 'paidTotal';
         const purchasedOn = dateInput.value || today;
+        const gift = giftBox.checked;
 
         const added = await send('/api/collection', 'POST', {
             mtgstocksId: parseInt(btn.dataset.id!),
@@ -348,6 +364,8 @@
             quantity,
             weight: 1.0,
             marketPrice,
+            ...(languageSelect.value ? { language: languageSelect.value } : {}),
+            ...(gift ? { gift: true, purchasedOn } : {}),
             ...(paid != null ? { [paidField]: paid, purchasedOn } : {}),
         }, `Couldn't add ${btn.dataset.setName} ${btn.dataset.productType}`);
 

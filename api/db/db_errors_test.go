@@ -30,15 +30,21 @@ func TestDB_DatabaseDown(t *testing.T) {
 		"SaveCatalog": func() error {
 			return db.SaveCatalog(ctx, pool, db.SavedCatalog{Body: []byte("[]"), FetchedAt: time.Now(), Source: "live"})
 		},
-		"LoadCatalog":       func() error { return errOnly(db.LoadCatalog(ctx, pool)) },
-		"ListCollection":    func() error { return errOnly(db.ListCollection(ctx, pool)) },
-		"AddPack":           func() error { return errOnly(db.AddPack(ctx, pool, 1, "P", "S", "", "Play Booster", 1, 1, &price, 14)) },
-		"UpdatePack":        func() error { return errOnly(db.UpdatePack(ctx, pool, 1, &qty, nil, nil, nil, nil, nil)) },
-		"DeletePack":        func() error { return db.DeletePack(ctx, pool, 1) },
-		"BulkUpdatePrices":  func() error { return db.BulkUpdatePrices(ctx, pool, map[int]float64{1: 1}) },
-		"GetPacksByIDs":     func() error { return errOnly(db.GetPacksByIDs(ctx, pool, []int{1})) },
-		"RecordSale":        func() error { return errOnly(db.RecordSale(ctx, pool, 1, 1, 1, 0, "2026-01-01")) },
-		"UpdateSale":        func() error { return errOnly(db.UpdateSale(ctx, pool, 1, 1, 1, 0, "2026-01-01")) },
+		"LoadCatalog":      func() error { return errOnly(db.LoadCatalog(ctx, pool)) },
+		"ListCollection":   func() error { return errOnly(db.ListCollection(ctx, pool)) },
+		"AddPack":          func() error { return errOnly(db.AddPack(ctx, pool, 1, "P", "S", "", "Play Booster", 1, 1, &price, 14)) },
+		"UpdatePack":       func() error { return errOnly(db.UpdatePack(ctx, pool, 1, &qty, nil, nil, nil, nil, nil)) },
+		"DeletePack":       func() error { return db.DeletePack(ctx, pool, 1) },
+		"SetPackPrices":    func() error { return db.SetPackPrices(ctx, pool, map[int]*float64{1: &price}) },
+		"MovePackLanguage": func() error { return errOnly(db.MovePackLanguage(ctx, pool, 1, "ja", 1, nil)) },
+		"PurchaseKind":     func() error { _, err := db.PurchaseKind(ctx, pool, 1); return err },
+		"GetPacksByIDs":    func() error { return errOnly(db.GetPacksByIDs(ctx, pool, []int{1})) },
+		"RecordSale": func() error {
+			return errOnly(db.RecordSale(ctx, pool, 1, db.Sale{Quantity: 1, Proceeds: 1, Fees: 0, SoldOn: "2026-01-01"}))
+		},
+		"UpdateSale": func() error {
+			return errOnly(db.UpdateSale(ctx, pool, 1, db.Sale{Quantity: 1, Proceeds: 1, Fees: 0, SoldOn: "2026-01-01"}))
+		},
 		"DeleteSale":        func() error { return db.DeleteSale(ctx, pool, 1) },
 		"SetDraftCollected": func() error { return errOnly(db.SetDraftCollected(ctx, pool, 1, 10)) },
 		"ListDisposals":     func() error { return errOnly(db.ListDisposals(ctx, pool)) },
@@ -46,13 +52,19 @@ func TestDB_DatabaseDown(t *testing.T) {
 		"CreateDraft":       func() error { return errOnly(db.CreateDraft(ctx, pool, 2, []db.DraftPick{{SetName: "S"}})) },
 		"ListDrafts":        func() error { return errOnly(db.ListDrafts(ctx, pool)) },
 		"ApproveDraft":      func() error { return db.ApproveDraft(ctx, pool, 1, 1) },
-		"AddPurchase":       func() error { return errOnly(db.AddPurchase(ctx, pool, 1, 1, 1, 0, "2026-01-01")) },
-		"AddPackWithPurchase": func() error {
-			return errOnly3(db.AddPackWithPurchase(ctx, pool, 1, "P", "S", "", "Play Booster", 1, 1, 1, &price, 14, 1, 0, "2026-01-01"))
+		"AddPurchase": func() error {
+			return errOnly(db.AddPurchase(ctx, pool, 1, db.NewPurchase{Quantity: 1, TotalPrice: 1, Fees: 0, PurchasedOn: "2026-01-01"}))
 		},
-		"LogPurchase":           func() error { return errOnly(db.LogPurchase(ctx, pool, 1, 1, 1, 0, "2026-01-01", true)) },
-		"ListPurchases":         func() error { return errOnly(db.ListPurchases(ctx, pool)) },
-		"UpdatePurchase":        func() error { return errOnly(db.UpdatePurchase(ctx, pool, 1, 1, 1, 0, "2026-01-01")) },
+		"AddPackWithPurchase": func() error {
+			return errOnly3(db.AddPackWithPurchase(ctx, pool, db.NewPack{MTGStocksID: 1, Name: "P", SetName: "S", SetCode: "", ProductType: "Play Booster", Quantity: 1, Weight: 1, MarketPrice: &price, CardsPerPack: 14}, db.NewPurchase{Quantity: 1, TotalPrice: 1, Fees: 0, PurchasedOn: "2026-01-01"}))
+		},
+		"LogPurchase": func() error {
+			return errOnly(db.LogPurchase(ctx, pool, 1, db.NewPurchase{Quantity: 1, TotalPrice: 1, Fees: 0, PurchasedOn: "2026-01-01"}, true))
+		},
+		"ListPurchases": func() error { return errOnly(db.ListPurchases(ctx, pool)) },
+		"UpdatePurchase": func() error {
+			return errOnly(db.UpdatePurchase(ctx, pool, 1, 0, db.NewPurchase{Quantity: 1, TotalPrice: 1, Fees: 0, PurchasedOn: "2026-01-01"}))
+		},
 		"DeletePurchase":        func() error { return db.DeletePurchase(ctx, pool, 1) },
 		"CreateSession":         func() error { return db.CreateSession(ctx, pool, "s", 1, time.Now()) },
 		"GetSession":            func() error { return errOnly(db.GetSession(ctx, pool, "s")) },

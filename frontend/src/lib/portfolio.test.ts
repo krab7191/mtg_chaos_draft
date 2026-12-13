@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  portfolio, activity, sortHoldings, nextHoldingSort, parseHoldingSort, money, signed, tone, packsLabel,
+  portfolio, activity, netProceeds, sortHoldings, nextHoldingSort, parseHoldingSort, money, signed, tone, packsLabel,
   type Disposal, type StockPack, type Position,
 } from './portfolio';
 import type { Purchase } from './purchases';
@@ -171,8 +171,8 @@ describe('activity', () => {
 
 describe('sorting holdings', () => {
   const pos = (packId: number, over: Partial<Position>): Position => ({
-    packId, setName: `Set ${packId}`, productType: 'Play Booster', bought: 1, disposed: 0, stock: 1, costed: 1,
-    uncosted: 0, opened: 0, openedCost: 0, cost: 1, avgCost: 1, currentPrice: 1, value: 1,
+    packId, setName: `Set ${packId}`, productType: 'Play Booster', bought: 1, gifted: 0, disposed: 0, stock: 1, costed: 1,
+    uncosted: 0, opened: 0, openedCost: 0, openedGiftValue: 0, cost: 1, avgCost: 1, currentPrice: 1, value: 1,
     unrealized: 0, unrealizedPct: 0, realized: 0, purchaseFees: 0, ...over,
   });
   const a = pos(1, { avgCost: 3, unrealized: 50, unrealizedPct: 0.1, disposed: 1, realized: -2 });
@@ -307,5 +307,68 @@ describe('finance formatting', () => {
   it('reads anything within half a cent of zero as even', () => {
     expect([0.0051, 0.005, 0, -0.005, -0.0051, null, undefined].map(tone))
       .toEqual(['good', 'fair', 'fair', 'fair', 'bad', 'none', 'none']);
+  });
+});
+
+describe('gifts', () => {
+  const gift = (over: Partial<Purchase> = {}) => buy({ kind: 'gift', quantity: 3, totalPrice: 15, unitPrice: 5, ...over });
+
+  it('values gifts at market when received: their cost, not money spent', () => {
+    const pf = portfolio([buy(), gift({ id: 2 })], [], [stock(13)]);
+    const [pos] = pf.positions;
+    expect(pos).toMatchObject({ bought: 10, gifted: 3, costed: 13, cost: 55 });
+    expect(pf.invested).toBe(40);
+    expect(pf.boughtPacks).toBe(10);
+    expect(pf.giftedPacks).toBe(3);
+    expect(pf.giftValue).toBe(15);
+  });
+
+  it('opening a gift is net zero: no loss, no money spent', () => {
+    // 3 gifted packs worth $15 at market, all opened (none left in stock).
+    const pf = portfolio([gift()], [], [stock(0)]);
+    const [pos] = pf.positions;
+    expect(pos.opened).toBe(3);
+    expect(pos.openedCost).toBeCloseTo(0, 10);
+    expect(pos.openedGiftValue).toBeCloseTo(15, 10);
+    expect(pos.realized).toBe(0);
+    expect(pos.unrealized).toBeNull();
+    expect(pf.realized).toBe(0);
+    expect(pf.unrealized).toBe(0);
+    expect(pf.openedCost).toBeCloseTo(0, 10);
+    expect(pf.openedGiftValue).toBeCloseTo(15, 10);
+  });
+
+  it('splits opened packs between money spent and gifts by their share of the cost', () => {
+    // $40 bought + $15 gifted; 2 sold first (taking their share of each), then 6 of 11 opened.
+    const pf = portfolio(
+      [buy(), gift({ id: 2 })],
+      [out({ kind: 'sale', draftId: null, quantity: 2, proceeds: 10, disposedOn: '2026-11-01' })],
+      [stock(5)],
+    );
+    const [pos] = pf.positions;
+    expect(pos.opened).toBe(6);
+    // 55 * 11/13 left after the sale; 6/11 of it opened = 55 * 6/13.
+    expect(pos.openedCost + pos.openedGiftValue).toBeCloseTo(55 * 6 / 13, 8);
+    expect(pos.openedGiftValue).toBeCloseTo(15 * 6 / 13, 8);
+    expect(pos.realized).toBeCloseTo(10 - 55 * 2 / 13, 8);
+  });
+});
+
+describe('sale net', () => {
+  it('takes the fee and shipping off what the buyer paid', () => {
+    expect(netProceeds({ proceeds: 30, fees: 3.98, shipping: 1.25 })).toBeCloseTo(24.77, 10);
+    expect(netProceeds({ proceeds: 30, fees: 3 })).toBe(27); // older sales: no shipping
+  });
+
+  it('realizes the net against the average cost', () => {
+    // 10 packs at $4; 2 sold for $30, $3.98 TCG fee, $1.25 shipping.
+    const pf = portfolio(
+      [buy()],
+      [out({ id: 5, kind: 'sale', draftId: null, quantity: 2, proceeds: 30, fees: 3.98, shipping: 1.25 })],
+      [stock(8)],
+    );
+    expect(pf.results.get(5)?.gain).toBeCloseTo(24.77 - 8, 10);
+    expect(pf.realized).toBeCloseTo(16.77, 10);
+    expect(pf.proceeds).toBeCloseTo(24.77, 10);
   });
 });

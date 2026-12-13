@@ -15,12 +15,14 @@ type Disposal struct {
 	PackID      int       `json:"packId"`
 	SetName     string    `json:"setName"`
 	ProductType string    `json:"productType"`
+	Language    string    `json:"language"`
 	Kind        string    `json:"kind"` // "draft" or "sale"
 	DraftID     *int      `json:"draftId"`
 	Quantity    int       `json:"quantity"`
 	Proceeds    float64   `json:"proceeds"`    // money in for all packs, before fees
 	MarketValue *float64  `json:"marketValue"` // drafts: what the packs were worth at market
-	Fees        float64   `json:"fees"`        // selling fees & shipping paid out of proceeds
+	Fees        float64   `json:"fees"`        // sales: the marketplace's fee (older sales: fees & shipping together)
+	Shipping    float64   `json:"shipping"`    // sales: what shipping the packs cost the seller
 	DisposedOn  string    `json:"disposedOn"`
 	CreatedAt   time.Time `json:"createdAt"`
 }
@@ -35,13 +37,13 @@ var (
 )
 
 const disposalSelect = `
-	SELECT pd.id, pd.pack_id, cp.set_name, cp.product_type, pd.kind, pd.draft_id,
-	       pd.quantity, pd.proceeds, pd.market_value, pd.fees, to_char(pd.disposed_on, 'YYYY-MM-DD'), pd.created_at`
+	SELECT pd.id, pd.pack_id, cp.set_name, cp.product_type, cp.language, pd.kind, pd.draft_id,
+	       pd.quantity, pd.proceeds, pd.market_value, pd.fees, pd.shipping, to_char(pd.disposed_on, 'YYYY-MM-DD'), pd.created_at`
 
 func scanDisposal(row interface{ Scan(...any) error }) (*Disposal, error) {
 	d := &Disposal{}
-	err := row.Scan(&d.ID, &d.PackID, &d.SetName, &d.ProductType, &d.Kind, &d.DraftID,
-		&d.Quantity, &d.Proceeds, &d.MarketValue, &d.Fees, &d.DisposedOn, &d.CreatedAt)
+	err := row.Scan(&d.ID, &d.PackID, &d.SetName, &d.ProductType, &d.Language, &d.Kind, &d.DraftID,
+		&d.Quantity, &d.Proceeds, &d.MarketValue, &d.Fees, &d.Shipping, &d.DisposedOn, &d.CreatedAt)
 	return d, err
 }
 
@@ -95,23 +97,34 @@ func getDisposal(ctx context.Context, q Querier, id int) (*Disposal, error) {
 		WHERE pd.id = $1`, id))
 }
 
+// Sale is a sale to record: Proceeds is what the buyer paid for all Quantity
+// packs (shipping they paid included), Fees the marketplace's cut, Shipping
+// what sending them cost the seller. The net is Proceeds - Fees - Shipping.
+// An empty SoldOn means today.
+type Sale struct {
+	Quantity int
+	Proceeds float64
+	Fees     float64
+	Shipping float64
+	SoldOn   string
+}
+
 // RecordSale takes sold packs out of stock and logs what they sold for.
-// An empty soldOn means today.
-func RecordSale(ctx context.Context, pool *pgxpool.Pool, packID, quantity int, proceeds, fees float64, soldOn string) (*Disposal, error) {
+func RecordSale(ctx context.Context, pool *pgxpool.Pool, packID int, s Sale) (*Disposal, error) {
 	tx, err := pool.Begin(ctx)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	if err := takeStock(ctx, tx, packID, quantity); err != nil {
+	if err := takeStock(ctx, tx, packID, s.Quantity); err != nil {
 		return nil, err
 	}
 	var id int
 	if err := tx.QueryRow(ctx, `
-		INSERT INTO pack_disposals (pack_id, kind, quantity, proceeds, fees, disposed_on)
-		VALUES ($1, 'sale', $2, $3, $4, COALESCE(NULLIF($5, '')::date, CURRENT_DATE))
-		RETURNING id`, packID, quantity, proceeds, fees, soldOn).Scan(&id); err != nil {
+		INSERT INTO pack_disposals (pack_id, kind, quantity, proceeds, fees, shipping, disposed_on)
+		VALUES ($1, 'sale', $2, $3, $4, $5, COALESCE(NULLIF($6, '')::date, CURRENT_DATE))
+		RETURNING id`, packID, s.Quantity, s.Proceeds, s.Fees, s.Shipping, s.SoldOn).Scan(&id); err != nil {
 		return nil, err
 	}
 	d, err := getDisposal(ctx, tx, id)
@@ -123,7 +136,7 @@ func RecordSale(ctx context.Context, pool *pgxpool.Pool, packID, quantity int, p
 
 // UpdateSale corrects a sale. A change in quantity moves the difference in or
 // out of stock.
-func UpdateSale(ctx context.Context, pool *pgxpool.Pool, id, quantity int, proceeds, fees float64, soldOn string) (*Disposal, error) {
+func UpdateSale(ctx context.Context, pool *pgxpool.Pool, id int, s Sale) (*Disposal, error) {
 	tx, err := pool.Begin(ctx)
 	if err != nil {
 		return nil, err
@@ -140,7 +153,7 @@ func UpdateSale(ctx context.Context, pool *pgxpool.Pool, id, quantity int, proce
 	if err != nil {
 		return nil, err
 	}
-	switch delta := quantity - oldQty; {
+	switch delta := s.Quantity - oldQty; {
 	case delta > 0:
 		if err := takeStock(ctx, tx, packID, delta); err != nil {
 			return nil, err
@@ -151,8 +164,8 @@ func UpdateSale(ctx context.Context, pool *pgxpool.Pool, id, quantity int, proce
 		}
 	}
 	if _, err := tx.Exec(ctx, `
-		UPDATE pack_disposals SET quantity = $2, proceeds = $3, fees = $4, disposed_on = $5::date
-		WHERE id = $1`, id, quantity, proceeds, fees, soldOn); err != nil {
+		UPDATE pack_disposals SET quantity = $2, proceeds = $3, fees = $4, shipping = $5, disposed_on = $6::date
+		WHERE id = $1`, id, s.Quantity, s.Proceeds, s.Fees, s.Shipping, s.SoldOn); err != nil {
 		return nil, err
 	}
 	d, err := getDisposal(ctx, tx, id)

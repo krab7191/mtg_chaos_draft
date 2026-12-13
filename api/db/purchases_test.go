@@ -15,7 +15,7 @@ func TestAddPackWithPurchase_RecordsPurchase(t *testing.T) {
 	testhelper.Truncate(t, pool, "collection_packs")
 	ctx := context.Background()
 
-	pack, p, err := db.AddPackWithPurchase(ctx, pool, 61001, "MH3", "Modern Horizons 3", "MH3", "Play Booster", 6, 6, 1.0, fptr(7.5), 14, 31.5, 0, "2026-10-01")
+	pack, p, err := db.AddPackWithPurchase(ctx, pool, db.NewPack{MTGStocksID: 61001, Name: "MH3", SetName: "Modern Horizons 3", SetCode: "MH3", ProductType: "Play Booster", Quantity: 6, Weight: 1.0, MarketPrice: fptr(7.5), CardsPerPack: 14}, db.NewPurchase{Quantity: 6, TotalPrice: 31.5, Fees: 0, PurchasedOn: "2026-10-01"})
 	if err != nil {
 		t.Fatalf("AddPackWithPurchase: %v", err)
 	}
@@ -30,7 +30,7 @@ func TestAddPackWithPurchase_RecordsPurchase(t *testing.T) {
 	}
 
 	// Buying more of the same pack merges stock and adds a second purchase.
-	pack, _, err = db.AddPackWithPurchase(ctx, pool, 61001, "MH3", "Modern Horizons 3", "MH3", "Play Booster", 2, 2, 1.0, nil, 14, 6, 0, "")
+	pack, _, err = db.AddPackWithPurchase(ctx, pool, db.NewPack{MTGStocksID: 61001, Name: "MH3", SetName: "Modern Horizons 3", SetCode: "MH3", ProductType: "Play Booster", Quantity: 2, Weight: 1.0, MarketPrice: nil, CardsPerPack: 14}, db.NewPurchase{Quantity: 2, TotalPrice: 6, Fees: 0, PurchasedOn: ""})
 	if err != nil {
 		t.Fatalf("second AddPackWithPurchase: %v", err)
 	}
@@ -59,7 +59,7 @@ func TestAddPackWithPurchase_RollsBackOnBadPurchase(t *testing.T) {
 	ctx := context.Background()
 
 	// Negative prices violate the table's CHECK, so the pack must not be added either.
-	if _, _, err := db.AddPackWithPurchase(ctx, pool, 61002, "X", "X", "", "Booster", 1, 1, 1.0, nil, 15, -1, 0, ""); err == nil {
+	if _, _, err := db.AddPackWithPurchase(ctx, pool, db.NewPack{MTGStocksID: 61002, Name: "X", SetName: "X", SetCode: "", ProductType: "Booster", Quantity: 1, Weight: 1.0, MarketPrice: nil, CardsPerPack: 15}, db.NewPurchase{Quantity: 1, TotalPrice: -1, Fees: 0, PurchasedOn: ""}); err == nil {
 		t.Fatal("want error for negative price")
 	}
 	packs, _ := db.ListCollection(ctx, pool)
@@ -77,10 +77,10 @@ func TestLogPurchase(t *testing.T) {
 		t.Fatalf("AddPack: %v", err)
 	}
 
-	if _, err := db.LogPurchase(ctx, pool, pack.ID, 3, 4, 0, "2026-09-01", false); err != nil {
+	if _, err := db.LogPurchase(ctx, pool, pack.ID, db.NewPurchase{Quantity: 3, TotalPrice: 4, Fees: 0, PurchasedOn: "2026-09-01"}, false); err != nil {
 		t.Fatalf("LogPurchase (backfill): %v", err)
 	}
-	if _, err := db.LogPurchase(ctx, pool, pack.ID, 2, 4.5, 0, "", true); err != nil {
+	if _, err := db.LogPurchase(ctx, pool, pack.ID, db.NewPurchase{Quantity: 2, TotalPrice: 4.5, Fees: 0, PurchasedOn: ""}, true); err != nil {
 		t.Fatalf("LogPurchase (restock): %v", err)
 	}
 	packs, _ := db.GetPacksByIDs(ctx, pool, []int{pack.ID})
@@ -88,10 +88,10 @@ func TestLogPurchase(t *testing.T) {
 		t.Errorf("quantity: want 5 (3 + 2 restocked), got %d", packs[0].Quantity)
 	}
 
-	if _, err := db.LogPurchase(ctx, pool, 999999, 1, 4, 0, "", true); !errors.Is(err, db.ErrPackNotFound) {
+	if _, err := db.LogPurchase(ctx, pool, 999999, db.NewPurchase{Quantity: 1, TotalPrice: 4, Fees: 0, PurchasedOn: ""}, true); !errors.Is(err, db.ErrPackNotFound) {
 		t.Errorf("restock missing pack: want ErrPackNotFound, got %v", err)
 	}
-	if _, err := db.LogPurchase(ctx, pool, 999999, 1, 4, 0, "", false); !errors.Is(err, db.ErrPackNotFound) {
+	if _, err := db.LogPurchase(ctx, pool, 999999, db.NewPurchase{Quantity: 1, TotalPrice: 4, Fees: 0, PurchasedOn: ""}, false); !errors.Is(err, db.ErrPackNotFound) {
 		t.Errorf("log missing pack: want ErrPackNotFound, got %v", err)
 	}
 }
@@ -100,11 +100,11 @@ func TestDeletePurchase_AndCascade(t *testing.T) {
 	pool := testhelper.Pool(t)
 	testhelper.Truncate(t, pool, "collection_packs")
 	ctx := context.Background()
-	pack, p, err := db.AddPackWithPurchase(ctx, pool, 61004, "BLB", "Bloomburrow", "BLB", "Play Booster", 1, 1, 1.0, nil, 14, 4, 0, "")
+	pack, p, err := db.AddPackWithPurchase(ctx, pool, db.NewPack{MTGStocksID: 61004, Name: "BLB", SetName: "Bloomburrow", SetCode: "BLB", ProductType: "Play Booster", Quantity: 1, Weight: 1.0, MarketPrice: nil, CardsPerPack: 14}, db.NewPurchase{Quantity: 1, TotalPrice: 4, Fees: 0, PurchasedOn: ""})
 	if err != nil {
 		t.Fatalf("seed: %v", err)
 	}
-	_, _ = db.LogPurchase(ctx, pool, pack.ID, 1, 4, 0, "", false)
+	_, _ = db.LogPurchase(ctx, pool, pack.ID, db.NewPurchase{Quantity: 1, TotalPrice: 4, Fees: 0, PurchasedOn: ""}, false)
 
 	if err := db.DeletePurchase(ctx, pool, p.ID); err != nil {
 		t.Fatalf("DeletePurchase: %v", err)
@@ -134,12 +134,12 @@ func TestUpdatePurchase(t *testing.T) {
 	ctx := context.Background()
 	today := time.Now().Format(time.DateOnly)
 
-	pack, p, err := db.AddPackWithPurchase(ctx, pool, 61005, "TDM", "Tarkir: Dragonstorm", "TDM", "Play Booster", 30, 30, 1.0, fptr(5), 14, 130, 0, "")
+	pack, p, err := db.AddPackWithPurchase(ctx, pool, db.NewPack{MTGStocksID: 61005, Name: "TDM", SetName: "Tarkir: Dragonstorm", SetCode: "TDM", ProductType: "Play Booster", Quantity: 30, Weight: 1.0, MarketPrice: fptr(5), CardsPerPack: 14}, db.NewPurchase{Quantity: 30, TotalPrice: 130, Fees: 0, PurchasedOn: ""})
 	if err != nil {
 		t.Fatalf("seed: %v", err)
 	}
 
-	u, err := db.UpdatePurchase(ctx, pool, p.ID, 36, 150, 12.5, "2026-01-15")
+	u, err := db.UpdatePurchase(ctx, pool, p.ID, 0, db.NewPurchase{Quantity: 36, TotalPrice: 150, Fees: 12.5, PurchasedOn: "2026-01-15"})
 	if err != nil {
 		t.Fatalf("UpdatePurchase: %v", err)
 	}
@@ -155,7 +155,7 @@ func TestUpdatePurchase(t *testing.T) {
 		t.Errorf("editing a purchase must not change stock, got %d", packs[0].Quantity)
 	}
 
-	if _, err := db.UpdatePurchase(ctx, pool, 999999, 1, 1, 0, today); !errors.Is(err, db.ErrPurchaseNotFound) {
+	if _, err := db.UpdatePurchase(ctx, pool, 999999, 0, db.NewPurchase{Quantity: 1, TotalPrice: 1, Fees: 0, PurchasedOn: today}); !errors.Is(err, db.ErrPurchaseNotFound) {
 		t.Errorf("missing purchase: want ErrPurchaseNotFound, got %v", err)
 	}
 }
@@ -166,11 +166,46 @@ func TestAddPackWithPurchase_WithoutStock(t *testing.T) {
 	ctx := context.Background()
 
 	// Back-filling packs since opened: the pack exists with no stock.
-	pack, p, err := db.AddPackWithPurchase(ctx, pool, 61009, "LTR", "Tales of Middle-earth", "LTR", "Set Booster", 32, 0, 1.0, nil, 14, 210.12, 0, "2023-10-06")
+	pack, p, err := db.AddPackWithPurchase(ctx, pool, db.NewPack{MTGStocksID: 61009, Name: "LTR", SetName: "Tales of Middle-earth", SetCode: "LTR", ProductType: "Set Booster", Quantity: 0, Weight: 1.0, MarketPrice: nil, CardsPerPack: 14}, db.NewPurchase{Quantity: 32, TotalPrice: 210.12, Fees: 0, PurchasedOn: "2023-10-06"})
 	if err != nil {
 		t.Fatalf("AddPackWithPurchase: %v", err)
 	}
 	if pack.Quantity != 0 || p.Quantity != 32 || p.TotalPrice != 210.12 {
 		t.Errorf("want 0 in stock and 32 bought, got stock %d, purchase %+v", pack.Quantity, p)
+	}
+}
+
+func TestPurchaseKinds(t *testing.T) {
+	pool := testhelper.Pool(t)
+	testhelper.Truncate(t, pool, "collection_packs")
+	ctx := context.Background()
+	pack, err := db.AddPack(ctx, pool, 61101, "P", "Set", "", "Play Booster", 0, 1, nil, 14)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gift, err := db.AddPurchase(ctx, pool, pack.ID, db.NewPurchase{Kind: db.KindGift, Quantity: 2, TotalPrice: 12})
+	if err != nil || gift.Kind != db.KindGift || gift.Language != "en" {
+		t.Fatalf("gift: %+v %v", gift, err)
+	}
+	bought, _ := db.AddPurchase(ctx, pool, pack.ID, db.NewPurchase{Quantity: 1, TotalPrice: 5})
+	if bought.Kind != db.KindPurchase {
+		t.Errorf("default kind: %q", bought.Kind)
+	}
+	if k, err := db.PurchaseKind(ctx, pool, gift.ID); err != nil || k != db.KindGift {
+		t.Errorf("PurchaseKind: %q %v", k, err)
+	}
+	if _, err := db.PurchaseKind(ctx, pool, 999999); !errors.Is(err, db.ErrPurchaseNotFound) {
+		t.Errorf("missing: %v", err)
+	}
+	// Updating with no kind keeps it.
+	u, err := db.UpdatePurchase(ctx, pool, gift.ID, 0, db.NewPurchase{Quantity: 2, TotalPrice: 13, PurchasedOn: "2026-12-01"})
+	if err != nil || u.Kind != db.KindGift || u.PackID != pack.ID {
+		t.Errorf("update: %+v %v", u, err)
+	}
+	if _, err := db.UpdatePurchase(ctx, pool, gift.ID, 999999, db.NewPurchase{Quantity: 2, TotalPrice: 13, PurchasedOn: "2026-12-01"}); !errors.Is(err, db.ErrPackNotFound) {
+		t.Errorf("unknown pack: %v", err)
+	}
+	if _, err := db.AddPurchase(ctx, pool, pack.ID, db.NewPurchase{Kind: "loot", Quantity: 1}); err == nil {
+		t.Error("unknown kind should fail the CHECK")
 	}
 }
