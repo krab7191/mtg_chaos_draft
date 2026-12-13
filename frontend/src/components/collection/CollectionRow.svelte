@@ -8,6 +8,8 @@
     quantity: number;
     cardsPerPack: number;
     language?: string;
+    /** The only languages the row can be in (its product is a foreign printing); absent when any. */
+    languages?: string[];
   }
 
   let { pack, onQtyChange, onDelete, onLanguage }: {
@@ -18,7 +20,9 @@
     onLanguage?: (id: number, language: string, quantity: number | null) => Promise<boolean>;
   } = $props();
 
-  const CHOICES = Object.entries(LANGUAGES).filter(([code]) => code !== 'other');
+  const ALL = Object.entries(LANGUAGES).filter(([code]) => code !== 'other');
+  const choices = $derived(pack.languages ? ALL.filter(([code]) => pack.languages!.includes(code)) : ALL);
+  const movable = $derived(choices.some(([code]) => code !== (pack.language ?? 'en')));
   const current = $derived(pack.language ?? 'en');
   const lang = $derived(languageLabel(pack.language));
 
@@ -28,7 +32,7 @@
   let moving   = $state(false);
 
   function open() {
-    target = current === 'en' ? 'ja' : 'en';
+    target = choices.find(([code]) => code !== current)![0];
     moveQty = pack.quantity;
     editing = true;
   }
@@ -46,7 +50,7 @@
 </script>
 
 <div class="pack-row" class:row--empty={pack.quantity === 0}>
-  <span class="pack-row__type">{pack.productType}{#if lang}&nbsp;<span class="pack-row__lang" title="{lang} packs: priced only from a verified {lang} product">{lang}</span>{/if}</span>
+  <span class="pack-row__type">{pack.productType}{#if lang}{' '}<span class="pack-row__lang" title="{lang} packs: priced only from a verified {lang} product">{lang}</span>{/if}</span>
   <span class="pack-row__cpp">({pack.cardsPerPack})</span>
   <div class="qty">
     <button
@@ -63,7 +67,7 @@
   <span class="price-val">
     {pack.marketPrice != null ? `$${pack.marketPrice.toFixed(2)}` : '—'}
   </span>
-  {#if onLanguage}
+  {#if onLanguage && movable}
     <button class="btn-lang" onclick={() => (editing ? (editing = false) : open())} title="Mark as another language">Lang</button>
   {/if}
   <button
@@ -79,7 +83,7 @@
     {/if}
     <label>to
       <select bind:value={target} aria-label="Language">
-        {#each CHOICES as [code, name] (code)}<option value={code} disabled={code === current}>{name}</option>{/each}
+        {#each choices as [code, name] (code)}<option value={code} disabled={code === current}>{name}</option>{/each}
       </select>
     </label>
     <button type="submit" class="btn-lang" disabled={!canMove}>{moving ? 'Moving…' : 'Move'}</button>
@@ -114,6 +118,7 @@
     text-overflow: ellipsis;
   }
 
+  @media (max-width: 599px) { .pack-row__type { white-space: normal; } }
   .pack-row__cpp {
     font-size: 0.78rem;
     opacity: 0.6;
@@ -163,6 +168,7 @@
   .qty__btn:disabled { opacity: 0.3; cursor: not-allowed; }
 
   .pack-row__lang {
+    white-space: nowrap;
     font-size: 0.72rem;
     padding: 0.05rem 0.35rem;
     border: 1px solid var(--color-accent);

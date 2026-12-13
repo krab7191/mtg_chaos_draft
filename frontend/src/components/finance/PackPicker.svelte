@@ -1,11 +1,16 @@
 <script lang="ts" module>
   export interface PickerPack {
     id: number;
+    /** MTGStocks product name and set code, to start a row in another language. */
+    name?: string;
+    setCode?: string;
     setName: string;
     productType: string;
     mtgstocksId?: number | null;
     /** "en", "ja", … */
     language?: string;
+    /** The only languages its packs can be in (a foreign printing); absent when any. */
+    languages?: string[];
     marketPrice?: number | null;
   }
 
@@ -17,6 +22,7 @@
     setCode: string;
     productType: string;
     marketPrice: number | null;
+    languages?: string[];
   }
 
   export type PackChoice =

@@ -5,6 +5,7 @@ import (
 	"compress/gzip"
 	"encoding/json"
 	"flag"
+	"fmt"
 	"io"
 	"os"
 	"strings"
@@ -225,5 +226,52 @@ func TestRealCatalog_MissingReleaseDates(t *testing.T) {
 	}
 	if len(want) != 0 {
 		t.Errorf("products missing from the catalog: %v", want)
+	}
+}
+
+// Renaissance's foreign packs are each their own product, in only their own
+// language; an English product's packs can be marked any language.
+func TestRealCatalog_PackLanguages(t *testing.T) {
+	_, sets := loadRealCatalog(t)
+	want := map[int][]string{478: {"de"}, 453: {"fr"}, 488: {"it"}, 9376: {"ja"}, 8893: nil, 8890: nil}
+	seen := 0
+	for _, set := range sets {
+		for _, p := range set.Products {
+			w, ok := want[p.ID]
+			if !ok {
+				continue
+			}
+			seen++
+			if got := packLanguages(p.Name); fmt.Sprint(got) != fmt.Sprint(w) {
+				t.Errorf("%d %s %s: %v, want %v", p.ID, set.Name, p.Name, got, w)
+			}
+		}
+	}
+	if seen != len(want) {
+		t.Errorf("found %d of %d products in the catalog", seen, len(want))
+	}
+}
+
+// Every product of a dated set has its release date, also products search
+// leaves out (one per set + pack type): a collection row linked to Final
+// Fantasy's Japanese or minimal-packaging collector pack sorts with its set,
+// not with the undated sets at the bottom.
+func TestRealCatalog_EveryProductDated(t *testing.T) {
+	c, sets := loadRealCatalog(t)
+	for id, want := range map[int]string{9376: "2025-06-26", 10066: "2025-06-26", 8893: "2025-06-26", 478: "1995-08-01", 13663: "2026-06-04"} {
+		if got := c.released[id]; got != want {
+			t.Errorf("product %d released %q, want %q", id, got, want)
+		}
+	}
+	for _, s := range sets {
+		date := s.Date
+		if date == "" {
+			date = missingReleaseDates[s.Abbreviation]
+		}
+		for _, p := range s.Products {
+			if got := c.released[p.ID]; got != date {
+				t.Errorf("%s %s (%d): %q, want %q", s.Name, p.Name, p.ID, got, date)
+			}
+		}
 	}
 }

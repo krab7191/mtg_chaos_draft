@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -255,6 +256,7 @@ func TestCollectionAdd_Language(t *testing.T) {
 
 func TestCollectionAdd_Gift(t *testing.T) {
 	testhelper.Truncate(t, testhelper.Pool(t), "collection_packs")
+	withTestCatalog(t, map[int]float64{}) // nothing priced: a pack sent without a price has none
 	rr, _ := postCollection(t, map[string]any{"mtgstocksId": 8890, "name": "Play Booster Pack", "setName": "Final Fantasy",
 		"productType": "Play Booster", "quantity": 3, "marketPrice": 9.8, "gift": true, "purchasedOn": "2026-12-01"})
 	if rr.Code != http.StatusCreated {
@@ -456,5 +458,77 @@ func TestStockIndex_SkipsOtherLanguages(t *testing.T) {
 	})
 	if n := idx.of(SearchResult{SetCode: "FIN", SetName: "Final Fantasy", ProductType: "Collector Booster"}); n != 2 {
 		t.Errorf("stock of the English product: want 2, got %d", n)
+	}
+}
+
+func TestPackLanguages(t *testing.T) {
+	if got := packLanguages("Collector Booster Pack"); got != nil {
+		t.Errorf("an English product's packs can be in any language: %v", got)
+	}
+	if got := packLanguages("German Booster Pack"); len(got) != 1 || got[0] != "de" {
+		t.Errorf("a German product's packs are German: %v", got)
+	}
+	if !languageAllowed("Collector Booster Pack", "ja") || languageAllowed("German Booster Pack", "fr") || !languageAllowed("German Booster Pack", "de") {
+		t.Error("languageAllowed")
+	}
+}
+
+// Renaissance had no English printing: its German, French and Italian packs
+// are products of their own, so a German row can't be marked French.
+func TestForeignProduct_OnlyItsOwnLanguage(t *testing.T) {
+	pool := testhelper.Pool(t)
+	testhelper.Truncate(t, pool, "collection_packs")
+	withTestCatalog(t, map[int]float64{478: 39.49, 8893: 165.08})
+	ren := map[string]any{"mtgstocksId": 478, "name": "German Booster Pack", "setName": "Renaissance", "productType": "German Booster Pack"}
+	withLang := func(lang string) map[string]any {
+		m := map[string]any{"language": lang}
+		for k, v := range ren {
+			m[k] = v
+		}
+		return m
+	}
+	if rr, _ := postCollection(t, withLang("fr")); rr.Code != http.StatusBadRequest || !strings.Contains(rr.Body.String(), "only in German") {
+		t.Errorf("French Renaissance from the German product: %d %s", rr.Code, rr.Body)
+	}
+	rr, de := postCollection(t, withLang("de"))
+	if rr.Code != http.StatusCreated || de.Language != "de" {
+		t.Fatalf("German: %d %+v", rr.Code, de)
+	}
+	// No price sent: the catalog's.
+	if de.MarketPrice == nil || *de.MarketPrice != 39.49 {
+		t.Errorf("price from the catalog: %v", de.MarketPrice)
+	}
+	if rr, _ := setLanguage(t, strconv.Itoa(de.ID), map[string]any{"language": "en"}); rr.Code != http.StatusBadRequest {
+		t.Errorf("move German Renaissance to English: %d", rr.Code)
+	}
+	price := 165.08
+	addLangPack(t, 8893, "Collector Booster Pack", "en", 1, &price)
+
+	rr = httptest.NewRecorder()
+	NewCollectionHandler(pool).List(rr, httptest.NewRequest(http.MethodGet, "/api/collection", nil))
+	var listed []listedPack
+	if err := json.Unmarshal(rr.Body.Bytes(), &listed); err != nil {
+		t.Fatal(err)
+	}
+	langs := map[int][]string{}
+	for _, p := range listed {
+		langs[*p.MTGStocksID] = p.Languages
+	}
+	if len(langs[478]) != 1 || langs[478][0] != "de" || langs[8893] != nil {
+		t.Errorf("listed languages: %v", langs)
+	}
+}
+
+func TestCollectionAdd_ReturnsAllowedLanguages(t *testing.T) {
+	testhelper.Truncate(t, testhelper.Pool(t), "collection_packs")
+	withTestCatalog(t, map[int]float64{478: 39.49})
+	rr := httptest.NewRecorder()
+	b, _ := json.Marshal(map[string]any{"mtgstocksId": 478, "name": "German Booster Pack", "setName": "Renaissance", "productType": "German Booster Pack"})
+	NewCollectionHandler(testhelper.Pool(t)).Add(rr, httptest.NewRequest(http.MethodPost, "/api/collection", bytes.NewReader(b)))
+	var got struct {
+		Languages []string `json:"languages"`
+	}
+	if err := json.Unmarshal(rr.Body.Bytes(), &got); err != nil || fmt.Sprint(got.Languages) != "[de]" {
+		t.Errorf("languages: %v %s", err, rr.Body)
 	}
 }

@@ -44,6 +44,23 @@ func validLanguage(lang string) bool {
 	return ok && lang != "other"
 }
 
+// packLanguages is the only languages a product's packs can be in: its own
+// when the product is itself a foreign printing (Renaissance's "German Booster
+// Pack": its French and Italian packs are products of their own, and it had no
+// English printing). nil for an English product, whose packs can be in any.
+func packLanguages(productName string) []string {
+	if own := productLanguage(productName); own != "en" {
+		return []string{own}
+	}
+	return nil
+}
+
+// languageAllowed reports whether a product's packs can be marked with lang.
+func languageAllowed(productName, lang string) bool {
+	only := packLanguages(productName)
+	return only == nil || only[0] == lang
+}
+
 // priceSource returns the MTGStocks product whose market price is a pack's:
 // its own product when that is in the pack's language (an English pack, or a
 // foreign product such as "German Booster Pack"), else the verified product

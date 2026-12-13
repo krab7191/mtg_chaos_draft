@@ -153,6 +153,15 @@ const languages = Object.entries(LANGUAGES).filter(([code]) => code !== 'other' 
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
     }
+
+    &__lang {
+      font-size: 0.7rem;
+      padding: 0 0.3rem;
+      border: 1px solid var(--color-accent);
+      border-radius: var(--radius);
+      color: var(--color-accent);
+      white-space: nowrap;
+    }
   }
 
   .set-result {
@@ -212,6 +221,7 @@ const languages = Object.entries(LANGUAGES).filter(([code]) => code !== 'other' 
 <script>
   import { getJSON } from '../lib/api';
   import { send } from '../lib/send';
+  import { LANGUAGES } from '../lib/deals';
 
   let debounceTimer: ReturnType<typeof setTimeout>;
 
@@ -293,6 +303,16 @@ const languages = Object.entries(LANGUAGES).filter(([code]) => code !== 'other' 
         typeSpan.textContent = product.productType;
         packRow.appendChild(typeSpan);
 
+        // A foreign printing (Renaissance's German packs) is only in its own language.
+        const only: string | undefined = product.languages?.length === 1 ? product.languages[0] : undefined;
+        if (only) {
+          const langSpan = document.createElement('span');
+          langSpan.className = 'set-group__lang';
+          langSpan.textContent = `${LANGUAGES[only] ?? only} only`;
+          langSpan.title = 'Its packs in other languages are products of their own';
+          packRow.appendChild(langSpan);
+        }
+
         if (price) {
           const priceSpan = document.createElement('span');
           priceSpan.className = 'set-group__price';
@@ -330,6 +350,7 @@ const languages = Object.entries(LANGUAGES).filter(([code]) => code !== 'other' 
         btn.dataset.setCode = product.setCode ?? '';
         btn.dataset.productType = product.productType;
         btn.dataset.price = String(product.marketPrice ?? '');
+        if (only) btn.dataset.fixedLanguage = only;
         btn.textContent = '+ Add';
         addGroup.appendChild(btn);
 
@@ -364,7 +385,7 @@ const languages = Object.entries(LANGUAGES).filter(([code]) => code !== 'other' 
             quantity,
             weight: 1.0,
             marketPrice,
-            ...(languageSelect.value ? { language: languageSelect.value } : {}),
+            ...(languageSelect.value && !btn.dataset.fixedLanguage ? { language: languageSelect.value } : {}),
             ...(gift ? { gift: true, purchasedOn } : {}),
             ...(paid != null ? { [paidField]: paid, purchasedOn } : {}),
         }, `Couldn't add ${btn.dataset.setName} ${btn.dataset.productType}`);

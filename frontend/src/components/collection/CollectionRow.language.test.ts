@@ -3,7 +3,7 @@ import { render, fireEvent, act } from '../../tests/svelte';
 import CollectionRow from './CollectionRow.svelte';
 import CollectionList from './CollectionList.svelte';
 
-const pack: { id: number; productType: string; marketPrice: number | null; quantity: number; cardsPerPack: number; language: string } = { id: 1, productType: 'Collector Booster', marketPrice: 165.08, quantity: 6, cardsPerPack: 15, language: 'en' };
+const pack: { id: number; productType: string; marketPrice: number | null; quantity: number; cardsPerPack: number; language: string; languages?: string[] } = { id: 1, productType: 'Collector Booster', marketPrice: 165.08, quantity: 6, cardsPerPack: 15, language: 'en' };
 
 const btn = (c: HTMLElement, label: string) =>
   Array.from(c.querySelectorAll('button')).find(b => b.textContent?.trim() === label) as HTMLButtonElement;
@@ -19,6 +19,20 @@ describe('CollectionRow language', () => {
     const ja = mount({ language: 'ja', marketPrice: null }).container;
     expect(ja.querySelector('.pack-row__lang')?.textContent).toBe('Japanese');
     expect(ja.querySelector('.price-val')?.textContent?.trim()).toBe('—');
+  });
+
+  it('has no language control for a foreign printing already in its language', () => {
+    // Renaissance's German Booster Pack: French and Italian are products of their own.
+    expect(btn(mount({ language: 'de', languages: ['de'] }).container, 'Lang')).toBeUndefined();
+  });
+
+  it('offers a foreign printing only its own language', async () => {
+    // A row marked with the wrong language can still be put back.
+    const m = mount({ language: 'fr', languages: ['de'] });
+    await act(() => fireEvent.click(btn(m.container, 'Lang')));
+    const select = m.container.querySelector('.lang-form select') as HTMLSelectElement;
+    expect(Array.from(select.options).map(o => o.value)).toEqual(['de']);
+    expect(select.value).toBe('de');
   });
 
   it('has no language control without a handler', () => {

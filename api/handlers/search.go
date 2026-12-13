@@ -44,6 +44,9 @@ type SearchResult struct {
 	PacksPerBox int  `json:"packsPerBox,omitempty"`
 	// TCGURL is the product's TCGplayer page, where known (cheapest packs).
 	TCGURL string `json:"tcgUrl,omitempty"`
+	// Languages: the only languages the product's packs can be in (set by
+	// Search only, for its pickers); absent when any.
+	Languages []string `json:"languages,omitempty"`
 	// NoSales: MarketPrice is only the average asking price (no recent
 	// sales), so it says little about what the product is worth.
 	NoSales bool `json:"noSales,omitempty"`
@@ -250,6 +253,9 @@ func Search(w http.ResponseWriter, r *http.Request) {
 	results = results[:min(len(results), 30)]
 	if results == nil {
 		results = []SearchResult{}
+	}
+	for i := range results { // copies: the catalog's products are unchanged
+		results[i].Languages = packLanguages(results[i].Name)
 	}
 
 	w.Header().Set("Content-Type", "application/json")

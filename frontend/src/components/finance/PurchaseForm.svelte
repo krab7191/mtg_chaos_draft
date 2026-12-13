@@ -4,6 +4,7 @@
   import { send } from '../../lib/send';
   import { toast } from '../../lib/toast.svelte';
   import { localToday, priceFields, type Purchase, type PriceMode } from '../../lib/purchases';
+  import { LANGUAGES } from '../../lib/deals';
 
   /** A pack that was just created in the collection (picked from MTGStocks). */
   interface NewPack extends PickerPack { quantity: number; marketPrice: number | null }
@@ -24,12 +25,35 @@
   let date       = $state(localToday());
   let addToStock = $state(false);
   let saving     = $state(false);
+  let language   = $state(''); // '' = as listed: the chosen row's or product's own
+
+  const ALL = Object.entries(LANGUAGES).filter(([code]) => code !== 'other');
+  /** A foreign printing (Renaissance's German packs) is only in its own language. */
+  const allowed = $derived(choice == null ? undefined : choice.kind === 'pack' ? choice.pack.languages : choice.product.languages);
+  const languages = $derived(allowed ? ALL.filter(([code]) => allowed.includes(code)) : ALL);
+  $effect(() => {
+    if (allowed && language && !allowed.includes(language)) language = '';
+  });
+  const own = $derived(choice?.kind === 'pack' ? (choice.pack.language ?? 'en') : null);
+  /** Packs in another language than the chosen row: they go to that language's row. */
+  const otherLang = $derived(language !== '' && language !== own);
+  /** A row with no MTGStocks product can't be matched to another language's product. */
+  const noProduct = $derived(choice?.kind === 'pack' && choice.pack.mtgstocksId == null);
 
   const unlogged = $derived(packs.filter(p => !loggedIds.has(p.id)).length);
-  /** Market price per pack of the chosen pack: a gift's value unless one is typed. */
-  const market = $derived(choice == null ? null : choice.kind === 'pack' ? (choice.pack.marketPrice ?? null) : choice.product.marketPrice);
-  const priced = $derived(paid != null ? paid >= 0 : gift && market != null);
-  const ok = $derived(choice != null && quantity >= 1 && priced && (gift || fees == null || fees >= 0) && !!date && !saving);
+  /** Market price per pack of the chosen pack: a gift's value unless one is typed.
+   *  Another language's price is only known to the server (from its verified product). */
+  const market = $derived(choice == null || otherLang ? null : choice.kind === 'pack' ? (choice.pack.marketPrice ?? null) : choice.product.marketPrice);
+  const priced = $derived(paid != null ? paid >= 0 : gift && (market != null || otherLang));
+  const ok = $derived(choice != null && quantity >= 1 && priced && (gift || fees == null || fees >= 0) && !!date
+    && !(otherLang && noProduct) && !saving);
+
+  /** The row these packs go to when it exists: the chosen row, or the same product's row in the chosen language. */
+  function targetRow(c: PackChoice): PickerPack | null {
+    if (c.kind === 'new') return null;
+    if (!otherLang) return c.pack;
+    return packs.find(p => p.mtgstocksId === c.pack.mtgstocksId && (p.language ?? 'en') === language) ?? null;
+  }
 
   async function submit(e: SubmitEvent) {
     e.preventDefault();
@@ -40,15 +64,21 @@
       ? { quantity, ...(paid != null ? priceFields(mode, paid) : {}), gift: true, purchasedOn: date, addToStock }
       : { quantity, ...priceFields(mode, paid!), fees: fees ?? 0, purchasedOn: date, addToStock };
     let created: Purchase | null = null;
-    if (choice!.kind === 'pack') {
-      const res = await send<Purchase>('/api/purchases', 'POST', { packId: choice!.pack.id, ...purchase }, 'Failed to log purchase');
+    const row = targetRow(choice!);
+    if (row) {
+      const res = await send<Purchase>('/api/purchases', 'POST', { packId: row.id, ...purchase }, 'Failed to log purchase');
       if (res && res !== true) created = res;
     } else {
-      // Not in the collection yet: add the pack (no stock unless ticked) and the purchase together.
-      const c = choice!.product;
+      // Not in the collection yet (the product, or its packs in this language): add the row
+      // (no stock unless ticked) and the purchase together. A row in another language than
+      // the product is priced by the server from that language's verified product, or not at all.
+      const c = choice!.kind === 'new'
+        ? choice!.product
+        : { ...choice!.pack, mtgstocksId: choice!.pack.mtgstocksId!, name: choice!.pack.name ?? '', setCode: choice!.pack.setCode ?? '', marketPrice: null };
       const res = await send<NewPack & { purchase?: Purchase }>('/api/collection', 'POST', {
         mtgstocksId: c.mtgstocksId, name: c.name, setName: c.setName, setCode: c.setCode,
-        productType: c.productType, marketPrice: c.marketPrice, weight: 1, ...purchase,
+        productType: c.productType, ...(c.marketPrice != null ? { marketPrice: c.marketPrice } : {}), weight: 1,
+        ...(language ? { language } : {}), ...purchase,
       }, 'Failed to add pack');
       if (res && res !== true) {
         const { purchase: bought, ...pack } = res;
@@ -62,6 +92,7 @@
     toast.show(gift ? 'Gift logged' : 'Purchase logged', 'success');
     // Keep the date for the next line of the same receipt.
     choice = null;
+    language = '';
     paid = null;
     fees = null;
     quantity = 1;
@@ -78,6 +109,14 @@
   </div>
   <PackPicker {packs} bind:value={choice} searchCatalog
     describe={p => (loggedIds.has(p.id) ? '' : ' · no price yet')} />
+  <label class="field">
+    <span>Language</span>
+    <select bind:value={language} aria-label="Language of these packs"
+      title="Foreign packs are separate from English ones, and priced only from their own language's product">
+      <option value="">As listed</option>
+      {#each languages as [code, name] (code)}<option value={code}>{name}</option>{/each}
+    </select>
+  </label>
   <label class="field">
     <span>Qty</span>
     <input type="number" min="1" max="999" bind:value={quantity} required />
@@ -100,6 +139,11 @@
   </label>
   <button class="btn-save" type="submit" disabled={!ok}>{saving ? 'Saving…' : gift ? 'Log gift' : 'Log purchase'}</button>
   <p class="form__hint">
+    {#if otherLang && noProduct}
+      <strong>This pack isn't linked to an MTGStocks product, so it can't be logged in another language.</strong>
+    {:else if otherLang && choice != null}
+      These go to this product's {LANGUAGES[language]} row (started if there isn't one), priced only from a verified {LANGUAGES[language]} product.
+    {/if}
     {#if gift}
       A gift's cost is its market value when received{#if market == null && choice != null}: this pack has no market price, so type what it's worth{/if}. It isn't counted as money spent or as a deal.
     {/if}

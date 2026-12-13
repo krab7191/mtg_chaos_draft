@@ -25,20 +25,25 @@ func NewCollectionHandler(pool *pgxpool.Pool) *CollectionHandler {
 type listedPack struct {
 	db.CollectionPack
 	ReleasedAt string `json:"releasedAt,omitempty"`
+	// The only languages the row can be marked with; absent when any.
+	Languages []string `json:"languages,omitempty"`
 }
 
-// releaseDates is every catalog pack's and box's release date by MTGStocks
-// id; nil when the catalog can't be read (the list still loads, undated).
+// releaseDates is every catalog product's release date by MTGStocks id; nil
+// when the catalog can't be read (the list still loads, undated).
 func releaseDates() map[int]string {
 	c, err := getCatalog()
 	if err != nil {
 		return nil
 	}
-	out := make(map[int]string, len(c.products)+len(c.boxes))
+	out := make(map[int]string, len(c.released)+len(c.products)+len(c.boxes))
 	for _, ps := range [][]SearchResult{c.products, c.boxes} {
 		for _, p := range ps {
 			out[p.MTGStocksID] = p.ReleasedAt
 		}
+	}
+	for id, d := range c.released {
+		out[id] = d
 	}
 	return out
 }
@@ -55,6 +60,7 @@ func (h *CollectionHandler) List(w http.ResponseWriter, r *http.Request) {
 		lp := listedPack{CollectionPack: p}
 		if p.MTGStocksID != nil {
 			lp.ReleasedAt = released[*p.MTGStocksID]
+			lp.Languages = packLanguages(p.Name)
 		}
 		out = append(out, lp)
 	}
@@ -102,11 +108,17 @@ func (h *CollectionHandler) Add(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "unknown language", http.StatusBadRequest)
 			return
 		}
+		if !languageAllowed(body.Name, body.Language) {
+			http.Error(w, "this product is only in "+languageNames[lang], http.StatusBadRequest)
+			return
+		}
 		lang = body.Language
 	}
 	// A pack in another language than its product is priced from that
 	// language's product, or not at all: never at the other language's price.
-	if src := priceSource(body.MTGStocksID, body.Name, lang); src != body.MTGStocksID {
+	// With no price sent (a new language row started from the Finance page),
+	// it's the catalog's.
+	if src := priceSource(body.MTGStocksID, body.Name, lang); src != body.MTGStocksID || body.MarketPrice == nil {
 		body.MarketPrice = catalogPrice(src)
 	}
 	if body.Gift && body.PaidPrice == nil && body.PaidTotal == nil {
@@ -155,8 +167,9 @@ func (h *CollectionHandler) Add(w http.ResponseWriter, r *http.Request) {
 	// The pack, plus the purchase when one was logged.
 	_ = json.NewEncoder(w).Encode(struct {
 		*db.CollectionPack
-		Purchase *db.Purchase `json:"purchase,omitempty"`
-	}{pack, purchase})
+		Languages []string     `json:"languages,omitempty"`
+		Purchase  *db.Purchase `json:"purchase,omitempty"`
+	}{pack, packLanguages(pack.Name), purchase})
 }
 
 func (h *CollectionHandler) Update(w http.ResponseWriter, r *http.Request) {
@@ -300,6 +313,10 @@ func (h *CollectionHandler) SetLanguage(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	p := packs[0]
+	if p.MTGStocksID != nil && !languageAllowed(p.Name, body.Language) {
+		http.Error(w, "this product is only in "+languageNames[productLanguage(p.Name)], http.StatusBadRequest)
+		return
+	}
 	qty := p.Quantity
 	if body.Quantity != nil {
 		qty = *body.Quantity

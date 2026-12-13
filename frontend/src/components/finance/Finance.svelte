@@ -13,12 +13,15 @@
 
   interface Pack {
     id: number;
+    name?: string;
+    setCode?: string;
     setName: string;
     productType: string;
     quantity: number;
     marketPrice: number | null;
     mtgstocksId?: number | null;
     language?: string;
+    languages?: string[];
   }
 
   let { purchases: initialPurchases, disposals: initialDisposals, packs: initialPacks, canEdit = false }: {
@@ -252,7 +255,7 @@
             {#each holdings as h (h.packId)}
               <tr class:closed={h.stock === 0}>
                 <td class="holdings__name">
-                  {h.setName} <span class="muted holdings__type">{h.productType}</span>{#if languageLabel(h.language)}&nbsp;<span class="lang">{languageLabel(h.language)}</span>{/if}
+                  {h.setName} <span class="muted holdings__type">{h.productType}</span>{#if languageLabel(h.language)}{' '}<span class="lang">{languageLabel(h.language)}</span>{/if}
                   {#if h.bought > 0 || h.gifted > 0 || h.uncosted > 0}
                     <span class="holdings__detail">
                       {[
@@ -323,7 +326,7 @@
               <div class="log__main">
                 {#if gift}<span class="tag tag--gift">Gift</span>{:else}<span class="tag tag--buy">Buy</span>{/if}
                 <span class="log__date">{p.purchasedOn}</span>
-                <span class="log__name">{p.setName} <span class="muted">{p.productType}</span>{#if languageLabel(p.language)}&nbsp;<span class="lang">{languageLabel(p.language)}</span>{/if}</span>
+                <span class="log__name">{p.setName} <span class="muted">{p.productType}</span>{#if languageLabel(p.language)}{' '}<span class="lang">{languageLabel(p.language)}</span>{/if}</span>
                 {#if canEdit && editing !== row.key}
                   <button class="btn-row" onclick={() => (editing = row.key)}>Edit</button>
                   <button class="btn-row btn-row--danger" title="Delete purchase" onclick={() => deletePurchase(p)}>✕</button>
@@ -351,7 +354,7 @@
               <div class="log__main">
                 <span class="tag tag--sale">Sale</span>
                 <span class="log__date">{s.disposedOn}</span>
-                <span class="log__name">{s.setName} <span class="muted">{s.productType}</span>{#if languageLabel(s.language)}&nbsp;<span class="lang">{languageLabel(s.language)}</span>{/if}</span>
+                <span class="log__name">{s.setName} <span class="muted">{s.productType}</span>{#if languageLabel(s.language)}{' '}<span class="lang">{languageLabel(s.language)}</span>{/if}</span>
                 {#if canEdit && editing !== row.key}
                   <button class="btn-row" onclick={() => (editing = row.key)}>Edit</button>
                   <button class="btn-row btn-row--danger" title="Undo sale" onclick={() => undoSale(s)}>✕</button>
@@ -631,6 +634,8 @@
     white-space: nowrap;
     text-overflow: ellipsis;
   }
+  /* A phone can't fit set, type and language on one line: wrap rather than cut them off. */
+  @media (max-width: 599px) { .log__name { white-space: normal; } }
   .log__nums {
     display: flex;
     flex-wrap: wrap;
@@ -656,6 +661,7 @@
   .tag--draft { color: var(--color-text-muted); }
   .tag--gift  { color: var(--color-text); }
   .lang {
+    white-space: nowrap;
     font-size: 0.72rem;
     padding: 0 0.3rem;
     border: 1px solid var(--color-accent);

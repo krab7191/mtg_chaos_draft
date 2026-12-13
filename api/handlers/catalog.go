@@ -36,8 +36,12 @@ type catalog struct {
 	// listingOnly: products priced from the average asking price because
 	// there's no market price (no recent sales), e.g. ultra-rare test products.
 	listingOnly map[int]bool
-	fetchedAt   time.Time
-	source      string // "live" or "upload"
+	// released is every product's set release date by MTGStocks id, also
+	// products search leaves out (one per set + pack type): the Japanese or
+	// minimal-packaging collector pack a collection row can be linked to.
+	released  map[int]string
+	fetchedAt time.Time
+	source    string // "live" or "upload"
 }
 
 // sealed is every single pack and booster box: what store listings match.
@@ -177,7 +181,7 @@ func parseCatalog(raw []byte) (*catalog, error) {
 		}
 	}
 
-	c := &catalog{prices: make(map[int]float64), listingOnly: make(map[int]bool)}
+	c := &catalog{prices: make(map[int]float64), listingOnly: make(map[int]bool), released: make(map[int]string)}
 	type seenKey struct{ setCode, productType string }
 	seen := make(map[seenKey]int) // slot -> index in c.products
 
@@ -216,6 +220,9 @@ func parseCatalog(raw []byte) (*catalog, error) {
 
 	for _, s := range sets {
 		for _, p := range s.Products {
+			if s.Date != "" {
+				c.released[p.ID] = s.Date
+			}
 			if p.LatestPrice != nil {
 				if price, ok := pickPrice(p.LatestPrice.Low, p.LatestPrice.Market, p.LatestPrice.Average); ok {
 					c.prices[p.ID] = price
