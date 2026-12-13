@@ -3,6 +3,8 @@ package handlers
 import (
 	"context"
 	"log"
+	"sync/atomic"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -34,8 +36,45 @@ func RefreshPrices(ctx context.Context, pool *pgxpool.Pool) {
 		log.Printf("backtest: %v", err)
 	}
 	if evEnabled {
-		if err := RefreshEV(ctx, pool); err != nil {
-			log.Printf("pack EV: %v", err)
-		}
+		runEV(ctx, pool)
 	}
+}
+
+var (
+	evRetryDelay = 30 * time.Minute // a failed card-price load is retried this often
+	evRetries    = 6                // ... this many times, then waits for the next daily refresh
+	evRetrying   atomic.Bool
+	refreshEV    = RefreshEV
+)
+
+// runEV loads card prices and pack EVs (RefreshEV), recording how it went for
+// the contents page, and retries a failure in the background: otherwise a
+// failure leaves pack contents empty until the next day's refresh.
+func runEV(ctx context.Context, pool *pgxpool.Pool) {
+	if evOnce(ctx, pool) == nil || !evRetrying.CompareAndSwap(false, true) {
+		return
+	}
+	go func() {
+		defer evRetrying.Store(false)
+		for range evRetries {
+			select {
+			case <-time.After(evRetryDelay):
+			case <-ctx.Done():
+				return
+			}
+			if evOnce(ctx, pool) == nil {
+				return
+			}
+		}
+	}()
+}
+
+func evOnce(ctx context.Context, pool *pgxpool.Pool) error {
+	markContentsRun(true, nil)
+	err := refreshEV(ctx, pool)
+	markContentsRun(false, err)
+	if err != nil {
+		log.Printf("pack EV: %v", err)
+	}
+	return err
 }

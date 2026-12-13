@@ -177,6 +177,10 @@ jobs:
             docker compose up -d
             sleep 20
             curl -fsS http://localhost/api/health > /dev/null || { echo "Health check failed"; docker compose logs --tail=50; exit 1; }
+            # Only after a healthy deploy, so a failed one can still roll
+            # back. Each deploy leaves the previous images behind: 211 of
+            # them filled the disk and Postgres stopped writing (2026-12-13).
+            docker image prune -f
             echo "Deploy successful"
           '
 

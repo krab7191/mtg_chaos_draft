@@ -94,13 +94,29 @@ func otherSources(code string, boosters map[string]mjBooster) []string {
 }
 
 // mjKinds maps MTGJSON booster types to the catalog's pack kinds.
-var mjKinds = map[string]string{"play": "play", "collector": "collector", "set": "set", "draft": "draft", "default": "booster"}
+var mjKinds = map[string]string{"play": "play", "collector": "collector", "set": "set", "draft": "draft", "default": "booster",
+	"premium": "premium"}
+
+// evKindOf is a catalog pack's kind for pull rates: packKindOf's, plus
+// Shards of Alara's "Premium Foil Booster Pack" (MTGJSON's "premium" booster:
+// 15 foils from the whole Alara block; the only such pack on MTGStocks). Not
+// in packKindOf: store titles with "premium foil" aren't matched to packs.
+func evKindOf(productType string) string {
+	if productType == "Premium Foil Booster Pack" {
+		return "premium"
+	}
+	return packKindOf(productType)
+}
+
+// premiumSince: pull rates stored before then left out "premium" boosters;
+// sets with a premium pack are fetched again once.
+var premiumSince = time.Date(2026, 12, 13, 0, 0, 0, 0, time.UTC)
 
 // evTargets groups the catalog's single packs by lowercase set code and kind.
 func evTargets(c *catalog) map[string]map[string]SearchResult {
 	out := map[string]map[string]SearchResult{}
 	for _, p := range c.products {
-		kind := packKindOf(p.ProductType)
+		kind := evKindOf(p.ProductType)
 		code := strings.ToLower(strings.TrimSpace(p.SetCode))
 		if kind == "" || code == "" || isJumpstart(p.SetName, p.ProductType) {
 			continue
@@ -191,7 +207,8 @@ func refreshBoosters(ctx context.Context, pool *pgxpool.Pool, targets map[string
 		recent := newest >= now.AddDate(0, 0, -evNewSetDays).Format(time.DateOnly)
 		due := !ok || (now.Sub(s.FetchedAt) >= evRecheckDays*24*time.Hour && (recent || len(b) == 0)) ||
 			len(b) > 0 && len(setNames) == 0 || // stored before names were kept
-			len(unnamed(b, setNames)) > 0 && s.FetchedAt.Before(sourceNamesSince) // before other sets' names were
+			len(unnamed(b, setNames)) > 0 && s.FetchedAt.Before(sourceNamesSince) || // before other sets' names were
+			targets[code]["premium"].MTGStocksID != 0 && s.FetchedAt.Before(premiumSince) // before premium boosters were
 		if due && !stopped {
 			if fetched > 0 {
 				select {

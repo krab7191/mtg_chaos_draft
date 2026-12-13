@@ -24,7 +24,39 @@ var (
 	contentsNames  = map[string]string{}
 	contentsValue  = map[int]float64{} // each pack's contents value at the latest prices
 	contentsDay    time.Time
+	// contentsRun: the latest card-price load (RefreshEV), for saying why
+	// there are no contents yet: zero before the first one starts.
+	contentsRun struct {
+		started, ended time.Time
+		err            error
+	}
 )
+
+// markContentsRun records a card-price load starting (err unused) or ending.
+func markContentsRun(start bool, err error) {
+	contentsMu.Lock()
+	defer contentsMu.Unlock()
+	if start {
+		contentsRun.started, contentsRun.ended, contentsRun.err = time.Now().UTC(), time.Time{}, nil
+		return
+	}
+	contentsRun.ended, contentsRun.err = time.Now().UTC(), err
+}
+
+// contentsMissing says why no pack has contents yet. Call with contentsMu held.
+func contentsMissing() string {
+	r := contentsRun
+	switch {
+	case r.err != nil:
+		return "card prices failed to load at " + r.ended.Format("15:04") + " UTC (" + r.err.Error() + "): retrying every " +
+			evRetryDelay.String() + ", or with tomorrow's price refresh"
+	case !r.started.IsZero() && r.ended.IsZero():
+		return "card prices are loading (started " + r.started.Format("15:04") + " UTC): try again in a few minutes"
+	case r.started.IsZero():
+		return "card prices load at the end of the startup price refresh, which is still running: try again in a few minutes"
+	}
+	return "card prices loaded no packs: see the server log (pack EV)"
+}
 
 // packValue is a pack's contents value at the latest prices (0 if unknown).
 func packValue(id int) float64 {
@@ -103,6 +135,10 @@ var camelWord = regexp.MustCompile(`([a-z])([A-Z])`)
 
 // slotName turns MTGJSON sheet names into words: "foilRareMythic" → "foil rare mythic".
 func slotName(sheet string) string {
+	// "alaraPremiumRareMythic": the set's name adds nothing.
+	if i := strings.Index(sheet, "Premium"); i > 0 {
+		sheet = "premium" + sheet[i+len("Premium"):]
+	}
 	return strings.ToLower(camelWord.ReplaceAllString(sheet, "$1 $2"))
 }
 
@@ -176,7 +212,7 @@ func (h *TrendsHandler) Contents(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		msg := "no pull-rate data for this pack (MTGJSON adds sets around release)"
 		if len(contentsPacks) == 0 {
-			msg = "card prices are still loading after a restart: try again in a few minutes"
+			msg = contentsMissing()
 		}
 		http.Error(w, msg, http.StatusNotFound)
 		return

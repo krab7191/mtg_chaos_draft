@@ -2,11 +2,13 @@ package handlers
 
 import (
 	"encoding/json"
+	"errors"
 	"math"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"mtg-chaos-draft/db"
 	"mtg-chaos-draft/testhelper"
@@ -14,7 +16,12 @@ import (
 
 func resetContents(t *testing.T) {
 	t.Helper()
-	clear := func() { setContents(nil, map[string]cardPrice{}, map[string]string{}) }
+	clear := func() {
+		setContents(nil, map[string]cardPrice{}, map[string]string{})
+		contentsMu.Lock()
+		contentsRun.started, contentsRun.ended, contentsRun.err = time.Time{}, time.Time{}, nil
+		contentsMu.Unlock()
+	}
 	clear()
 	t.Cleanup(clear)
 }
@@ -36,9 +43,24 @@ func TestContents(t *testing.T) {
 	resetContents(t)
 	h := newTestTrendsHandler(t)
 
-	// Before the first EV run after a restart.
-	if code, _, body := getContents(t, h, "1"); code != 404 || !strings.Contains(body, "still loading") {
+	// Before the first card-price load after a restart, during it, after a
+	// failed one, and after one that found nothing: each says so.
+	if code, _, body := getContents(t, h, "1"); code != 404 || !strings.Contains(body, "startup price refresh, which is still running") {
 		t.Errorf("before loading: %d %s", code, body)
+	}
+	markContentsRun(true, nil)
+	if _, _, body := getContents(t, h, "1"); !strings.Contains(body, "card prices are loading (started ") {
+		t.Errorf("loading: %s", body)
+	}
+	markContentsRun(false, errors.New("mtgjson AllPricesToday.json.gz: status 503"))
+	if _, _, body := getContents(t, h, "1"); !strings.Contains(body, "failed to load at ") ||
+		!strings.Contains(body, "status 503") || !strings.Contains(body, "retrying every 30m0s") {
+		t.Errorf("failed: %s", body)
+	}
+	markContentsRun(true, nil)
+	markContentsRun(false, nil)
+	if _, _, body := getContents(t, h, "1"); !strings.Contains(body, "loaded no packs") {
+		t.Errorf("empty: %s", body)
 	}
 
 	fakeMTGJSON(t)
@@ -81,8 +103,11 @@ func TestContents(t *testing.T) {
 	if len(deals) != 1 || deals[0].Contents != 14.5 {
 		t.Errorf("listing: %+v", deals)
 	}
-	if slotName("foilRareMythic") != "foil rare mythic" {
-		t.Errorf("slot name: %q", slotName("foilRareMythic"))
+	for sheet, want := range map[string]string{"foilRareMythic": "foil rare mythic", "alaraPremiumRareMythic": "premium rare mythic",
+		"premiumCommon": "premium common"} {
+		if got := slotName(sheet); got != want {
+			t.Errorf("slot name %s: %q", sheet, got)
+		}
 	}
 }
 
