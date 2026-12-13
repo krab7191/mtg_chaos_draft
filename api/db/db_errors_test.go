@@ -35,8 +35,8 @@ func TestDB_DatabaseDown(t *testing.T) {
 		"AddPack":          func() error { return errOnly(db.AddPack(ctx, pool, 1, "P", "S", "", "Play Booster", 1, 1, &price, 14)) },
 		"UpdatePack":       func() error { return errOnly(db.UpdatePack(ctx, pool, 1, &qty, nil, nil, nil, nil, nil)) },
 		"DeletePack":       func() error { return db.DeletePack(ctx, pool, 1) },
-		"SetPackPrices":    func() error { return db.SetPackPrices(ctx, pool, map[int]*float64{1: &price}) },
-		"MovePackLanguage": func() error { return errOnly(db.MovePackLanguage(ctx, pool, 1, "ja", 1, nil)) },
+		"SetPackPrices":    func() error { return db.SetPackPrices(ctx, pool, map[int]db.PackPrice{1: {Price: &price}}) },
+		"MovePackLanguage": func() error { return errOnly(db.MovePackLanguage(ctx, pool, 1, "ja", 1, db.PackPrice{})) },
 		"PurchaseKind":     func() error { _, err := db.PurchaseKind(ctx, pool, 1); return err },
 		"GetPacksByIDs":    func() error { return errOnly(db.GetPacksByIDs(ctx, pool, []int{1})) },
 		"RecordSale": func() error {

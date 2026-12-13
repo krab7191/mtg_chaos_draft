@@ -1,0 +1,49 @@
+{
+ "153200": [
+  {
+   "name_en": "Strixhaven: School of Mages Set Booster",
+   "price": {
+    "cents": 749,
+    "currency": "USD"
+   },
+   "quantity": 25,
+   "properties_hash": {
+    "mtg_language": "jp"
+   },
+   "user": {
+    "country_code": "BE",
+    "can_sell_sealed_with_ct_zero": true
+   }
+  },
+  {
+   "name_en": "Strixhaven: School of Mages Set Booster",
+   "price": {
+    "cents": 871,
+    "currency": "USD"
+   },
+   "quantity": 10,
+   "properties_hash": {
+    "mtg_language": "en"
+   },
+   "user": {
+    "country_code": "GR",
+    "can_sell_sealed_with_ct_zero": true
+   }
+  },
+  {
+   "name_en": "Strixhaven: School of Mages Set Booster",
+   "price": {
+    "cents": 930,
+    "currency": "USD"
+   },
+   "quantity": 2,
+   "properties_hash": {
+    "mtg_language": "de"
+   },
+   "user": {
+    "country_code": "CH",
+    "can_sell_sealed_with_ct_zero": true
+   }
+  }
+ ]
+}

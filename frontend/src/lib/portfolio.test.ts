@@ -172,7 +172,7 @@ describe('activity', () => {
 describe('sorting holdings', () => {
   const pos = (packId: number, over: Partial<Position>): Position => ({
     packId, setName: `Set ${packId}`, productType: 'Play Booster', bought: 1, gifted: 0, disposed: 0, stock: 1, costed: 1,
-    uncosted: 0, opened: 0, openedCost: 0, openedGiftValue: 0, cost: 1, avgCost: 1, currentPrice: 1, value: 1,
+    uncosted: 0, opened: 0, openedCost: 0, openedGiftValue: 0, cost: 1, avgCost: 1, currentPrice: 1, estimated: false, value: 1,
     unrealized: 0, unrealizedPct: 0, realized: 0, purchaseFees: 0, ...over,
   });
   const a = pos(1, { avgCost: 3, unrealized: 50, unrealizedPct: 0.1, disposed: 1, realized: -2 });

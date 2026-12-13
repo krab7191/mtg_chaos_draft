@@ -8,7 +8,7 @@
   import SaleEdit from './SaleEdit.svelte';
   import DraftEdit from './DraftEdit.svelte';
   import { packCost, discount, verdict, formatDiscount, formatReturn, isGift, type Purchase } from '../../lib/purchases';
-  import { languageLabel } from '../../lib/deals';
+  import { languageLabel, ESTIMATE_NOTE } from '../../lib/deals';
   import { portfolio, activity, netProceeds, sortHoldings, nextHoldingSort, parseHoldingSort, type Disposal, type HoldingSort, type HoldingSortKey, money, signed, tone, packsLabel } from '../../lib/portfolio';
 
   interface Pack {
@@ -19,6 +19,7 @@
     productType: string;
     quantity: number;
     marketPrice: number | null;
+    priceEstimated?: boolean;
     mtgstocksId?: number | null;
     language?: string;
     languages?: string[];
@@ -270,8 +271,8 @@
                 </td>
                 <td class="num" data-label="In stock">{h.stock}</td>
                 <td class="num" data-label="Avg cost">{h.costed > 0 ? money(h.avgCost) : '—'}</td>
-                <td class="num" data-label="Market">{money(h.currentPrice)}</td>
-                <td class="num" data-label="Value">{money(h.value)}</td>
+                <td class="num" data-label="Market">{money(h.currentPrice)}{#if h.estimated}<span class="est" title={ESTIMATE_NOTE}>*</span>{/if}</td>
+                <td class="num" data-label="Value">{money(h.value)}{#if h.estimated && h.value != null}<span class="est" title={ESTIMATE_NOTE}>*</span>{/if}</td>
                 <td class="num group-start tone--{tone(h.unrealized)}" data-label="Unrealized">{h.unrealized != null ? signed(h.unrealized) : '—'}</td>
                 <td class="num muted-cell" data-label="%">{h.unrealizedPct != null ? formatReturn(h.unrealizedPct) : '—'}</td>
                 <td class="num tone--{tone(h.realized)}" data-label="Realized">{h.disposed > 0 ? signed(h.realized) : '—'}</td>
@@ -322,7 +323,7 @@
               {@const p = row.purchase}
               {@const each = packCost(p) / p.quantity}
               {@const gift = isGift(p)}
-              {@const d = gift ? null : discount(each, p.currentPrice)}
+              {@const d = gift || p.currentEstimated ? null : discount(each, p.currentPrice)}
               <div class="log__main">
                 {#if gift}<span class="tag tag--gift">Gift</span>{:else}<span class="tag tag--buy">Buy</span>{/if}
                 <span class="log__date">{p.purchasedOn}</span>
@@ -343,8 +344,8 @@
                     <strong>{money(p.totalPrice)}</strong> for {packsLabel(p.quantity)}{#if p.quantity > 1}&nbsp;({money(each)} each){/if}{#if p.fees > 0}&nbsp;· incl. {money(p.fees)} tax & shipping{/if}
                   {/if}
                 </span>
-                <span title="Market price per pack today">
-                  market {money(p.currentPrice)}
+                <span title={p.currentEstimated ? ESTIMATE_NOTE : 'Market price per pack today'}>
+                  market {money(p.currentPrice)}{#if p.currentEstimated}<span class="est">*</span>{/if}
                   {#if d != null}<span class="tone--{verdict(d) ?? 'none'} strong">{formatDiscount(d)}</span>{/if}
                 </span>
               </div>
@@ -413,6 +414,7 @@
 <style>
   .muted { color: var(--color-text-muted); font-size: 0.85em; }
   .strong { font-weight: 600; }
+  .est { color: var(--color-text-muted); margin-left: 0.1em; cursor: help; }
   .tone--good { color: var(--color-success); }
   .tone--bad  { color: var(--color-danger); }
   .tone--fair, .tone--none { color: inherit; }

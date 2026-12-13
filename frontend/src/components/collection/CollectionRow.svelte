@@ -1,10 +1,12 @@
 <script lang="ts">
-  import { LANGUAGES, languageLabel } from '../../lib/deals';
+  import { LANGUAGES, languageLabel, ESTIMATE_NOTE } from '../../lib/deals';
 
   interface Pack {
     id: number;
     productType: string;
     marketPrice: number | null;
+    /** marketPrice is an estimate from the English pack's price. */
+    priceEstimated?: boolean;
     quantity: number;
     cardsPerPack: number;
     language?: string;
@@ -64,8 +66,8 @@
       onclick={() => onQtyChange(pack.id, +1)}
     >+</button>
   </div>
-  <span class="price-val">
-    {pack.marketPrice != null ? `$${pack.marketPrice.toFixed(2)}` : '—'}
+  <span class="price-val" title={pack.marketPrice != null && pack.priceEstimated ? ESTIMATE_NOTE : undefined}>
+    {pack.marketPrice != null ? `$${pack.marketPrice.toFixed(2)}${pack.priceEstimated ? '*' : ''}` : '—'}
   </span>
   {#if onLanguage && movable}
     <button class="btn-lang" onclick={() => (editing ? (editing = false) : open())} title="Mark as another language">Lang</button>

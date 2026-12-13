@@ -25,19 +25,21 @@ const (
 // display. A gift's TotalPrice is what the packs were worth at market when
 // received: their cost basis, not money spent.
 type Purchase struct {
-	ID           int       `json:"id"`
-	PackID       int       `json:"packId"`
-	SetName      string    `json:"setName"`
-	ProductType  string    `json:"productType"`
-	Language     string    `json:"language"`
-	Kind         string    `json:"kind"` // KindPurchase or KindGift
-	Quantity     int       `json:"quantity"`
-	TotalPrice   float64   `json:"totalPrice"`   // paid for the whole purchase, fees included
-	Fees         float64   `json:"fees"`         // tax & shipping within TotalPrice
-	UnitPrice    float64   `json:"unitPrice"`    // totalPrice / quantity
-	CurrentPrice *float64  `json:"currentPrice"` // market per pack now
-	PurchasedOn  string    `json:"purchasedOn"`  // YYYY-MM-DD
-	CreatedAt    time.Time `json:"createdAt"`
+	ID           int      `json:"id"`
+	PackID       int      `json:"packId"`
+	SetName      string   `json:"setName"`
+	ProductType  string   `json:"productType"`
+	Language     string   `json:"language"`
+	Kind         string   `json:"kind"` // KindPurchase or KindGift
+	Quantity     int      `json:"quantity"`
+	TotalPrice   float64  `json:"totalPrice"`   // paid for the whole purchase, fees included
+	Fees         float64  `json:"fees"`         // tax & shipping within TotalPrice
+	UnitPrice    float64  `json:"unitPrice"`    // totalPrice / quantity
+	CurrentPrice *float64 `json:"currentPrice"` // market per pack now
+	// CurrentEstimated: CurrentPrice is an estimate (see CollectionPack).
+	CurrentEstimated bool      `json:"currentEstimated"`
+	PurchasedOn      string    `json:"purchasedOn"` // YYYY-MM-DD
+	CreatedAt        time.Time `json:"createdAt"`
 }
 
 // NewPurchase is a purchase or gift to record. TotalPrice is what was paid for
@@ -66,13 +68,13 @@ var ErrPurchaseNotFound = errors.New("purchase not found")
 
 const purchaseSelect = `
 	SELECT pp.id, pp.pack_id, cp.set_name, cp.product_type, cp.language, pp.kind, pp.quantity,
-	       pp.total_price, pp.fees, pp.total_price / pp.quantity, cp.market_price,
+	       pp.total_price, pp.fees, pp.total_price / pp.quantity, cp.market_price, cp.price_estimated,
 	       to_char(pp.purchased_on, 'YYYY-MM-DD'), pp.created_at`
 
 func scanPurchase(row interface{ Scan(...any) error }) (*Purchase, error) {
 	p := &Purchase{}
 	err := row.Scan(&p.ID, &p.PackID, &p.SetName, &p.ProductType, &p.Language, &p.Kind, &p.Quantity,
-		&p.TotalPrice, &p.Fees, &p.UnitPrice, &p.CurrentPrice, &p.PurchasedOn, &p.CreatedAt)
+		&p.TotalPrice, &p.Fees, &p.UnitPrice, &p.CurrentPrice, &p.CurrentEstimated, &p.PurchasedOn, &p.CreatedAt)
 	return p, err
 }
 

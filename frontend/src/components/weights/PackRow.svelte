@@ -1,10 +1,13 @@
 <script lang="ts">
   import { packsPerSlot } from '../../lib/roll';
+  import { ESTIMATE_NOTE } from '../../lib/deals';
 
   interface Pack {
     id: number;
     productType: string;
     marketPrice: number | null;
+    /** marketPrice is an estimate from the English pack's price. */
+    priceEstimated?: boolean;
     quantity: number;
     cardsPerPack: number;
   }
@@ -28,8 +31,8 @@
       class="pack-row__qty"
       title={pack.cardsPerPack <= 8 ? `${pack.cardsPerPack} cards/pack, ${slots}x per slot` : undefined}
     >{effectiveSlots}{pack.cardsPerPack <= 8 ? '*' : ''} slots</span>
-    <span class="pack-row__price">
-      {pack.marketPrice != null ? `$${pack.marketPrice.toFixed(2)}` : '—'}
+    <span class="pack-row__price" title={pack.marketPrice != null && pack.priceEstimated ? ESTIMATE_NOTE : undefined}>
+      {pack.marketPrice != null ? `$${pack.marketPrice.toFixed(2)}${pack.priceEstimated ? '*' : ''}` : '—'}
     </span>
     <div class="odds">
       <div class="odds__bar">

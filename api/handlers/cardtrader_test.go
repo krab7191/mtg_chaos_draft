@@ -2,9 +2,11 @@ package handlers
 
 import (
 	"context"
+	"encoding/json"
 	"maps"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -14,8 +16,8 @@ import (
 	"mtg-chaos-draft/testhelper"
 )
 
-// fakeCardTrader serves expansions, blueprints and listings shaped like the
-// real API (from real responses, 2026-11-19). refuseFirst answers the first
+// fakeCardTrader serves expansions, blueprints and listings in the real
+// API's shape (TestCTOffers_RealResponse decodes a captured response). refuseFirst answers the first
 // request with 429.
 // fakeStoreIDs registers the fake catalog's store ids, as storeids.go does
 // for real products: Card Kingdom 1001/1002/1004 and CardTrader blueprints
@@ -71,14 +73,14 @@ func fakeCardTrader(t *testing.T, refuseFirst bool) *atomic.Int32 {
 			_, _ = w.Write([]byte(`{"50":[]}`))
 		case r.URL.Path == "/marketplace/products" && r.URL.Query().Get("blueprint_id") == "10":
 			_, _ = w.Write([]byte(`{"10":[
-				{"price_cents":495,"price_currency":"USD","quantity":9,"on_vacation":false,"properties_hash":{"mtg_language":"jp"},"user":{"country_code":"BE","can_sell_sealed_with_ct_zero":true}},
-				{"price_cents":450,"price_currency":"USD","quantity":2,"on_vacation":false,"properties_hash":{"mtg_language":"jp"},"user":{"country_code":"IT","can_sell_sealed_with_ct_zero":true}},
-				{"price_cents":523,"price_currency":"USD","quantity":1,"on_vacation":false,"properties_hash":{"mtg_language":"en"},"user":{"country_code":"CA","can_sell_sealed_with_ct_zero":false}},
-				{"price_cents":631,"price_currency":"USD","quantity":10,"on_vacation":false,"properties_hash":{"mtg_language":"en"},"user":{"country_code":"DE","can_sell_sealed_with_ct_zero":true}},
-				{"price_cents":1250,"price_currency":"USD","quantity":5,"on_vacation":false,"properties_hash":{"mtg_language":"fr"},"user":{"country_code":"US","can_sell_sealed_with_ct_zero":false}},
-				{"price_cents":100,"price_currency":"USD","quantity":1,"on_vacation":true,"properties_hash":{"mtg_language":"en"},"user":{"country_code":"US"}},
-				{"price_cents":200,"price_currency":"EUR","quantity":1,"on_vacation":false,"properties_hash":{"mtg_language":"de"},"user":{"country_code":"DE"}},
-				{"price_cents":300,"price_currency":"USD","quantity":0,"on_vacation":false,"properties_hash":{"mtg_language":"kr"},"user":{"country_code":"KR"}}]}`))
+				{"price":{"cents":495,"currency":"USD"},"quantity":9,"on_vacation":false,"properties_hash":{"mtg_language":"jp"},"user":{"country_code":"BE","can_sell_sealed_with_ct_zero":true}},
+				{"price":{"cents":450,"currency":"USD"},"quantity":2,"on_vacation":false,"properties_hash":{"mtg_language":"jp"},"user":{"country_code":"IT","can_sell_sealed_with_ct_zero":true}},
+				{"price":{"cents":523,"currency":"USD"},"quantity":1,"on_vacation":false,"properties_hash":{"mtg_language":"en"},"user":{"country_code":"CA","can_sell_sealed_with_ct_zero":false}},
+				{"price":{"cents":631,"currency":"USD"},"quantity":10,"on_vacation":false,"properties_hash":{"mtg_language":"en"},"user":{"country_code":"DE","can_sell_sealed_with_ct_zero":true}},
+				{"price":{"cents":1250,"currency":"USD"},"quantity":5,"on_vacation":false,"properties_hash":{"mtg_language":"fr"},"user":{"country_code":"US","can_sell_sealed_with_ct_zero":false}},
+				{"price":{"cents":100,"currency":"USD"},"quantity":1,"on_vacation":true,"properties_hash":{"mtg_language":"en"},"user":{"country_code":"US"}},
+				{"price":{"cents":200,"currency":"EUR"},"quantity":1,"on_vacation":false,"properties_hash":{"mtg_language":"de"},"user":{"country_code":"DE"}},
+				{"price":{"cents":300,"currency":"USD"},"quantity":0,"on_vacation":false,"properties_hash":{"mtg_language":"kr"},"user":{"country_code":"KR"}}]}`))
 		default:
 			http.NotFound(w, r)
 		}
@@ -245,7 +247,8 @@ func TestCardTrader_SavedMatchesAreRechecked(t *testing.T) {
 // cheapest listing that's left wins for its language.
 func TestCTOffers_EachFilter(t *testing.T) {
 	l := func(cents int, lang string, edit func(*ctListing)) ctListing {
-		x := ctListing{PriceCents: cents, PriceCurrency: "USD", Quantity: 1}
+		x := ctListing{Quantity: 1}
+		x.Price.Cents, x.Price.Currency = cents, "USD"
 		x.PropertiesHash.Language = lang
 		x.User.CTZero, x.User.CountryCode = true, "US"
 		if edit != nil {
@@ -258,7 +261,7 @@ func TestCTOffers_EachFilter(t *testing.T) {
 		l(100, "", func(x *ctListing) { x.Quantity = 0 }),
 		l(100, "", func(x *ctListing) { x.OnVacation = true }),
 		l(0, "", nil),
-		l(100, "", func(x *ctListing) { x.PriceCurrency = "EUR" }),
+		l(100, "", func(x *ctListing) { x.Price.Currency = "EUR" }),
 		l(100, "", func(x *ctListing) { x.User.CTZero = false }),
 		l(400, "", nil),
 		l(900, "jp", nil),
@@ -319,5 +322,30 @@ func TestLiveCardTrader_Cache(t *testing.T) {
 	now = now.Add(time.Second)
 	if n := read(); n != 1 {
 		t.Errorf("cache expired: want 1 request, got %d", n)
+	}
+}
+
+// A real /marketplace/products response (Strixhaven Set Booster, captured
+// 2026-12-13, trimmed to the fields read). The price is nested:
+// "price":{"cents":749,"currency":"USD"}. A fixture with flat price_cents
+// once hid that every real listing decoded to $0 and was dropped.
+func TestCTOffers_RealResponse(t *testing.T) {
+	raw, err := os.ReadFile("testdata/cardtrader_marketplace_stx_set_booster.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var byBlueprint map[string][]ctListing
+	if err := json.Unmarshal(raw, &byBlueprint); err != nil {
+		t.Fatal(err)
+	}
+	got := ctOffers(db.CTBlueprint{BlueprintID: 153200, MTGStocksID: 1, Name: "Strixhaven: School of Mages Set Booster"}, byBlueprint["153200"])
+	want := map[string]float64{"de": 10.23, "en": 9.58, "ja": 8.24}
+	if len(got) != len(want) {
+		t.Fatalf("offers: %+v", got)
+	}
+	for _, o := range got {
+		if want[o.Language] != o.Price {
+			t.Errorf("%s: $%.2f, want $%.2f", o.Language, o.Price, want[o.Language])
+		}
 	}
 }

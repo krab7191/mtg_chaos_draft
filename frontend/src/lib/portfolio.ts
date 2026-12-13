@@ -47,6 +47,8 @@ export interface StockPack {
   productType: string;
   quantity: number;
   marketPrice: number | null;
+  /** marketPrice is an estimate from the English pack's price. */
+  priceEstimated?: boolean;
   language?: string;
 }
 
@@ -81,6 +83,8 @@ export interface Position {
   cost: number;
   avgCost: number;
   currentPrice: number | null;
+  /** currentPrice (and so value and unrealized) is an estimate, not a market price. */
+  estimated: boolean;
   /** All packs in stock at today's market price. */
   value: number | null;
   /** Costed packs at today's market price, minus their cost. */
@@ -160,11 +164,11 @@ export function portfolio(purchases: Purchase[], disposals: Disposal[], stock: S
     const sp = stockById.get(packId);
     const named = sp ?? (list[0].kind === 'buy' ? list[0].p : list[0].d);
     // giftCost: the part of cost that is gifts' value, shrinking with it as packs leave.
-    let held = 0, cost = 0, giftCost = 0, lastPrice: number | null = null;
+    let held = 0, cost = 0, giftCost = 0, lastPrice: number | null = null, lastEstimated = false;
     const pos: Position = {
       packId, setName: named.setName, productType: named.productType, language: named.language,
       bought: 0, gifted: 0, disposed: 0, stock: sp?.quantity ?? 0, costed: 0, uncosted: 0, opened: 0, openedCost: 0, openedGiftValue: 0,
-      cost: 0, avgCost: 0, currentPrice: null, value: null, unrealized: null, unrealizedPct: null,
+      cost: 0, avgCost: 0, currentPrice: null, estimated: false, value: null, unrealized: null, unrealizedPct: null,
       realized: 0, purchaseFees: 0,
     };
 
@@ -177,6 +181,7 @@ export function portfolio(purchases: Purchase[], disposals: Disposal[], stock: S
         cost += packCost(e.p);
         if (isGift(e.p)) giftCost += packCost(e.p);
         lastPrice = e.p.currentPrice;
+        lastEstimated = e.p.currentEstimated ?? false;
         continue;
       }
       const d = e.d;
@@ -209,6 +214,7 @@ export function portfolio(purchases: Purchase[], disposals: Disposal[], stock: S
     pos.avgCost = pos.costed > 0 ? pos.cost / pos.costed : 0;
 
     pos.currentPrice = sp?.marketPrice ?? lastPrice;
+    pos.estimated = pos.currentPrice != null && (sp?.marketPrice != null ? (sp.priceEstimated ?? false) : lastEstimated);
     if (pos.currentPrice != null) {
       if (pos.stock > 0) pos.value = pos.currentPrice * pos.stock;
       if (pos.costed > 0) {

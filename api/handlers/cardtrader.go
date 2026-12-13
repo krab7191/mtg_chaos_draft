@@ -135,10 +135,13 @@ type ctBlueprint struct {
 }
 
 type ctListing struct {
-	PriceCents     int    `json:"price_cents"`
-	PriceCurrency  string `json:"price_currency"`
-	Quantity       int    `json:"quantity"`
-	OnVacation     bool   `json:"on_vacation"`
+	// The real API nests the price: "price":{"cents":749,"currency":"USD"}.
+	Price struct {
+		Cents    int    `json:"cents"`
+		Currency string `json:"currency"`
+	} `json:"price"`
+	Quantity       int  `json:"quantity"`
+	OnVacation     bool `json:"on_vacation"`
 	PropertiesHash struct {
 		Language string `json:"mtg_language"`
 	} `json:"properties_hash"`
@@ -228,11 +231,11 @@ func fetchCardTrader(ctx context.Context, pool *pgxpool.Pool, c *catalog, idx *p
 func ctOffers(b db.CTBlueprint, listings []ctListing) []db.Offer {
 	cheapest := map[string]ctListing{}
 	for _, l := range listings {
-		if l.Quantity <= 0 || l.OnVacation || l.PriceCents <= 0 || l.PriceCurrency != "USD" || !l.User.CTZero {
+		if l.Quantity <= 0 || l.OnVacation || l.Price.Cents <= 0 || l.Price.Currency != "USD" || !l.User.CTZero {
 			continue
 		}
 		lang := ctLanguage(l.PropertiesHash.Language)
-		if cur, ok := cheapest[lang]; !ok || l.PriceCents < cur.PriceCents {
+		if cur, ok := cheapest[lang]; !ok || l.Price.Cents < cur.Price.Cents {
 			cheapest[lang] = l
 		}
 	}
@@ -253,7 +256,7 @@ func ctOffers(b db.CTBlueprint, listings []ctListing) []db.Offer {
 			URL:         fmt.Sprintf("https://www.cardtrader.com/en/cards/%d#%s", b.BlueprintID, lang),
 			MTGStocksID: b.MTGStocksID,
 			Title:       fmt.Sprintf("%s · %s · ships from %s via Zero · incl. ~10%% fee", b.Name, name, l.User.CountryCode),
-			Price:       math.Round(float64(l.PriceCents)*(1+cardTraderFee)) / 100,
+			Price:       math.Round(float64(l.Price.Cents)*(1+cardTraderFee)) / 100,
 			Available:   true,
 			Language:    lang,
 			SeenAt:      time.Now().UTC(),

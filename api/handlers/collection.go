@@ -115,11 +115,13 @@ func (h *CollectionHandler) Add(w http.ResponseWriter, r *http.Request) {
 		lang = body.Language
 	}
 	// A pack in another language than its product is priced from that
-	// language's product, or not at all: never at the other language's price.
-	// With no price sent (a new language row started from the Finance page),
-	// it's the catalog's.
+	// language's product or estimated (packPrice): never at the other
+	// language's price. With no price sent (a new language row started from
+	// the Finance page), it's the catalog's.
+	estimated := false
 	if src := priceSource(body.MTGStocksID, body.Name, lang); src != body.MTGStocksID || body.MarketPrice == nil {
-		body.MarketPrice = catalogPrice(src)
+		price, _ := packPrice(body.MTGStocksID, body.Name, lang, catalogLookup)
+		body.MarketPrice, estimated = price.Price, price.Estimated
 	}
 	if body.Gift && body.PaidPrice == nil && body.PaidTotal == nil {
 		if body.MarketPrice == nil {
@@ -148,7 +150,7 @@ func (h *CollectionHandler) Add(w http.ResponseWriter, r *http.Request) {
 	}
 	newPack := db.NewPack{MTGStocksID: body.MTGStocksID, Name: body.Name, SetName: body.SetName, SetCode: body.SetCode,
 		ProductType: body.ProductType, Language: lang, Quantity: stock, Weight: body.Weight, MarketPrice: body.MarketPrice,
-		CardsPerPack: lookupCardsPerPack(body.SetCode, body.ProductType)}
+		PriceEstimated: estimated, CardsPerPack: lookupCardsPerPack(body.SetCode, body.ProductType)}
 	var pack *db.CollectionPack
 	var purchase *db.Purchase
 	var err error
@@ -223,19 +225,15 @@ func (h *CollectionHandler) LinkPrice(w http.ResponseWriter, r *http.Request) {
 	}
 	// The new product's price, or none: never another product's. When
 	// MTGStocks can't tell, a re-link to the same product keeps its price.
-	var price *float64
-	known := true
-	if src := priceSource(body.MTGStocksID, packs[0].Name, packs[0].Language); src != 0 {
-		price, known = fetchSealedPrice(src)
-	}
+	price, known := packPrice(body.MTGStocksID, packs[0].Name, packs[0].Language, fetchSealedPrice)
 	if !known && packs[0].MTGStocksID != nil && *packs[0].MTGStocksID == body.MTGStocksID {
-		price = packs[0].MarketPrice
+		price = db.PackPrice{Price: packs[0].MarketPrice, Estimated: packs[0].PriceEstimated}
 	}
 	if _, err := db.UpdatePack(r.Context(), h.pool, id, nil, nil, nil, &body.MTGStocksID, nil, nil); err != nil {
 		http.Error(w, "db error", http.StatusInternalServerError)
 		return
 	}
-	if err := db.SetPackPrices(r.Context(), h.pool, map[int]*float64{id: price}); err != nil {
+	if err := db.SetPackPrices(r.Context(), h.pool, map[int]db.PackPrice{id: price}); err != nil {
 		http.Error(w, "db error", http.StatusInternalServerError)
 		return
 	}
@@ -269,20 +267,15 @@ func (h *CollectionHandler) RefreshPrice(w http.ResponseWriter, r *http.Request)
 	}
 	pack := &packs[0]
 	if pack.MTGStocksID != nil {
-		// No validated price in the pack's language, or no sales: unpriced.
+		// No price or estimate in the pack's language, or no sales: unpriced.
 		// When MTGStocks can't tell, the last price stays.
-		var price *float64
-		known := true
-		src := priceSource(*pack.MTGStocksID, pack.Name, pack.Language)
-		if src != 0 {
-			price, known = fetchSealedPrice(src)
-		}
+		price, known := packPrice(*pack.MTGStocksID, pack.Name, pack.Language, fetchSealedPrice)
 		if known {
-			if err := db.SetPackPrices(r.Context(), h.pool, map[int]*float64{id: price}); err != nil {
+			if err := db.SetPackPrices(r.Context(), h.pool, map[int]db.PackPrice{id: price}); err != nil {
 				http.Error(w, "db error", http.StatusInternalServerError)
 				return
 			}
-			pack.MarketPrice = price
+			pack.MarketPrice, pack.PriceEstimated = price.Price, price.Estimated && price.Price != nil
 		}
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -333,9 +326,9 @@ func (h *CollectionHandler) SetLanguage(w http.ResponseWriter, r *http.Request) 
 	if body.Quantity != nil {
 		qty = *body.Quantity
 	}
-	var price *float64
+	var price db.PackPrice
 	if p.MTGStocksID != nil {
-		price = catalogPrice(priceSource(*p.MTGStocksID, p.Name, body.Language))
+		price, _ = packPrice(*p.MTGStocksID, p.Name, body.Language, catalogLookup)
 	}
 	moved, err := db.MovePackLanguage(r.Context(), h.pool, id, body.Language, qty, price)
 	switch {

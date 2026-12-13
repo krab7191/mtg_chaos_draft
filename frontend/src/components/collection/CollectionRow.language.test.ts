@@ -2,8 +2,10 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, fireEvent, act } from '../../tests/svelte';
 import CollectionRow from './CollectionRow.svelte';
 import CollectionList from './CollectionList.svelte';
+import PackRow from '../weights/PackRow.svelte';
+import { ESTIMATE_NOTE } from '../../lib/deals';
 
-const pack: { id: number; productType: string; marketPrice: number | null; quantity: number; cardsPerPack: number; language: string; languages?: string[] } = { id: 1, productType: 'Collector Booster', marketPrice: 165.08, quantity: 6, cardsPerPack: 15, language: 'en' };
+const pack: { id: number; productType: string; marketPrice: number | null; quantity: number; cardsPerPack: number; language: string; languages?: string[]; priceEstimated?: boolean } = { id: 1, productType: 'Collector Booster', marketPrice: 165.08, quantity: 6, cardsPerPack: 15, language: 'en' };
 
 const btn = (c: HTMLElement, label: string) =>
   Array.from(c.querySelectorAll('button')).find(b => b.textContent?.trim() === label) as HTMLButtonElement;
@@ -158,5 +160,25 @@ describe('CollectionList language moves', () => {
     expect(rows(container)).toEqual(['Collector Booster 6 $165.08', 'Play Booster 3 $9.80']);
     expect(container.querySelector('.lang-form')).not.toBeNull();
     vi.unstubAllGlobals();
+  });
+});
+
+describe('estimated prices', () => {
+  it('marks an estimate with an asterisk and says why', () => {
+    const price = mount({ language: 'ja', marketPrice: 7.84, priceEstimated: true }).container.querySelector('.price-val')!;
+    expect(price.textContent?.trim()).toBe('$7.84*');
+    expect(price.getAttribute('title')).toBe(ESTIMATE_NOTE);
+    const real = mount().container.querySelector('.price-val')!;
+    expect(real.textContent?.trim()).toBe('$165.08');
+    expect(real.hasAttribute('title')).toBe(false);
+  });
+
+  it('marks it on the weights page too', () => {
+    const row = (over: Record<string, unknown>) => render(PackRow, { props: {
+      pack: { id: 1, productType: 'Booster Pack', marketPrice: 8.09, quantity: 2, cardsPerPack: 15, ...over },
+      odds: 10, multiplier: 1, onMultChange: vi.fn() } }).container.querySelector('.pack-row__price')!;
+    expect(row({ priceEstimated: true }).textContent?.trim()).toBe('$8.09*');
+    expect(row({ priceEstimated: true }).getAttribute('title')).toBe(ESTIMATE_NOTE);
+    expect(row({}).textContent?.trim()).toBe('$8.09');
   });
 });

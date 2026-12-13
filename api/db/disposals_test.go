@@ -218,7 +218,7 @@ func TestMovePackLanguage(t *testing.T) {
 	pool := testhelper.Pool(t)
 	testhelper.Truncate(t, pool, "collection_packs")
 	ctx := context.Background()
-	if _, err := db.MovePackLanguage(ctx, pool, 999999, "ja", 1, nil); !errors.Is(err, db.ErrPackNotFound) {
+	if _, err := db.MovePackLanguage(ctx, pool, 999999, "ja", 1, db.PackPrice{}); !errors.Is(err, db.ErrPackNotFound) {
 		t.Errorf("missing pack: %v", err)
 	}
 	// A legacy row with no MTGStocks id still moves, to a new row.
@@ -227,11 +227,11 @@ func TestMovePackLanguage(t *testing.T) {
 		VALUES ('Old', 'Old Set', 'Booster', 3) RETURNING id`).Scan(&id); err != nil {
 		t.Fatalf("legacy row: %v", err)
 	}
-	moved, err := db.MovePackLanguage(ctx, pool, id, "de", 1, nil)
+	moved, err := db.MovePackLanguage(ctx, pool, id, "de", 1, db.PackPrice{})
 	if err != nil || moved.ID == id || moved.Language != "de" || moved.Quantity != 1 || moved.MTGStocksID != nil {
 		t.Errorf("legacy move: %+v %v", moved, err)
 	}
-	if _, err := db.MovePackLanguage(ctx, pool, id, "de", -1, nil); !errors.Is(err, db.ErrNotEnoughStock) {
+	if _, err := db.MovePackLanguage(ctx, pool, id, "de", -1, db.PackPrice{}); !errors.Is(err, db.ErrNotEnoughStock) {
 		t.Errorf("negative quantity: %v", err)
 	}
 }

@@ -171,6 +171,7 @@ func TestApplyCatalogPrices_ByLanguage(t *testing.T) {
 	en := addLangPack(t, 8893, "Collector Booster Pack", "en", 2, &old)
 	ja := addLangPack(t, 8893, "Collector Booster Pack", "ja", 1, nil)
 	play := addLangPack(t, 8890, "Play Booster Pack", "ja", 1, &old) // wrongly priced before
+	de := addLangPack(t, 8890, "Play Booster Pack", "de", 1, &old)   // no estimate for German
 	gone := addLangPack(t, 1234, "Old Pack", "en", 1, &old)          // not in the catalog
 	asking := addLangPack(t, 488, "Italian Booster Pack", "it", 1, &old)
 
@@ -179,14 +180,18 @@ func TestApplyCatalogPrices_ByLanguage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p := packByID(t, en.ID).MarketPrice; p == nil || *p != 165.08 {
-		t.Errorf("English: %v", p)
+	if p := packByID(t, en.ID); p.MarketPrice == nil || *p.MarketPrice != 165.08 || p.PriceEstimated {
+		t.Errorf("English: %+v", p)
 	}
-	if p := packByID(t, ja.ID).MarketPrice; p == nil || *p != 85.65 {
-		t.Errorf("Japanese collector: %v", p)
+	if p := packByID(t, ja.ID); p.MarketPrice == nil || *p.MarketPrice != 85.65 || p.PriceEstimated {
+		t.Errorf("Japanese collector, from its own product: %+v", p)
 	}
-	if p := packByID(t, play.ID).MarketPrice; p != nil {
-		t.Errorf("Japanese play booster has no verified price, got %v", *p)
+	// No Japanese play booster product: 80% of the English $9.80.
+	if p := packByID(t, play.ID); p.MarketPrice == nil || *p.MarketPrice != 7.84 || !p.PriceEstimated {
+		t.Errorf("Japanese play booster estimate: %+v", p)
+	}
+	if p := packByID(t, de.ID); p.MarketPrice != nil || p.PriceEstimated {
+		t.Errorf("German has no estimate: %+v", p)
 	}
 	if p := packByID(t, asking.ID).MarketPrice; p != nil {
 		t.Errorf("an asking price isn't a market price, got %v", *p)
@@ -358,8 +363,9 @@ func TestSetLanguage_WholeRowTakesItsHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 	rr, ja := setLanguage(t, strconv.Itoa(en.ID), map[string]any{"language": "ja"})
-	if rr.Code != http.StatusOK || ja.ID != en.ID || ja.Language != "ja" || ja.Quantity != 3 || ja.MarketPrice != nil {
-		t.Fatalf("relabel: %d %+v", rr.Code, ja)
+	if rr.Code != http.StatusOK || ja.ID != en.ID || ja.Language != "ja" || ja.Quantity != 3 ||
+		ja.MarketPrice == nil || *ja.MarketPrice != 7.84 || !ja.PriceEstimated {
+		t.Fatalf("relabel, estimated at 80%% of $9.80: %d %+v", rr.Code, ja)
 	}
 
 	// A row joining one already in that language brings its purchases and sales.
@@ -413,12 +419,28 @@ func TestRefreshPrice_ForeignPackWithoutVerifiedPrice(t *testing.T) {
 	testhelper.Truncate(t, testhelper.Pool(t), "collection_packs")
 	old := 9.8
 	ja := addLangPack(t, 8890, "Play Booster Pack", "ja", 1, &old)
-	rr, pack := callRefreshPrice(t, strconv.Itoa(ja.ID))
-	if rr.Code != http.StatusOK || pack.MarketPrice != nil {
-		t.Errorf("a Japanese pack without its own product loses the English price: %d %+v", rr.Code, pack)
-	}
-	if p := packByID(t, ja.ID).MarketPrice; p != nil {
-		t.Errorf("stored price should be cleared: %v", *p)
+	de := addLangPack(t, 8890, "Play Booster Pack", "de", 1, &old)
+	var asked []string
+	withMockClientFunc(func(r *http.Request) (int, string) {
+		asked = append(asked, r.URL.Path)
+		return 200, `{"latestPrice":{"market":9.8}}`
+	}, func() {
+		// Japanese: an estimate from the English product's price.
+		rr, pack := callRefreshPrice(t, strconv.Itoa(ja.ID))
+		if rr.Code != http.StatusOK || pack.MarketPrice == nil || *pack.MarketPrice != 7.84 || !pack.PriceEstimated {
+			t.Errorf("Japanese estimate: %d %+v", rr.Code, pack)
+		}
+		if p := packByID(t, ja.ID); p.MarketPrice == nil || *p.MarketPrice != 7.84 || !p.PriceEstimated {
+			t.Errorf("stored estimate: %+v", p)
+		}
+		// German: no estimate, so the English price is cleared, unasked.
+		rr, pack = callRefreshPrice(t, strconv.Itoa(de.ID))
+		if rr.Code != http.StatusOK || pack.MarketPrice != nil || pack.PriceEstimated {
+			t.Errorf("German loses the English price: %d %+v", rr.Code, pack)
+		}
+	})
+	if len(asked) != 1 || asked[0] != "/sealed/8890" {
+		t.Errorf("only the Japanese estimate asks MTGStocks: %v", asked)
 	}
 }
 
@@ -440,15 +462,31 @@ func TestRefreshPrice_ForeignPackUsesItsProduct(t *testing.T) {
 	}
 }
 
-func TestLinkPrice_ForeignPackStaysUnpriced(t *testing.T) {
+func TestLinkPrice_ForeignPackEstimatedOrUnpriced(t *testing.T) {
 	testhelper.Truncate(t, testhelper.Pool(t), "collection_packs")
 	ja := addLangPack(t, 8890, "Play Booster Pack", "ja", 1, nil)
-	withMockClient(200, `{"latestPrice":{"market":9.8}}`, func() {
-		rr := callLinkPrice(t, strconv.Itoa(ja.ID), `{"mtgstocksId": 8890}`)
+	de := addLangPack(t, 8890, "Play Booster Pack", "de", 1, nil)
+	link := func(id int) db.CollectionPack {
+		rr := callLinkPrice(t, strconv.Itoa(id), `{"mtgstocksId": 8890}`)
 		var p db.CollectionPack
 		_ = json.Unmarshal(rr.Body.Bytes(), &p)
-		if rr.Code != http.StatusOK || p.MarketPrice != nil {
-			t.Errorf("link: %d %+v", rr.Code, p)
+		if rr.Code != http.StatusOK {
+			t.Errorf("link %d: %d", id, rr.Code)
+		}
+		return p
+	}
+	withMockClient(200, `{"latestPrice":{"market":9.8}}`, func() {
+		if p := link(ja.ID); p.MarketPrice == nil || *p.MarketPrice != 7.84 || !p.PriceEstimated {
+			t.Errorf("Japanese estimate: %+v", p)
+		}
+		if p := link(de.ID); p.MarketPrice != nil || p.PriceEstimated {
+			t.Errorf("German stays unpriced: %+v", p)
+		}
+	})
+	// MTGStocks can't tell: a re-link to the same product keeps its estimate.
+	withMockClient(500, `oops`, func() {
+		if p := link(ja.ID); p.MarketPrice == nil || *p.MarketPrice != 7.84 || !p.PriceEstimated {
+			t.Errorf("kept estimate: %+v", p)
 		}
 	})
 	if rr := callLinkPrice(t, "999999", `{"mtgstocksId": 8890}`); rr.Code != http.StatusNotFound {
@@ -537,3 +575,49 @@ func TestCollectionAdd_ReturnsAllowedLanguages(t *testing.T) {
 		t.Errorf("languages: %v %s", err, rr.Body)
 	}
 }
+
+func TestPackPrice(t *testing.T) {
+	prices := map[int]*float64{8890: fp(9.8), 8893: fp(165.08), 9376: fp(85.65)}
+	lookup := func(id int) (*float64, bool) { p, ok := prices[id]; return p, ok }
+	cases := []struct {
+		name, product, lang string
+		id                  int
+		want                *float64
+		estimated, known    bool
+	}{
+		{"English", "Play Booster Pack", "en", 8890, fp(9.8), false, true},
+		{"own Japanese product", "Collector Booster Pack", "ja", 8893, fp(85.65), false, true},
+		{"Japanese estimate", "Play Booster Pack", "ja", 8890, fp(7.84), true, true},
+		{"Spanish estimate", "Play Booster Pack", "es", 8890, fp(9.8), true, true},
+		{"French estimate", "Play Booster Pack", "fr", 8890, fp(9.8), true, true},
+		{"no German estimate", "Play Booster Pack", "de", 8890, nil, false, true},
+		// A foreign product's packs are only in its language: no estimate
+		// from a price that isn't English.
+		{"foreign product", "German Booster Pack", "ja", 478, nil, false, true},
+		{"English price unknown", "Play Booster Pack", "ja", 1, nil, false, false},
+	}
+	for _, c := range cases {
+		got, known := packPrice(c.id, c.product, c.lang, lookup)
+		if known != c.known || got.Estimated != c.estimated || (got.Price == nil) != (c.want == nil) ||
+			(c.want != nil && *got.Price != *c.want) {
+			t.Errorf("%s: %+v known=%v", c.name, got, known)
+		}
+	}
+}
+
+func TestCollectionAdd_EstimatesForeignPack(t *testing.T) {
+	testhelper.Truncate(t, testhelper.Pool(t), "collection_packs")
+	withTestCatalog(t, map[int]float64{8890: 9.8})
+	rr, p := postCollection(t, map[string]any{"mtgstocksId": 8890, "name": "Play Booster Pack", "setName": "Final Fantasy",
+		"setCode": "FIN", "productType": "Play Booster", "language": "es", "marketPrice": 50})
+	if rr.Code != http.StatusCreated || p.MarketPrice == nil || *p.MarketPrice != 9.8 || !p.PriceEstimated {
+		t.Errorf("Spanish pack, estimated from the English price (not the one sent): %d %+v", rr.Code, p)
+	}
+	rr, p = postCollection(t, map[string]any{"mtgstocksId": 8890, "name": "Play Booster Pack", "setName": "Final Fantasy",
+		"setCode": "FIN", "productType": "Play Booster", "marketPrice": 9.5})
+	if rr.Code != http.StatusCreated || p.MarketPrice == nil || *p.MarketPrice != 9.5 || p.PriceEstimated {
+		t.Errorf("English pack keeps the price sent: %d %+v", rr.Code, p)
+	}
+}
+
+func fp(v float64) *float64 { return &v }

@@ -174,7 +174,7 @@ func TestSetPackPrices(t *testing.T) {
 
 	pack, _ := db.AddPack(ctx, pool, 88888, "Eldraine", "Throne of Eldraine", "", "draft_booster", 1, 1.0, nil, 15)
 
-	if err := db.SetPackPrices(ctx, pool, map[int]*float64{pack.ID: fptr(24.99)}); err != nil {
+	if err := db.SetPackPrices(ctx, pool, map[int]db.PackPrice{pack.ID: {Price: fptr(24.99)}}); err != nil {
 		t.Fatalf("SetPackPrices: %v", err)
 	}
 	packs, _ := db.GetPacksByIDs(ctx, pool, []int{pack.ID})
@@ -182,7 +182,7 @@ func TestSetPackPrices(t *testing.T) {
 		t.Errorf("price not updated, got: %v", packs)
 	}
 	// nil clears a price (no validated price in the pack's language).
-	if err := db.SetPackPrices(ctx, pool, map[int]*float64{pack.ID: nil}); err != nil {
+	if err := db.SetPackPrices(ctx, pool, map[int]db.PackPrice{pack.ID: {}}); err != nil {
 		t.Fatalf("SetPackPrices nil: %v", err)
 	}
 	packs, _ = db.GetPacksByIDs(ctx, pool, []int{pack.ID})
@@ -193,7 +193,77 @@ func TestSetPackPrices(t *testing.T) {
 
 func TestSetPackPrices_EmptyMap(t *testing.T) {
 	pool := testhelper.Pool(t)
-	if err := db.SetPackPrices(context.Background(), pool, map[int]*float64{}); err != nil {
+	if err := db.SetPackPrices(context.Background(), pool, map[int]db.PackPrice{}); err != nil {
 		t.Errorf("SetPackPrices with empty map: %v", err)
 	}
 }
+
+// An estimated price is flagged until a real one replaces it: a sales price,
+// or one typed in. Purchases show the flag with the pack's current price.
+func TestPriceEstimated(t *testing.T) {
+	pool := testhelper.Pool(t)
+	testhelper.Truncate(t, pool, "collection_packs")
+	ctx := context.Background()
+	get := func(id int) db.CollectionPack {
+		packs, err := db.GetPacksByIDs(ctx, pool, []int{id})
+		if err != nil || len(packs) != 1 {
+			t.Fatalf("pack %d: %v %v", id, packs, err)
+		}
+		return packs[0]
+	}
+
+	pack, err := db.InsertPack(ctx, pool, db.NewPack{MTGStocksID: 77701, Name: "Booster Pack", SetName: "Ixalan",
+		ProductType: "Booster", Language: "fr", Quantity: 2, Weight: 1, MarketPrice: fptr(4.15), PriceEstimated: true})
+	if err != nil || !pack.PriceEstimated {
+		t.Fatalf("insert: %+v %v", pack, err)
+	}
+	// No price, nothing to flag.
+	bare, _ := db.InsertPack(ctx, pool, db.NewPack{MTGStocksID: 77702, Name: "Booster Pack", SetName: "Ixalan",
+		ProductType: "Booster", Language: "ja", Quantity: 1, Weight: 1, PriceEstimated: true})
+	if bare.PriceEstimated {
+		t.Errorf("no price is no estimate: %+v", bare)
+	}
+
+	buy, err := db.LogPurchase(ctx, pool, pack.ID, db.NewPurchase{Quantity: 2, TotalPrice: 9.63}, false)
+	if err != nil || buy.CurrentPrice == nil || !buy.CurrentEstimated {
+		t.Errorf("purchase shows the estimate: %+v %v", buy, err)
+	}
+
+	// A sales price replaces the estimate; an estimate with no price is none.
+	_ = db.SetPackPrices(ctx, pool, map[int]db.PackPrice{pack.ID: {Price: fptr(4.5)}})
+	if p := get(pack.ID); p.PriceEstimated {
+		t.Errorf("sales price: %+v", p)
+	}
+	_ = db.SetPackPrices(ctx, pool, map[int]db.PackPrice{pack.ID: {Estimated: true}})
+	if p := get(pack.ID); p.PriceEstimated || p.MarketPrice != nil {
+		t.Errorf("cleared: %+v", p)
+	}
+	_ = db.SetPackPrices(ctx, pool, map[int]db.PackPrice{pack.ID: {Price: fptr(4.15), Estimated: true}})
+
+	// Editing the notes keeps the estimate; typing a price ends it.
+	if p, _ := db.UpdatePack(ctx, pool, pack.ID, nil, nil, sptr("x"), nil, nil, nil); !p.PriceEstimated {
+		t.Errorf("notes edit: %+v", p)
+	}
+	if p, _ := db.UpdatePack(ctx, pool, pack.ID, nil, nil, nil, nil, fptr(5), nil); p.PriceEstimated || *p.MarketPrice != 5 {
+		t.Errorf("typed price: %+v", p)
+	}
+
+	// Moving packs to another language takes that language's price and flag,
+	// on every path: relabelled, split off, or merged into its row.
+	moved, err := db.MovePackLanguage(ctx, pool, pack.ID, "ja", 1, db.PackPrice{Price: fptr(3.32), Estimated: true})
+	if err != nil || !moved.PriceEstimated || moved.ID == pack.ID {
+		t.Errorf("split off: %+v %v", moved, err)
+	}
+	merged, err := db.MovePackLanguage(ctx, pool, pack.ID, "ja", 1, db.PackPrice{Price: fptr(3.4)})
+	if err != nil || merged.PriceEstimated || merged.ID != moved.ID || merged.Quantity != 2 {
+		t.Errorf("merged, sales price: %+v %v", merged, err)
+	}
+	empty, _ := db.InsertPack(ctx, pool, db.NewPack{MTGStocksID: 77703, Name: "Booster Pack", SetName: "Ixalan",
+		ProductType: "Booster", Quantity: 1, Weight: 1})
+	relabel, err := db.MovePackLanguage(ctx, pool, empty.ID, "es", 1, db.PackPrice{Price: fptr(6), Estimated: true})
+	if err != nil || relabel.ID != empty.ID || !relabel.PriceEstimated {
+		t.Errorf("relabel: %+v %v", relabel, err)
+	}
+}
+
+func sptr(s string) *string { return &s }

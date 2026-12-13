@@ -96,6 +96,9 @@ export const LANGUAGES: Record<string, string> = {
   pt: 'Portuguese', zh: 'Chinese', ko: 'Korean', ru: 'Russian', other: 'Foreign',
 };
 
+/** Tooltip for a price marked with an asterisk: a foreign pack with no market price of its own. */
+export const ESTIMATE_NOTE = "Estimate: a share of the English pack's market price. This language has no market price of its own.";
+
 /** A listing's language for display; null for English (the default). */
 export function languageLabel(lang: string | undefined): string | null {
   if (!lang || lang === 'en') return null;

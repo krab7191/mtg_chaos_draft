@@ -16,6 +16,8 @@ export interface Purchase {
   unitPrice: number;
   /** Market price per pack today. */
   currentPrice: number | null;
+  /** currentPrice is an estimate from the English pack's price (see ESTIMATE_NOTE). */
+  currentEstimated?: boolean;
   /** YYYY-MM-DD */
   purchasedOn: string;
 }
