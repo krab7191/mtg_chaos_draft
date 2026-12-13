@@ -263,7 +263,7 @@
                         h.gifted > 0 ? `${h.gifted} gifted` : '',
                         h.disposed > 0 ? `${h.disposed} sold/drafted` : '',
                         h.opened > 0 ? `${h.opened} opened or given away` : '',
-                        h.uncosted > 0 && h.bought + h.gifted > 0 ? `${h.uncosted} with no logged cost` : '',
+                        h.uncosted > 0 ? `${h.uncosted} with no logged cost` : '',
                       ].filter(Boolean).join(' · ')}
                     </span>
                   {/if}

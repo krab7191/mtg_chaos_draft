@@ -95,37 +95,29 @@ func TestFetchSealedPrice_PrefersMarket(t *testing.T) {
 	// Real Core Set 2020 snapshot: TCGplayer showed $6.55 market.
 	withMockClient(200, `{"latestPrice":{"low":4.50,"average":6.74,"market":6.62}}`, func() {
 		price, ok := fetchSealedPrice(1)
-		if !ok {
-			t.Fatal("want ok=true")
+		if !ok || price == nil {
+			t.Fatal("want a price")
 		}
-		if price != 6.62 {
-			t.Errorf("want market 6.62, got %v", price)
-		}
-	})
-}
-
-func TestFetchSealedPrice_FallsBackToAverage(t *testing.T) {
-	withMockClient(200, `{"latestPrice":{"low":4.50,"market":0,"average":12.34}}`, func() {
-		price, ok := fetchSealedPrice(1)
-		if !ok {
-			t.Fatal("want ok=true")
-		}
-		if price != 12.34 {
-			t.Errorf("want 12.34, got %v", price)
+		if *price != 6.62 {
+			t.Errorf("want market 6.62, got %v", *price)
 		}
 	})
 }
 
-func TestFetchSealedPrice_FallsBackToLow(t *testing.T) {
-	withMockClient(200, `{"latestPrice":{"low":4.50,"market":null,"average":null}}`, func() {
-		price, ok := fetchSealedPrice(1)
-		if !ok {
-			t.Fatal("want ok=true")
-		}
-		if price != 4.50 {
-			t.Errorf("want 4.50, got %v", price)
-		}
-	})
+// Asking prices aren't what packs sell for: with no market price (no
+// recent sales) a pack has no price, and the caller clears the old one.
+func TestFetchSealedPrice_AskingPricesAreNoPrice(t *testing.T) {
+	for _, body := range []string{
+		`{"latestPrice":{"low":4.50,"market":0,"average":12.34}}`,
+		`{"latestPrice":{"low":4.50,"market":null,"average":null}}`,
+	} {
+		withMockClient(200, body, func() {
+			price, known := fetchSealedPrice(1)
+			if !known || price != nil {
+				t.Errorf("%s: want known and no price, got %v %v", body, price, known)
+			}
+		})
+	}
 }
 
 func TestFetchSealedPrice_Non200(t *testing.T) {
@@ -166,9 +158,9 @@ func TestFetchSealedPrice_NilLatestPrice(t *testing.T) {
 
 func TestFetchSealedPrice_AllZero(t *testing.T) {
 	withMockClient(200, `{"latestPrice":{"average":0,"market":0,"low":0}}`, func() {
-		_, ok := fetchSealedPrice(1)
-		if ok {
-			t.Error("want ok=false when all prices are 0")
+		// MTGStocks answered: the product has no price, which clears the old one.
+		if price, known := fetchSealedPrice(1); !known || price != nil {
+			t.Errorf("want known and no price, got %v %v", price, known)
 		}
 	})
 }
@@ -253,7 +245,7 @@ func TestProxyMTGStocks_BacksOffAfterFailure(t *testing.T) {
 		currentCatalog, lastLiveAttempt = &catalog{prices: map[int]float64{1: 2.5}}, time.Now()
 		catalogMu.Unlock()
 		defer resetProductsCache()
-		if price, ok := fetchSealedPrice(1); !ok || price != 2.5 {
+		if price, ok := fetchSealedPrice(1); !ok || price == nil || *price != 2.5 {
 			t.Errorf("want cached 2.5, got %v %v", price, ok)
 		}
 	})

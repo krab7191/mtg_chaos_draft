@@ -86,7 +86,7 @@ func catalogPrice(mtgstocksID int) *float64 {
 	if err != nil {
 		return nil
 	}
-	if price, ok := c.prices[mtgstocksID]; ok {
+	if price, ok := c.prices[mtgstocksID]; ok && !c.listingOnly[mtgstocksID] {
 		return &price
 	}
 	return nil
@@ -96,14 +96,17 @@ func catalogPrice(mtgstocksID int) *float64 {
 // prices, by pack id. Packs whose price product isn't in the catalog are left
 // out (they keep their last price); packs with no validated price in their
 // language map to nil, which clears any price they had.
-func collectionPrices(packs []db.CollectionPack, prices map[int]float64) map[int]*float64 {
+//
+// A product priced only from asking prices (noSales) clears the pack's price:
+// an asking price isn't what packs sell for.
+func collectionPrices(packs []db.CollectionPack, prices map[int]float64, noSales map[int]bool) map[int]*float64 {
 	out := map[int]*float64{}
 	for _, p := range packs {
 		if p.MTGStocksID == nil {
 			continue
 		}
 		src := priceSource(*p.MTGStocksID, p.Name, p.Language)
-		if src == 0 {
+		if src == 0 || noSales[src] {
 			out[p.ID] = nil
 			continue
 		}
@@ -116,10 +119,10 @@ func collectionPrices(packs []db.CollectionPack, prices map[int]float64) map[int
 
 // applyCatalogPrices sets every collection pack's market price from the
 // catalog's prices (see collectionPrices).
-func applyCatalogPrices(ctx context.Context, pool *pgxpool.Pool, prices map[int]float64) error {
+func applyCatalogPrices(ctx context.Context, pool *pgxpool.Pool, prices map[int]float64, noSales map[int]bool) error {
 	packs, err := db.ListCollection(ctx, pool)
 	if err != nil {
 		return err
 	}
-	return db.SetPackPrices(ctx, pool, collectionPrices(packs, prices))
+	return db.SetPackPrices(ctx, pool, collectionPrices(packs, prices, noSales))
 }

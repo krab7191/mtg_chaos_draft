@@ -86,6 +86,13 @@ describe('Finance overview', () => {
     expect(text(container.querySelector('.holdings tbody tr'))).toContain('30 bought · 22 opened or given away');
   });
 
+  it('says which rows hold packs with no logged cost, also rows never logged', () => {
+    const neverLogged = { id: 3, setName: 'Foundations', productType: 'Collector Booster', quantity: 3, marketPrice: 30 };
+    const { container } = setup({ packs: [...packs, neverLogged] });
+    const row = Array.from(container.querySelectorAll('.holdings tbody tr')).find(r => text(r).includes('Foundations'))!;
+    expect(text(row)).toContain('3 with no logged cost');
+  });
+
   it('shows holdings per pack from stock', () => {
     const { container } = setup();
     const row = container.querySelector('.holdings tbody tr')!;

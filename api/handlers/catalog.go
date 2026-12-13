@@ -99,15 +99,22 @@ func getMTGStocksProducts() ([]SearchResult, error) {
 	return c.products, nil
 }
 
-// cachedSealedPrice is the catalog's price for a product, for when a live
-// per-product lookup fails.
-func cachedSealedPrice(mtgstocksID int) (float64, bool) {
+// cachedSealedPrice is the catalog's market price for a product, for when a
+// live per-product lookup fails: nil when it has only asking prices; known is
+// false when the catalog doesn't have the product.
+func cachedSealedPrice(mtgstocksID int) (price *float64, known bool) {
 	c, err := getCatalog()
 	if err != nil {
-		return 0, false
+		return nil, false
 	}
-	price, ok := c.prices[mtgstocksID]
-	return price, ok
+	p, ok := c.prices[mtgstocksID]
+	if !ok {
+		return nil, false
+	}
+	if c.listingOnly[mtgstocksID] {
+		return nil, true
+	}
+	return &p, true
 }
 
 func fetchLiveCatalog() (*catalog, error) {
@@ -165,8 +172,35 @@ func saveCatalog(raw []byte, c *catalog) {
 // code. Without one a product can't be placed in Trends' year window or get
 // its new-set and floor signals.
 var missingReleaseDates = map[string]string{
-	"MBC": "2026-11-13", // Mystery Booster: Commander Edition: wide release at MagicCon Atlanta (Gen Con debut 2026-07-30 was a small convention batch; prices start with the wide release)
-	"MB2": "2024-08-02", // Mystery Booster 2
+	// Mystery Booster: Commander Edition: Gen Con debut 2026-07-30 was a small
+	// convention batch; "available at MagicCon: Atlanta on November 13–15"
+	// (Wizards, magic.wizards.com/en/news/feature/whats-inside-mystery-booster-commander-edition).
+	"MBC": "2026-11-13",
+	// Mystery Booster 2: NOT VERIFIED against Wizards. Wizards gives no single
+	// release date (announced at Gen Con 2024-08-02, orders from 2024-08-19,
+	// first sold at MagicCon Las Vegas); this is the announcement date.
+	"MB2": "2024-08-02",
+}
+
+// officialReleaseDates replaces MTGStocks' date where it differs from
+// Wizards' official release date, by MTGStocks set code. Wizards' Release
+// Notes ("official release date") come first; sets older than release notes
+// use Gatherer (gatherer.wizards.com/sets), Wizards' own record, which MTGStocks
+// matches for every other pre-2004 set. (Gatherer's dates for modern sets are
+// when cards went into Gatherer, not the release: not used for those.)
+var officialReleaseDates = map[string]string{
+	"MSH": "2026-06-26", // Marvel Super Heroes: magic.wizards.com/en/products ("June 26, 2026"); MTGStocks 2026-06-04
+	"FIN": "2025-06-13", // Final Fantasy: magic.wizards.com/en/products ("June 13, 2025"); MTGStocks 2025-06-26
+	"UNF": "2022-10-07", // Unfinity: magic.wizards.com/en/news/announcements/unfinity-coming-october-7; MTGStocks has the cancelled 2022-04-01
+	"AFR": "2021-07-23", // Release Notes: "official release date, Friday, July 23, 2021"; MTGStocks has prerelease 2021-07-16
+	"MH2": "2021-06-18", // Release Notes: "official release date, Friday, June 18, 2021"; MTGStocks 2021-06-11
+	// Mystery Booster retail ("WPN version ... starting March 13, 2020"):
+	// magic.wizards.com/en/news/announcements/mystery-booster-revealed-2019-11-11; MTGStocks 2019-11-07 is the convention edition's.
+	"RMB1": "2020-03-13",
+	"RNA":  "2019-01-25", // Release Notes: "official release date: Friday, January 25, 2019"; MTGStocks has prerelease 2019-01-19
+	"MRD":  "2003-10-02", // Gatherer; MTGStocks 2003-10-03
+	"TMP":  "1997-10-14", // Gatherer; MTGStocks 1997-10-13
+	"MIR":  "1996-10-08", // Gatherer; MTGStocks 1996-10-07
 }
 
 // parseCatalog turns a raw MTGStocks /sealed response into a catalog.
@@ -176,6 +210,9 @@ func parseCatalog(raw []byte) (*catalog, error) {
 		return nil, fmt.Errorf("mtgstocks decode: %w", err)
 	}
 	for i := range sets {
+		if d, ok := officialReleaseDates[sets[i].Abbreviation]; ok {
+			sets[i].Date = d
+		}
 		if sets[i].Date == "" {
 			sets[i].Date = missingReleaseDates[sets[i].Abbreviation]
 		}
@@ -391,7 +428,7 @@ func (h *CatalogHandler) Upload(w http.ResponseWriter, r *http.Request) {
 	currentCatalog = c
 	catalogMu.Unlock()
 
-	if err := applyCatalogPrices(r.Context(), h.pool, c.prices); err != nil {
+	if err := applyCatalogPrices(r.Context(), h.pool, c.prices, c.listingOnly); err != nil {
 		log.Printf("catalog upload: updating collection prices: %v", err)
 	}
 	log.Printf("catalog upload: %d sealed products", len(c.products))

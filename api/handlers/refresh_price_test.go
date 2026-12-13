@@ -42,13 +42,22 @@ func callRefreshPrice(t *testing.T, id string) (*httptest.ResponseRecorder, db.C
 
 func TestRefreshPrice_UpdatesWithLivePrice(t *testing.T) {
 	pack := seedPriceTestPack(t, 4.00)
-	withMockClient(200, `{"latestPrice":{"average":6.25}}`, func() {
+	withMockClient(200, `{"latestPrice":{"market":6.25,"average":7}}`, func() {
 		rr, got := callRefreshPrice(t, strconv.Itoa(pack.ID))
 		if rr.Code != http.StatusOK {
 			t.Fatalf("status: want 200, got %d — %s", rr.Code, rr.Body)
 		}
 		if got.MarketPrice == nil || *got.MarketPrice != 6.25 {
 			t.Errorf("marketPrice: want 6.25, got %v", got.MarketPrice)
+		}
+	})
+	// No sales any more: an asking price isn't a market price, so the old one goes.
+	withMockClient(200, `{"latestPrice":{"average":6.25}}`, func() {
+		if _, got := callRefreshPrice(t, strconv.Itoa(pack.ID)); got.MarketPrice != nil {
+			t.Errorf("asking price only: want no price, got %v", *got.MarketPrice)
+		}
+		if p := packByID(t, pack.ID).MarketPrice; p != nil {
+			t.Errorf("stored: want no price, got %v", *p)
 		}
 	})
 }
@@ -113,14 +122,22 @@ func TestLinkPrice_StoresIDAndLivePrice(t *testing.T) {
 	})
 }
 
-func TestLinkPrice_KeepsOldPriceWhenFetchFails(t *testing.T) {
-	pack := seedPriceTestPack(t, 4.00)
+// When MTGStocks can't be reached, a pack linked to another product loses the
+// old product's price (it isn't this one's); re-linking the same product keeps it.
+func TestLinkPrice_WhenFetchFails(t *testing.T) {
+	pack := seedPriceTestPack(t, 4.00) // product 40401
 	withErrClient(func() {
-		rr := callLinkPrice(t, strconv.Itoa(pack.ID), `{"mtgstocksId":50506}`)
+		rr := callLinkPrice(t, strconv.Itoa(pack.ID), `{"mtgstocksId":40401}`)
 		var got db.CollectionPack
 		_ = json.NewDecoder(rr.Body).Decode(&got)
 		if rr.Code != http.StatusOK || got.MarketPrice == nil || *got.MarketPrice != 4.00 {
-			t.Errorf("want 200 with stored price 4.00, got %d %v", rr.Code, got.MarketPrice)
+			t.Errorf("same product: want 200 with stored price 4.00, got %d %v", rr.Code, got.MarketPrice)
+		}
+		rr = callLinkPrice(t, strconv.Itoa(pack.ID), `{"mtgstocksId":50506}`)
+		got = db.CollectionPack{}
+		_ = json.NewDecoder(rr.Body).Decode(&got)
+		if rr.Code != http.StatusOK || got.MarketPrice != nil || got.MTGStocksID == nil || *got.MTGStocksID != 50506 {
+			t.Errorf("other product: want 200, linked, unpriced, got %d %+v", rr.Code, got)
 		}
 	})
 }

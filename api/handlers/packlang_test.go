@@ -172,8 +172,10 @@ func TestApplyCatalogPrices_ByLanguage(t *testing.T) {
 	ja := addLangPack(t, 8893, "Collector Booster Pack", "ja", 1, nil)
 	play := addLangPack(t, 8890, "Play Booster Pack", "ja", 1, &old) // wrongly priced before
 	gone := addLangPack(t, 1234, "Old Pack", "en", 1, &old)          // not in the catalog
+	asking := addLangPack(t, 488, "Italian Booster Pack", "it", 1, &old)
 
-	err := applyCatalogPrices(context.Background(), pool, map[int]float64{8893: 165.08, 9376: 85.65, 8890: 9.8})
+	// Renaissance's Italian pack: a $95 average asking price, no sales.
+	err := applyCatalogPrices(context.Background(), pool, map[int]float64{8893: 165.08, 9376: 85.65, 8890: 9.8, 488: 95}, map[int]bool{488: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -186,13 +188,16 @@ func TestApplyCatalogPrices_ByLanguage(t *testing.T) {
 	if p := packByID(t, play.ID).MarketPrice; p != nil {
 		t.Errorf("Japanese play booster has no verified price, got %v", *p)
 	}
+	if p := packByID(t, asking.ID).MarketPrice; p != nil {
+		t.Errorf("an asking price isn't a market price, got %v", *p)
+	}
 	if p := packByID(t, gone.ID).MarketPrice; p == nil || *p != old {
 		t.Errorf("product missing from the catalog keeps its price: %v", p)
 	}
 }
 
 func TestCollectionPrices_SkipsUnlinked(t *testing.T) {
-	got := collectionPrices([]db.CollectionPack{{ID: 1, Name: "x", Language: "en"}}, map[int]float64{1: 2})
+	got := collectionPrices([]db.CollectionPack{{ID: 1, Name: "x", Language: "en"}}, map[int]float64{1: 2}, nil)
 	if len(got) != 0 {
 		t.Errorf("pack without an MTGStocks id: %v", got)
 	}

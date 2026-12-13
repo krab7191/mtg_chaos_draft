@@ -138,8 +138,13 @@ func TestFetchSealedPrice_FallsBackToCatalog(t *testing.T) {
 		}
 	})
 	withMockClient(403, "", func() {
-		if price, ok := fetchSealedPrice(2); !ok || price != 8.00 {
+		if price, ok := fetchSealedPrice(2); !ok || price == nil || *price != 8.00 {
 			t.Errorf("want cached 8.00, got %v %v", price, ok)
+		}
+		// Draft booster 1 has a market price; a product with only asking
+		// prices is known but unpriced.
+		if price, ok := fetchSealedPrice(1); !ok || price == nil || *price != 4.50 {
+			t.Errorf("want cached market 4.50, got %v %v", price, ok)
 		}
 		if _, ok := fetchSealedPrice(999); ok {
 			t.Error("unknown product should have no price")

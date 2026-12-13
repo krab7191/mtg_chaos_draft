@@ -258,19 +258,50 @@ func TestRealCatalog_PackLanguages(t *testing.T) {
 // not with the undated sets at the bottom.
 func TestRealCatalog_EveryProductDated(t *testing.T) {
 	c, sets := loadRealCatalog(t)
-	for id, want := range map[int]string{9376: "2025-06-26", 10066: "2025-06-26", 8893: "2025-06-26", 478: "1995-08-01", 13663: "2026-06-04"} {
+	for id, want := range map[int]string{9376: "2025-06-13", 10066: "2025-06-13", 8893: "2025-06-13", 478: "1995-08-01", 13663: "2026-06-26"} {
 		if got := c.released[id]; got != want {
 			t.Errorf("product %d released %q, want %q", id, got, want)
 		}
 	}
 	for _, s := range sets {
 		date := s.Date
+		if d, ok := officialReleaseDates[s.Abbreviation]; ok {
+			date = d
+		}
 		if date == "" {
 			date = missingReleaseDates[s.Abbreviation]
 		}
 		for _, p := range s.Products {
 			if got := c.released[p.ID]; got != date {
 				t.Errorf("%s %s (%d): %q, want %q", s.Name, p.Name, p.ID, got, date)
+			}
+		}
+	}
+}
+
+// Each official date names exactly one MTGStocks set, and replaces its date.
+func TestRealCatalog_OfficialReleaseDates(t *testing.T) {
+	c, sets := loadRealCatalog(t)
+	want := map[string]string{"MSH": "Marvel Super Heroes", "FIN": "Universes Beyond: Final Fantasy", "UNF": "Unfinity",
+		"AFR": "Adventures in the Forgotten Realms", "MH2": "Modern Horizons 2", "RMB1": "Mystery Booster: Retail Exclusives",
+		"RNA": "Ravnica Allegiance", "MRD": "Mirrodin", "TMP": "Tempest", "MIR": "Mirage"}
+	if len(want) != len(officialReleaseDates) {
+		t.Fatalf("every official date needs its set here: %d vs %d", len(want), len(officialReleaseDates))
+	}
+	for code, name := range want {
+		var found []msSet
+		for _, s := range sets {
+			if s.Abbreviation == code {
+				found = append(found, s)
+			}
+		}
+		if len(found) != 1 || found[0].Name != name {
+			t.Errorf("%s: want one set %q, got %d", code, name, len(found))
+			continue
+		}
+		for _, p := range found[0].Products {
+			if got := c.released[p.ID]; got != officialReleaseDates[code] {
+				t.Errorf("%s %s: released %q, want %q", code, p.Name, got, officialReleaseDates[code])
 			}
 		}
 	}

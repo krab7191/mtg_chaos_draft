@@ -84,7 +84,8 @@ describe('Finance holdings, cell by cell', () => {
     expect(bloom.querySelectorAll('td')[5].className).toContain('tone--good');
     expect(bloom.querySelectorAll('td')[7].className).toContain('tone--bad');
     const aether = holding(container, 'Aetherdrift Play');
-    expect(text(aether.querySelector('.holdings__detail'))).toBe(''); // no cost: nothing to break down
+    // Never logged: still says so, or the total's uncosted packs can't be found.
+    expect(text(aether.querySelector('.holdings__detail'))).toBe('3 with no logged cost');
     expect(cells(aether)).toEqual(['3', '—', '—', '—', '—', '—', '—']);
     expect(aether.querySelectorAll('td')[5].className).toContain('tone--none');
   });

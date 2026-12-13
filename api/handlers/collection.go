@@ -221,18 +221,30 @@ func (h *CollectionHandler) LinkPrice(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "pack not found", http.StatusNotFound)
 		return
 	}
-	var pricePtr *float64
+	// The new product's price, or none: never another product's. When
+	// MTGStocks can't tell, a re-link to the same product keeps its price.
+	var price *float64
+	known := true
 	if src := priceSource(body.MTGStocksID, packs[0].Name, packs[0].Language); src != 0 {
-		if price, ok := fetchSealedPrice(src); ok {
-			pricePtr = &price
-		}
+		price, known = fetchSealedPrice(src)
 	}
-
-	pack, err := db.UpdatePack(r.Context(), h.pool, id, nil, nil, nil, &body.MTGStocksID, pricePtr, nil)
-	if err != nil {
+	if !known && packs[0].MTGStocksID != nil && *packs[0].MTGStocksID == body.MTGStocksID {
+		price = packs[0].MarketPrice
+	}
+	if _, err := db.UpdatePack(r.Context(), h.pool, id, nil, nil, nil, &body.MTGStocksID, nil, nil); err != nil {
 		http.Error(w, "db error", http.StatusInternalServerError)
 		return
 	}
+	if err := db.SetPackPrices(r.Context(), h.pool, map[int]*float64{id: price}); err != nil {
+		http.Error(w, "db error", http.StatusInternalServerError)
+		return
+	}
+	linked, err := db.GetPacksByIDs(r.Context(), h.pool, []int{id})
+	if err != nil || len(linked) == 0 {
+		http.Error(w, "db error", http.StatusInternalServerError)
+		return
+	}
+	pack := &linked[0]
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(pack)
 }
@@ -257,15 +269,15 @@ func (h *CollectionHandler) RefreshPrice(w http.ResponseWriter, r *http.Request)
 	}
 	pack := &packs[0]
 	if pack.MTGStocksID != nil {
-		// No validated price in the pack's language: it stays unpriced.
+		// No validated price in the pack's language, or no sales: unpriced.
+		// When MTGStocks can't tell, the last price stays.
 		var price *float64
+		known := true
 		src := priceSource(*pack.MTGStocksID, pack.Name, pack.Language)
 		if src != 0 {
-			if p, ok := fetchSealedPrice(src); ok {
-				price = &p
-			}
+			price, known = fetchSealedPrice(src)
 		}
-		if src == 0 || price != nil {
+		if known {
 			if err := db.SetPackPrices(r.Context(), h.pool, map[int]*float64{id: price}); err != nil {
 				http.Error(w, "db error", http.StatusInternalServerError)
 				return

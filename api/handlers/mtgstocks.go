@@ -103,20 +103,25 @@ func proxyMTGStocks(url string) ([]byte, int, error) {
 	return body, resp.StatusCode, err
 }
 
-// fetchSealedPrice returns the market price for an MTGStocks sealed product:
-// live when MTGStocks answers, otherwise from the cached catalog. Returns
-// 0 and false if neither has a price.
-func fetchSealedPrice(mtgstocksID int) (float64, bool) {
-	if price, ok := fetchLiveSealedPrice(mtgstocksID); ok {
+// fetchSealedPrice returns a collection pack's price for an MTGStocks sealed
+// product: its TCGplayer market price (recent sales), live when MTGStocks
+// answers, otherwise from the cached catalog. A product with only asking
+// prices has no price (nil): an asking price isn't what packs sell for.
+// known is false when neither source could tell, so the caller keeps the
+// last price it had.
+func fetchSealedPrice(mtgstocksID int) (price *float64, known bool) {
+	if price, known := fetchLiveSealedPrice(mtgstocksID); known {
 		return price, true
 	}
 	return cachedSealedPrice(mtgstocksID)
 }
 
-func fetchLiveSealedPrice(mtgstocksID int) (float64, bool) {
+// fetchLiveSealedPrice is a product's market price from MTGStocks now (nil
+// when it has no sales); known is false when MTGStocks didn't answer.
+func fetchLiveSealedPrice(mtgstocksID int) (price *float64, known bool) {
 	body, status, err := proxyMTGStocks(fmt.Sprintf("https://api.mtgstocks.com/sealed/%d", mtgstocksID))
 	if err != nil || status != 200 {
-		return 0, false
+		return nil, false
 	}
 
 	var data struct {
@@ -127,11 +132,12 @@ func fetchLiveSealedPrice(mtgstocksID int) (float64, bool) {
 		} `json:"latestPrice"`
 	}
 	if err := json.Unmarshal(body, &data); err != nil || data.LatestPrice == nil {
-		return 0, false
+		return nil, false
 	}
-
-	lp := data.LatestPrice
-	return pickPrice(lp.Low, lp.Market, lp.Average)
+	if m := data.LatestPrice.Market; m != nil && *m > 0 {
+		return m, true
+	}
+	return nil, true
 }
 
 // pickPrice returns the first positive price in order of preference. We use

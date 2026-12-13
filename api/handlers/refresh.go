@@ -17,7 +17,7 @@ func RefreshPrices(ctx context.Context, pool *pgxpool.Pool) {
 	}
 	prices := c.prices
 
-	if err := applyCatalogPrices(ctx, pool, prices); err != nil {
+	if err := applyCatalogPrices(ctx, pool, prices, c.listingOnly); err != nil {
 		log.Printf("price refresh: db update failed: %v", err)
 		return
 	}
