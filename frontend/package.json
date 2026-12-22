@@ -16,22 +16,22 @@
   },
   "dependencies": {
     "@astrojs/check": "^0.9.12",
-    "@astrojs/node": "^11.1.15",
-    "@astrojs/svelte": "^9.1.6",
+    "@astrojs/node": "^11.2.1",
+    "@astrojs/svelte": "^9.1.7",
     "astro": "^7.4.14",
     "sass": "^1.108.2",
-    "svelte": "^5.60.2",
+    "svelte": "^5.62.0",
     "svelte-sonner": "^1.2.3"
   },
   "devDependencies": {
-    "@stryker-mutator/core": "^10.1.1",
-    "@stryker-mutator/vitest-runner": "^10.1.1",
+    "@stryker-mutator/core": "^10.2.0",
+    "@stryker-mutator/vitest-runner": "^10.2.0",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/svelte": "^5.4.2",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "^5.1.2",
-    "jsdom": "^31.0.1",
-    "svelte-check": "^4.7.9",
+    "jsdom": "^31.3.0",
+    "svelte-check": "^4.8.1",
     "typescript": "^6.0.3",
     "vitest": "^5.1.2"
   }
