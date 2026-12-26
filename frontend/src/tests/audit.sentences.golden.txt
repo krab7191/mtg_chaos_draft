@@ -233,7 +233,7 @@ Best deals: Card Kingdom $954.84 ($79.57/pack · 12 packs) — not a deal
   35% over its lowest of the last 6 months
 
 ## Lorwyn Eclipsed Play Booster Box (released 2026-01-23)
-Trends: $104.69 · signal floor
+Trends: $104.69 · signal stable
   Lifecycle: Month 9 · usually +1% next 3 mo (0.74× release · usual 0.84×)
     Month 9 since release. Products like this have usually hit their lowest price between months 4 and 15 after release (the middle half of them): this one is in that window. Over the next 3 months, products at this stage moved +1.1% (median), rising 54% of the time. At this age they usually sell at 0.77×–0.95× their release price (median 0.84×). This one is at 0.74×. Cheaper than most at this age; in the past such products went on to rise less, not more. From 2021–2025 releases. Typical moves, not a forecast: sets vary a lot.
 Best deals: TCGplayer $108.69 ($3.62/pack · 30 packs) — not a deal

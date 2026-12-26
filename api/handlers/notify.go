@@ -104,9 +104,9 @@ func alertMessage(a watchedAlert, reason string) (title, body string) {
 		return "Rising: " + name,
 			fmt.Sprintf("%s, %s. Prices like this have tended to keep rising: if you want it, waiting rarely pays.", price, move)
 	}
-	if reason == AlertDrop && w.DropAlert != nil {
-		return "Price drop: " + name,
-			fmt.Sprintf("%s, %s (your alert: -%.0f%%). Low since release $%.2f.", price, since, *w.DropAlert*100, t.Low)
+	if at := alertPrice(w, t); reason == AlertDrop && at != nil {
+		return "Price alert: " + name,
+			fmt.Sprintf("%s, at or under your $%.2f alert. Low since release $%.2f.", price, *at, t.Low)
 	}
 	return "Possible floor: " + name,
 		fmt.Sprintf("%s, %s. Steady near its low ($%.2f) for %d days.", price, since, t.Low, ruleFor(p.ProductType).Window)
@@ -213,8 +213,8 @@ func alertLine(a watchedAlert, reason string) string {
 	if reason == AlertRising {
 		return fmt.Sprintf("↑ %s: $%.2f, rising: waiting rarely pays", name, t.Current)
 	}
-	if reason == AlertDrop && a.watch.DropAlert != nil {
-		return fmt.Sprintf("↓ %s: $%.2f, %s (alert -%.0f%%)", name, t.Current, since, *a.watch.DropAlert*100)
+	if at := alertPrice(&a.watch, t); reason == AlertDrop && at != nil {
+		return fmt.Sprintf("↓ %s: $%.2f, at or under your $%.2f alert", name, t.Current, *at)
 	}
 	return fmt.Sprintf("◆ %s: possible floor at $%.2f, %s", name, t.Current, since)
 }

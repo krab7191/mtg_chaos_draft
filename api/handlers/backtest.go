@@ -39,16 +39,22 @@ const (
 	btBaselineDay  = 90   // the plain alternative: buy this many days after release
 	// backtestVersion: bumped when a run starts recording something new, so
 	// the next check runs it again instead of waiting a quarter.
-	backtestVersion = 4 // 2: signal records; 3: lifecycle curves; 4: age bands
+	backtestVersion = 5 // 2: signal records; 3: lifecycle curves; 4: age bands; 5: floors at the low
 	backtestEvery   = 90 * 24 * time.Hour
 )
+
+// floorMaxNear: a floor is a price at its low now, not one that was there weeks
+// ago and has come back up: a rule may be at most this far above the low.
+// Tighter limits landed near the coming low as often as the 5% (regular) and
+// 20% (Collector) used before 2026-12-26, so nothing is lost.
+const floorMaxNear = 0.03
 
 var btGrid = func() []FloorRule {
 	var g []FloorRule
 	for _, drop := range []float64{0, 0.10, 0.20} {
 		for _, window := range []int{14, 28} {
 			for _, band := range []float64{0.06, 0.08, 0.12, 0.20} {
-				for _, near := range []float64{0.05, 0.10, 0.20} {
+				for _, near := range []float64{0.01, 0.02, floorMaxNear} {
 					for _, age := range []int{90, 120, 150, 180} {
 						for _, recent := range []int{14, 30, 60, 0} {
 							g = append(g, FloorRule{MinAge: age, Drop: drop, Window: window, Band: band, Near: near, Recent: recent})
@@ -68,7 +74,7 @@ var btGrid = func() []FloorRule {
 // database and apply until a backtest proposal is approved. They were picked
 // on the same history the backtest replays, so their own numbers there are
 // optimistic. Honest estimates, re-tuning scored on held-out release years
-// (TestRealHistories data, smoothed prices, 2026-12):
+// (TestRealHistories data, smoothed prices, 2026-12, before floorMaxNear):
 //   - regular (104 products): 35% of alerts within 5% of the low, median ~9%
 //     above it, fires on ~43%; buying 90 days after release: 12%, ~17%.
 //   - collector (75): 11% within 5%, median ~21% above, 70% false floors;
@@ -77,8 +83,8 @@ var btGrid = func() []FloorRule {
 // "Low within 60 days" keeps a low that came and went months ago from
 // reading as a floor.
 var defaultFloorRules = map[string]FloorRule{
-	"regular":   {MinAge: 180, Drop: 0.20, Window: 14, Band: 0.20, Near: 0.05, Recent: 60},
-	"collector": {MinAge: 150, Drop: 0.00, Window: 14, Band: 0.08, Near: 0.20, Recent: 60},
+	"regular":   {MinAge: 180, Drop: 0.20, Window: 14, Band: 0.20, Near: 0.02, Recent: 60},
+	"collector": {MinAge: 150, Drop: 0.00, Window: 14, Band: 0.08, Near: 0.02, Recent: 60},
 }
 
 // seededMarker marks an active rule that is a code default rather than one the
@@ -141,6 +147,9 @@ func LoadFloorRules(ctx context.Context, pool *pgxpool.Pool) error {
 		isDefault := marks.Seeded || len(s.Metrics) == 0 || string(s.Metrics) == "null"
 		if def, ok := defaultFloorRules[s.Kind]; ok && isDefault && r != def {
 			continue // an outdated default: replaced below
+		}
+		if r.Near > floorMaxNear {
+			continue // from before floors had to be at the low: replaced below
 		}
 		setRule(s.Kind, r)
 		have[s.Kind] = true

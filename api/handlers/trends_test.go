@@ -281,12 +281,60 @@ func TestNewLow_MinimumHistory(t *testing.T) {
 	}
 }
 
-// A drop alert fires exactly at its threshold.
-func TestAlertsFor_DropAtThreshold(t *testing.T) {
-	drop := 0.3
-	alerts := alertsFor(&Trend{DropFromRelease: 0.3}, &db.Watch{DropAlert: &drop}, 0, "Play Booster")
-	if !slices.Contains(alerts, AlertDrop) {
-		t.Errorf("at the threshold: %v", alerts)
+// A price alert fires at its price and under it, not a cent over.
+func TestAlertsFor_PriceAlert(t *testing.T) {
+	at := 99.5
+	for current, want := range map[float64]bool{99.49: true, 99.5: true, 99.51: false} {
+		alerts := alertsFor(&Trend{Current: current}, &db.Watch{PriceAlert: &at}, 0, "Play Booster")
+		if slices.Contains(alerts, AlertDrop) != want {
+			t.Errorf("$%.2f with an alert at $99.50: %v", current, alerts)
+		}
+	}
+}
+
+// Alerts set as a drop from the release price become that price in dollars.
+func TestAlertPrice(t *testing.T) {
+	drop, at := 0.3, 50.0
+	tr := &Trend{ReleasePrice: 145.63}
+	if p := alertPrice(&db.Watch{DropAlert: &drop}, tr); p == nil || *p != 101.94 {
+		t.Errorf("30%% under $145.63: %v", p)
+	}
+	if p := alertPrice(&db.Watch{PriceAlert: &at, DropAlert: &drop}, tr); p == nil || *p != 50 {
+		t.Errorf("a dollar price wins: %v", p)
+	}
+	if p := alertPrice(&db.Watch{}, tr); p != nil {
+		t.Errorf("no alert set: %v", *p)
+	}
+	if p := alertPrice(&db.Watch{DropAlert: &drop}, nil); p != nil {
+		t.Errorf("no history to convert with: %v", *p)
+	}
+}
+
+// A price that touched its low a few weeks ago and came back up isn't a
+// floor now: Lorwyn Eclipsed's Play box read "possible floor" at $108 with
+// its low of $101.82 two months back (2026-12-26).
+func TestFloor_MustBeAtTheLowNow(t *testing.T) {
+	rel := day("2026-01-23")
+	at := func(now float64) Signal {
+		prices := append(append(append(repeat(145, 60), repeat(120, 160)...), repeat(102, 20)...), repeat(now, 40)...)
+		pts := series("2026-01-23", prices...)
+		return summarize(pts, &rel, pts[len(pts)-1].Day, defaultFloorRules["regular"]).Signal
+	}
+	if s := at(107); s == SignalFloor {
+		t.Error("5% over the low read as a floor")
+	}
+	if s := at(103); s != SignalFloor {
+		t.Errorf("1%% over the low: %s", s)
+	}
+	for kind, r := range defaultFloorRules {
+		if r.Near > floorMaxNear {
+			t.Errorf("%s default allows %v over the low", kind, r.Near)
+		}
+	}
+	for _, r := range btGrid {
+		if r.Near > floorMaxNear {
+			t.Fatalf("the backtest could propose %v over the low", r.Near)
+		}
 	}
 }
 
@@ -318,12 +366,12 @@ func TestTrendsList_YearsRange(t *testing.T) {
 
 func TestAlertsFor(t *testing.T) {
 	proveAll(t)
-	drop := 0.3
-	floor := &Trend{Signal: SignalFloor, DropFromRelease: 0.35}
-	if got := alertsFor(floor, &db.Watch{DropAlert: &drop}, 0, "Play Booster"); strings.Join(got, ",") != "floor,drop" {
+	at := 70.0
+	floor := &Trend{Signal: SignalFloor, Current: 65}
+	if got := alertsFor(floor, &db.Watch{PriceAlert: &at}, 0, "Play Booster"); strings.Join(got, ",") != "floor,drop" {
 		t.Errorf("both: %v", got)
 	}
-	if got := alertsFor(&Trend{Signal: SignalFalling, DropFromRelease: 0.1}, &db.Watch{DropAlert: &drop}, 0, "Play Booster"); len(got) != 0 {
+	if got := alertsFor(&Trend{Signal: SignalFalling, Current: 90}, &db.Watch{PriceAlert: &at}, 0, "Play Booster"); len(got) != 0 {
 		t.Errorf("none: %v", got)
 	}
 	if got := alertsFor(floor, nil, 0, "Play Booster"); len(got) != 0 {
@@ -333,10 +381,10 @@ func TestAlertsFor(t *testing.T) {
 		t.Errorf("no trend: %v", got)
 	}
 	// 20+ packs in the collection mute the alerts; 19 don't.
-	if got := alertsFor(floor, &db.Watch{DropAlert: &drop}, 19, "Play Booster"); len(got) != 2 {
+	if got := alertsFor(floor, &db.Watch{PriceAlert: &at}, 19, "Play Booster"); len(got) != 2 {
 		t.Errorf("19 in stock: %v", got)
 	}
-	if got := alertsFor(floor, &db.Watch{DropAlert: &drop}, 20, "Play Booster"); len(got) != 0 {
+	if got := alertsFor(floor, &db.Watch{PriceAlert: &at}, 20, "Play Booster"); len(got) != 0 {
 		t.Errorf("20 in stock should mute: %v", got)
 	}
 }
@@ -525,8 +573,12 @@ func TestTrendsList(t *testing.T) {
 	pool := testhelper.Pool(t)
 	// fakeSetsJSON: Test Set (2023-01-01) ids 1, 2; Another Set (2022-06-01) id 4.
 	_ = db.StoreHistory(ctx, pool, 1, series("2023-01-01", append(repeat(10, 20), repeat(6, 300)...)...))
-	drop := 0.3
-	_ = db.SetWatch(ctx, pool, db.Watch{MTGStocksID: 1, DropAlert: &drop})
+	at := 7.0
+	_ = db.SetWatch(ctx, pool, db.Watch{MTGStocksID: 1})
+	// Set before alerts were dollar prices: 30% under the $10 release price.
+	if _, err := pool.Exec(ctx, `UPDATE price_watches SET drop_alert = 0.3 WHERE mtgstocks_id = 1`); err != nil {
+		t.Fatal(err)
+	}
 	testhelper.Truncate(t, pool, "collection_packs")
 	if _, err := db.AddPack(ctx, pool, 999, "x", "Test Set", "TST", "Draft Booster", 3, 1, nil, 15); err != nil {
 		t.Fatal(err)
@@ -556,7 +608,8 @@ func TestTrendsList(t *testing.T) {
 			watched = &resp.Products[i]
 		}
 	}
-	if watched == nil || watched.Trend == nil || watched.Watch == nil || !strings.Contains(strings.Join(watched.Alerts, ","), AlertDrop) {
+	if watched == nil || watched.Trend == nil || watched.Watch == nil || !slices.Contains(watched.Alerts, AlertDrop) ||
+		watched.Watch.PriceAlert == nil || *watched.Watch.PriceAlert != at {
 		t.Fatalf("watched row: %+v", watched)
 	}
 	if resp.Thresholds.FloorRules["collector"] != ruleFor("Collector Booster") || resp.Thresholds.FloorRules["regular"] != ruleFor("Play Booster") {
@@ -583,7 +636,7 @@ func TestTrendsList(t *testing.T) {
 	// A watched product older than the window still shows (it alerts the
 	// phone too), with its full history: release price from release day.
 	_ = db.StoreHistory(ctx, pool, 4, series("2022-06-01", append(repeat(10, 20), repeat(6, 500)...)...))
-	_ = db.SetWatch(ctx, pool, db.Watch{MTGStocksID: 4, DropAlert: &drop})
+	_ = db.SetWatch(ctx, pool, db.Watch{MTGStocksID: 4, PriceAlert: &at})
 	resp = get("/api/trends?years=1")
 	var old *trendRow
 	for i := range resp.Products {
@@ -672,14 +725,16 @@ func TestTrendsHistoryAndWatch(t *testing.T) {
 	}
 
 	for body, want := range map[string]int{
-		`{"watch":true,"dropAlert":0.25}`: 204,
-		`{"watch":true}`:                  204,
-		`{"watch":false}`:                 204,
-		`{"watch":true,"dropAlert":1.5}`:  400,
-		`{"watch":true,"dropAlert":0}`:    400,
-		`{"watch":true,"dropAlert":1}`:    400,
-		`{"watch":true,"dropAlert":0.99}`: 204,
-		`nope`:                            400,
+		`{"watch":true,"priceAlert":99.5}`:       204,
+		`{"watch":true}`:                         204,
+		`{"watch":false}`:                        204,
+		`{"watch":true,"priceAlert":-5}`:         400,
+		`{"watch":true,"priceAlert":0}`:          400,
+		`{"watch":true,"priceAlert":0.009}`:      400,
+		`{"watch":true,"priceAlert":0.01}`:       204,
+		`{"watch":true,"priceAlert":1000000}`:    204,
+		`{"watch":true,"priceAlert":1000000.01}`: 400,
+		`nope`:                                   400,
 	} {
 		if rr := call(h.SetWatch, "7", body); rr.Code != want {
 			t.Errorf("%s: want %d, got %d", body, want, rr.Code)
@@ -800,11 +855,11 @@ func TestFloorRulesDifferForCollectorProducts(t *testing.T) {
 }
 
 func TestFloorNeedsARecentLow(t *testing.T) {
-	// Fell to $6 early, recovered to $6.50 and sat there: the low (day 40) was
+	// Fell to $6 early, recovered to $6.10 and sat there: the low (day 40) was
 	// months ago, so this isn't a floor any more, it's a recovery.
 	today := day("2026-01-01")
 	rel := today.AddDate(0, 0, -300)
-	prices := append(append(append(repeat(10, 20), repeat(8, 20)...), repeat(6, 10)...), repeat(6.2, 250)...)
+	prices := append(append(append(repeat(10, 20), repeat(8, 20)...), repeat(6, 10)...), repeat(6.1, 250)...)
 	pts := series(rel.Format("2006-01-02"), prices...)
 	stale := summarize(pts, &rel, today, defaultFloorRules["collector"])
 	if stale.Signal == SignalFloor {
@@ -829,7 +884,7 @@ func TestLoadFloorRules_ReplacesOutdatedSeededDefaults(t *testing.T) {
 	raw, _ := json.Marshal(old)
 	// An old seeded default is replaced; an approved rule is kept.
 	_ = db.SetActiveRule(ctx, pool, "regular", raw, seededMarker)
-	approved := FloorRule{MinAge: 120, Drop: 0.2, Window: 28, Band: 0.06, Near: 0.05, Recent: 30}
+	approved := FloorRule{MinAge: 120, Drop: 0.2, Window: 28, Band: 0.06, Near: 0.03, Recent: 30}
 	rawApproved, _ := json.Marshal(approved)
 	_ = db.SetActiveRule(ctx, pool, "collector", rawApproved, json.RawMessage(`{"proposed":{"hit5":0.3}}`))
 
@@ -845,6 +900,22 @@ func TestLoadFloorRules_ReplacesOutdatedSeededDefaults(t *testing.T) {
 	active, _ := db.RulesByStatus(ctx, pool, "active")
 	if len(active) != 2 {
 		t.Errorf("active rows: %+v", active)
+	}
+}
+
+// A rule approved before floors had to be at the low is replaced too.
+func TestLoadFloorRules_ReplacesRulesAllowingPricesOffTheLow(t *testing.T) {
+	restoreRules(t)
+	ctx := context.Background()
+	pool := testhelper.Pool(t)
+	testhelper.Truncate(t, pool, "floor_rules")
+	raw, _ := json.Marshal(FloorRule{MinAge: 120, Drop: 0.2, Window: 28, Band: 0.06, Near: 0.05, Recent: 30})
+	_ = db.SetActiveRule(ctx, pool, "regular", raw, json.RawMessage(`{"proposed":{"hit5":0.3}}`))
+	if err := LoadFloorRules(ctx, pool); err != nil {
+		t.Fatal(err)
+	}
+	if ruleFor("Play Booster") != defaultFloorRules["regular"] {
+		t.Errorf("a rule allowing 5%% over the low was kept: %+v", ruleFor("Play Booster"))
 	}
 }
 
@@ -1006,8 +1077,8 @@ func TestRows_DoubtfulPricesRaiseNoAlerts(t *testing.T) {
 	pool := testhelper.Pool(t)
 	c, _ := parseCatalog([]byte(fakeSetsJSON))
 	c.products[0].PriceDoubt = "box and pack disagree"
-	drop := 0.1
-	_ = db.SetWatch(ctx, pool, db.Watch{MTGStocksID: c.products[0].MTGStocksID, DropAlert: &drop})
+	at := 9.0
+	_ = db.SetWatch(ctx, pool, db.Watch{MTGStocksID: c.products[0].MTGStocksID, PriceAlert: &at})
 	_ = db.StoreHistory(ctx, pool, c.products[0].MTGStocksID, series("2023-01-01", append(repeat(10, 20), repeat(5, 300)...)...))
 	watches, _ := db.ListWatches(ctx, pool)
 	rows, err := NewTrendsHandler(pool).rows(ctx, c, c.products[:1], watches, time.Time{}, day("2024-01-01"))

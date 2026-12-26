@@ -1990,7 +1990,7 @@
    "releasedAt": "2026-01-23",
    "setCode": "ECL",
    "setName": "Lorwyn Eclipsed",
-   "signal": "floor"
+   "signal": "stable"
   },
   "deals": [
    {
@@ -2027,7 +2027,7 @@
     "productType": "Play Booster Box",
     "releasedAt": "2026-01-23",
     "setName": "Lorwyn Eclipsed",
-    "signal": "floor",
+    "signal": "stable",
     "store": "TCGplayer",
     "title": "Lorwyn Eclipsed Play Booster Box (market price)",
     "url": ""
@@ -2067,7 +2067,7 @@
     "productType": "Play Booster Box",
     "releasedAt": "2026-01-23",
     "setName": "Lorwyn Eclipsed",
-    "signal": "floor",
+    "signal": "stable",
     "store": "Card Kingdom",
     "title": "Lorwyn Eclipsed Play Booster Box",
     "url": "https://www.cardkingdom.com/mtg-sealed/lorwyn-eclipsed-play-booster-box"

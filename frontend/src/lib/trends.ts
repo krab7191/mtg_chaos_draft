@@ -38,7 +38,8 @@ export interface Trend {
   dip?: boolean;
 }
 
-export interface Watch { mtgstocksId: number; dropAlert: number | null }
+/** priceAlert: alert when the product costs this or less, in dollars. */
+export interface Watch { mtgstocksId: number; priceAlert: number | null }
 
 export type AlertReason = 'floor' | 'climbing' | 'rising' | 'drop' | 'new_low' | 'deal' | 'dip';
 
@@ -315,7 +316,8 @@ export function alertText(r: TrendRow, reason: AlertReason): string {
   if (reason === 'rising') return `${money(t.current)}, ${t.change30 != null ? `${pct(t.change30)} over 30 days: ` : 'rising: '}waiting rarely pays`;
   if (reason === 'dip') return `${money(t.current)}, ${Math.round(-(t.vsUsual ?? 0) * 100)}% under its usual ${money(t.usual)}`;
   if (reason === 'new_low') return `new low at ${money(t.current)}, below its previous low of ${money(t.prevLow)}`;
-  return `${pct(-t.dropFromRelease)} since release, past your ${pct(-(r.watch?.dropAlert ?? 0))} alert`;
+  if (reason === 'drop' && r.watch?.priceAlert != null) return `${money(t.current)}, at or under your ${money(r.watch.priceAlert)} alert`;
+  return `${money(t.current)}, ${pct(-t.dropFromRelease)} since release`;
 }
 
 /** With this many packs in the collection, alerts are muted (mirrors the API). */
@@ -336,7 +338,7 @@ export function alertsFor(t: Trend | null, w: Watch | null, stock = 0, deal: Row
   const signal = t && (t.signal === 'floor' || t.signal === 'climbing' || t.signal === 'rising') && proven.includes(t.signal) ? t.signal : null;
   return [
     ...(signal ? [signal] : []),
-    ...(t && w.dropAlert != null && t.dropFromRelease >= w.dropAlert ? ['drop' as const] : []),
+    ...(t && w.priceAlert != null && t.current <= w.priceAlert ? ['drop' as const] : []),
     ...(t?.newLow && proven.includes('new_low') ? ['new_low' as const] : []),
     ...(t?.dip && proven.includes('dip') ? ['dip' as const] : []),
     ...(deal ? ['deal' as const] : []),
@@ -545,12 +547,12 @@ export function groupBySet(rows: TrendRow[]): { setName: string; rows: TrendRow[
   }));
 }
 
-/** A drop alert typed as a percent: blank clears it (null), 1–99 sets it
- *  (as a fraction), anything else is ignored (undefined). */
-export function dropAlertFrom(value: string): number | null | undefined {
+/** A price alert typed in dollars: blank clears it (null), $0.01 to $1,000,000
+ *  sets it (to the cent), anything else is ignored (undefined). */
+export function priceAlertFrom(value: string): number | null | undefined {
   if (value.trim() === '') return null;
-  const n = Number(value);
-  return n > 0 && n < 100 ? n / 100 : undefined;
+  const n = Math.round(Number(value) * 100) / 100;
+  return n >= 0.01 && n <= 1_000_000 ? n : undefined;
 }
 
 /** A floor rule's product kind, for people. */

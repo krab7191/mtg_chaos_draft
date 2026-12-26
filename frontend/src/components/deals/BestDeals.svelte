@@ -4,7 +4,7 @@
   import { money } from '../../lib/trends';
   import { languageLabel, confirmedNote } from '../../lib/deals';
   import { filters } from '../../lib/filters.svelte';
-  import { rank, topPicks, reasons, verdict, isDeal, perPackText, withLive, toCheck, shippingSettings, shippingCost, packsPerOrder, type BestDealsResponse, type ShippingSettings, type LiveOffer } from '../../lib/bestdeals';
+  import { rank, topPicks, reasons, verdict, isDeal, perPackText, withLive, toCheck, staleStoresText, shippingSettings, shippingCost, packsPerOrder, type BestDealsResponse, type ShippingSettings, type LiveOffer } from '../../lib/bestdeals';
   import Spinner from '../Spinner.svelte';
 
   let data = $state<BestDealsResponse | null>(null);
@@ -79,6 +79,7 @@
   const picks = $derived(topPicks(packs, 3));
   const runnersUp = $derived(topPicks(packs, 10).slice(3));
   const boxes = $derived(topPicks(deals.filter(r => r.packsPerBox), 5));
+  const stale = $derived(staleStoresText(data?.readAt));
 </script>
 
 <section class="best">
@@ -86,9 +87,12 @@
     <Spinner label="Loading the best deals…" />
   {:else if !data}
     <p class="note">Best deals aren't available right now.</p>
+  {:else if picks.length === 0 && boxes.length === 0 && stale}
+    <p class="stale-stores">No deals to show: store prices are out of date. {stale}. Listings over 2 days old are left out; deals come back once the server can reach the stores again.</p>
   {:else if picks.length === 0 && boxes.length === 0}
     <p class="note">Nothing is listed under TCGplayer's market price right now (store listings refresh daily).</p>
   {:else}
+    {#if stale}<p class="stale-stores">{stale}, so those listings are left out.</p>{/if}
     {#if live === 'checking'}
       <Spinner label="Checking store prices live…" />
     {:else if live === 'done'}
@@ -184,6 +188,7 @@
 
 <style>
   .note { font-size: 0.85rem; color: var(--color-text-muted); }
+  .stale-stores { font-size: 0.9rem; padding: 0.6rem 0.8rem; border: 1px solid var(--color-danger); border-radius: var(--radius); }
   .muted { color: var(--color-text-muted); font-size: 0.85rem; }
   .picks.stale { opacity: 0.5; }
   .live { margin: 0 0 0.6rem; }

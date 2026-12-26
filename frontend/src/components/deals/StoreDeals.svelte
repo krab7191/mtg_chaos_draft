@@ -42,7 +42,7 @@
   const year = (iso: string) => iso.slice(0, 4);
 
   async function setWatch(o: StoreOffer, watch: boolean) {
-    const ok = await send(`/api/trends/${o.mtgstocksId}/watch`, 'PUT', { watch, dropAlert: null }, "Couldn't update the watch");
+    const ok = await send(`/api/trends/${o.mtgstocksId}/watch`, 'PUT', { watch, priceAlert: null }, "Couldn't update the watch");
     if (!ok) return;
     markWatched(o.mtgstocksId, watch);
     if (watch) toast.show(`Watching ${o.setName} ${o.productType}: you'll get an alert when a store lists it ${pct(-(data?.dealDiscount ?? 0.15))} or more under market`, 'success');

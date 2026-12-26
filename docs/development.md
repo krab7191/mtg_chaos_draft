@@ -171,15 +171,14 @@ make mutation           # both
 
 The full runs are slow, so they're not part of `make test` or pre-commit. Mutation testing is
 for improving tests locally, not a deploy gate: the pre-push hook tests only the lines that
-changed (`make mutation-changed`), and deploys don't wait on it. A weekly CI job
-(`.github/workflows/mutation.yml`) runs everything, without blocking anything.
+changed (`make mutation-changed`), and deploys don't wait on it. The full runs are local
+only: a weekly one in GitHub Actions used most of the month's minutes, so run `make mutation` now
+and then to catch drift.
 
 On those changed-lines runs, the frontend must still meet the Stryker floor: mark an equivalent
 mutant with a comment (see below). The Go part only reports: a few changed lines can't be held
 to a percentage when gremlins has no way to mark an equivalent mutant. Survivors are printed;
-check each one. The weekly full run enforces the Go
-floor. That weekly frontend run is incremental: Stryker reuses cached results for code and tests
-that haven't changed. Run the workflow by hand with **force** to re-run every mutant.
+check each one. The full run enforces the Go floor.
 
 Some mutants can't be killed by any test because the change makes no observable difference:
 a log-only error branch, a timeout constant, a tie in a stable sort, a float limit no real value

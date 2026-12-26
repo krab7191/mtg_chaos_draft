@@ -11,7 +11,7 @@ MUTATION_ARGS    ?=
 
 COVERAGE_THRESHOLD := 93
 
-.PHONY: dev db db-test api frontend check install test test-api test-frontend mutation mutation-api mutation-frontend mutation-changed
+.PHONY: dev db db-test api frontend check ci-local deploy-local install test test-api test-frontend mutation mutation-api mutation-frontend mutation-changed
 
 dev: ## Start everything for local development (requires hivemind)
 	$(HIVEMIND)
@@ -42,7 +42,19 @@ install: ## Install all dev dependencies and git hooks
 check: ## Run pre-commit checks (fmt, vet, astro check) and tests
 	pre-commit run --all-files
 
-test-api: ## Run Go tests with coverage (80% threshold)
+ci-local: ## Everything CI checks before a deploy, on this machine
+	cd frontend && npm ci --no-audit --no-fund
+	SKIP=unit-tests $(MAKE) check
+	$(MAKE) test
+
+deploy-local: ## Deploy from this machine instead of GitHub Actions (after ci-local, commit and push)
+	scripts/deploy-local.sh
+
+# pipefail: without it the filters below hide go test's exit code, and failing
+# tests pass.
+test-api: SHELL := /bin/bash
+test-api: .SHELLFLAGS := -o pipefail -c
+test-api: ## Run Go tests with coverage (fails under COVERAGE_THRESHOLD)
 	@cd api && DATABASE_URL=$(DATABASE_TEST_URL) go test -count=1 -p 1 ./... -coverprofile=coverage.out -covermode=atomic \
 		-coverpkg=mtg-chaos-draft,mtg-chaos-draft/db,mtg-chaos-draft/handlers,mtg-chaos-draft/middleware \
 		| grep -E "^(ok|FAIL)\b|^--- (FAIL|PASS):|panic:" | sed 's/ of statements in.*//' \

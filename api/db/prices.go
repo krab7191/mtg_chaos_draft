@@ -105,11 +105,14 @@ func PriceHistory(ctx context.Context, pool *pgxpool.Pool, ids []int, since time
 	return out, rows.Err()
 }
 
-// Watch is a product watched for alerts; DropAlert is an optional fraction
-// below the release price that should raise an alert.
+// Watch is a product watched for alerts; PriceAlert is an optional price that
+// should raise an alert when the product costs that or less.
 type Watch struct {
 	MTGStocksID int      `json:"mtgstocksId"`
-	DropAlert   *float64 `json:"dropAlert"`
+	PriceAlert  *float64 `json:"priceAlert"`
+	// DropAlert is how alerts used to be set: a fraction below the release
+	// price. Only read, for alerts set that way; SetWatch clears it.
+	DropAlert *float64 `json:"-"`
 	// Notified lists the alert reasons already sent to the phone.
 	Notified []string `json:"-"`
 }
@@ -117,8 +120,8 @@ type Watch struct {
 // SetWatch starts or updates watching a product.
 func SetWatch(ctx context.Context, pool *pgxpool.Pool, w Watch) error {
 	_, err := pool.Exec(ctx, `
-		INSERT INTO price_watches (mtgstocks_id, drop_alert) VALUES ($1, $2)
-		ON CONFLICT (mtgstocks_id) DO UPDATE SET drop_alert = EXCLUDED.drop_alert`, w.MTGStocksID, w.DropAlert)
+		INSERT INTO price_watches (mtgstocks_id, price_alert) VALUES ($1, $2)
+		ON CONFLICT (mtgstocks_id) DO UPDATE SET price_alert = EXCLUDED.price_alert, drop_alert = NULL`, w.MTGStocksID, w.PriceAlert)
 	return err
 }
 
@@ -130,7 +133,7 @@ func DeleteWatch(ctx context.Context, pool *pgxpool.Pool, mtgstocksID int) error
 
 // ListWatches returns every watched product by MTGStocks id.
 func ListWatches(ctx context.Context, pool *pgxpool.Pool) (map[int]Watch, error) {
-	rows, err := pool.Query(ctx, `SELECT mtgstocks_id, drop_alert::float8, notified FROM price_watches`)
+	rows, err := pool.Query(ctx, `SELECT mtgstocks_id, price_alert::float8, drop_alert::float8, notified FROM price_watches`)
 	if err != nil {
 		return nil, err
 	}
@@ -138,7 +141,7 @@ func ListWatches(ctx context.Context, pool *pgxpool.Pool) (map[int]Watch, error)
 	out := map[int]Watch{}
 	for rows.Next() {
 		var w Watch
-		if err := rows.Scan(&w.MTGStocksID, &w.DropAlert, &w.Notified); err != nil {
+		if err := rows.Scan(&w.MTGStocksID, &w.PriceAlert, &w.DropAlert, &w.Notified); err != nil {
 			return nil, err
 		}
 		out[w.MTGStocksID] = w
@@ -146,7 +149,7 @@ func ListWatches(ctx context.Context, pool *pgxpool.Pool) (map[int]Watch, error)
 	return out, rows.Err()
 }
 
-// WatchMany starts watching several products, keeping the drop alert of any
+// WatchMany starts watching several products, keeping the price alert of any
 // already watched.
 func WatchMany(ctx context.Context, pool *pgxpool.Pool, ids []int) error {
 	_, err := pool.Exec(ctx, `

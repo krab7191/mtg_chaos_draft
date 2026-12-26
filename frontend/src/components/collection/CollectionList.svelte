@@ -18,7 +18,19 @@
   const totalCount = $derived(packs.reduce((s, p) => s + p.quantity, 0));
   const totalValue = $derived(packs.reduce((s, p) => s + (p.marketPrice ?? 0) * p.quantity, 0));
 
-  const sortedSets = $derived(computeSortedSets(packs, sortKey, sortDir));
+  // Rows keep the order they were sorted into: taps don't re-sort. Re-sorting
+  // on each tap moved a row that hit 0 (empty packs go last in their set), or
+  // changed rank in the Qty sort, out from under the next tap, which then hit
+  // another pack. Re-sorts on a sort click or when rows are added or removed.
+  const rowIds = $derived(packs.map(p => p.id).join(','));
+  const order = $derived.by(() => {
+    const key = sortKey, dir = sortDir;
+    void rowIds;
+    return untrack(() => computeSortedSets(packs, key, dir))
+      .map(([key, ps]) => [key, ps.map(p => p.id)] as [string, number[]]);
+  });
+  const byId = $derived(new Map(packs.map(p => [p.id, p])));
+  const sortedSets = $derived(order.map(([key, ids]) => [key, ids.map(id => byId.get(id)!)] as [string, Pack[]]));
 
   // ── Sort ───────────────────────────────────────────────────
   function onSortClick(key: typeof sortKey) {

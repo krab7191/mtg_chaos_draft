@@ -25,10 +25,9 @@ if [ -n "$go_changed" ]; then
 	# otherwise nothing matches and no mutant runs. (An empty diff would make
 	# gremlins mutate everything, hence the check above.)
 	#
-	# Report only: the efficacy floor holds for the full run (mutation.yml), not
+	# Report only: the efficacy floor holds for the full run (make mutation-api), not
 	# for a handful of changed lines, where one equivalent mutant (which gremlins
-	# can't mark, unlike Stryker) would fail the push. Survivors are listed, and
-	# in CI they go to the job summary.
+	# can't mark, unlike Stryker) would fail the push. Survivors are listed.
 	log=$(mktemp)
 	GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=diff.relative GIT_CONFIG_VALUE_0=true \
 		make --no-print-directory mutation-api \

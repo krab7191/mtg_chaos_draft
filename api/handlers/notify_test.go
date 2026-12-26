@@ -62,8 +62,8 @@ func TestNotifyAlerts_SendsOncePerAlertAndAgainAfterItClears(t *testing.T) {
 	ctx := trendsDB(t)
 	pool := testhelper.Pool(t)
 	ntfy := newFakeNtfy(t)
-	drop := 0.3
-	_ = db.SetWatch(ctx, pool, db.Watch{MTGStocksID: 1, DropAlert: &drop})
+	at := 7.0
+	_ = db.SetWatch(ctx, pool, db.Watch{MTGStocksID: 1, PriceAlert: &at})
 	_ = db.SetWatch(ctx, pool, db.Watch{MTGStocksID: 2}) // watched, no history: no alert
 	seedFloor(t, ctx, 6)
 
@@ -87,7 +87,7 @@ func TestNotifyAlerts_SendsOncePerAlertAndAgainAfterItClears(t *testing.T) {
 	}
 	body := ntfy.bodies[0]
 	if !strings.Contains(body, "◆ Test Set Draft Booster: possible floor at $6.00, -40% since release") ||
-		!strings.Contains(body, "↓ Test Set Draft Booster: $6.00, -40% since release (alert -30%)") ||
+		!strings.Contains(body, "↓ Test Set Draft Booster: $6.00, at or under your $7.00 alert") ||
 		strings.Count(body, "\n") != 1 {
 		t.Errorf("summary body: %q", body)
 	}
@@ -184,8 +184,8 @@ func TestWatching_MarksExistingAlertsSeen(t *testing.T) {
 			t.Errorf("already-seen alerts were sent: %d", ntfy.count())
 		}
 
-		// Adding a drop alert that's already exceeded: also seen, not sent.
-		req := httptest.NewRequest(http.MethodPut, "/", strings.NewReader(`{"watch":true,"dropAlert":0.3}`))
+		// Adding a price alert that's already reached: also seen, not sent.
+		req := httptest.NewRequest(http.MethodPut, "/", strings.NewReader(`{"watch":true,"priceAlert":7}`))
 		req.SetPathValue("mtgstocksId", "1")
 		h.SetWatch(httptest.NewRecorder(), req)
 		if n, _ := NotifyAlerts(ctx, pool); n != 0 {
@@ -294,10 +294,10 @@ func TestAlertTextForNewLow(t *testing.T) {
 // deal; another alert on a pack that also has a deal keeps its own wording.
 func TestAlertMessages(t *testing.T) {
 	p := SearchResult{SetName: "Bloomburrow", ProductType: "Play Booster Box", Box: true, PacksPerBox: 36}
-	usual, vs, drop := 150.0, -0.28, 0.3
+	usual, vs, at := 150.0, -0.28, 110.0
 	tr := &Trend{Current: 108, Low: 100, DropFromRelease: 0.4, Usual: &usual, VsUsual: &vs}
 	deal := &Deal{Offer: db.Offer{Store: "S", Price: 90, URL: "u"}, Discount: 0.2, MarketPrice: 112.5}
-	a := watchedAlert{product: p, trend: tr, watch: db.Watch{DropAlert: &drop}, deal: deal}
+	a := watchedAlert{product: p, trend: tr, watch: db.Watch{PriceAlert: &at}, deal: deal}
 	noDeal := a
 	noDeal.deal = nil
 	year, month := 0.3, 0.06
@@ -308,9 +308,9 @@ func TestAlertMessages(t *testing.T) {
 		reason            string
 		title, body, line string
 	}{
-		{a, AlertDrop, "Price drop: Bloomburrow Play Booster Box",
-			"$108.00 ($3.00/pack), -40% since release (your alert: -30%). Low since release $100.00.",
-			"↓ Bloomburrow Play Booster Box: $108.00, -40% since release (alert -30%)"},
+		{a, AlertDrop, "Price alert: Bloomburrow Play Booster Box",
+			"$108.00 ($3.00/pack), at or under your $110.00 alert. Low since release $100.00.",
+			"↓ Bloomburrow Play Booster Box: $108.00, at or under your $110.00 alert"},
 		{a, AlertDip, "Below usual: Bloomburrow Play Booster Box",
 			"$108.00 ($3.00/pack), 28% under its usual $150.00 (6-month median).",
 			"▽ Bloomburrow Play Booster Box: $108.00, 28% under its usual $150.00"},
@@ -345,9 +345,9 @@ func TestAlertMessages(t *testing.T) {
 		}
 	}
 	noAlert := a
-	noAlert.watch.DropAlert = nil
+	noAlert.watch.PriceAlert = nil
 	if title, _ := alertMessage(noAlert, AlertDrop); !strings.HasPrefix(title, "Possible floor") {
-		t.Errorf("drop reason without a drop alert: %q", title)
+		t.Errorf("drop reason without a price alert: %q", title)
 	}
 }
 

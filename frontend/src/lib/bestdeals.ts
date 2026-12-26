@@ -8,7 +8,7 @@
 // record of a proven signal, the lifecycle stage, or products that old) is
 // context, and warns when the product usually falls below the price paid.
 
-import { applyFilters, type OfferFilters, type StoreOffer, type StoreCosts } from './deals';
+import { applyFilters, catalogAge, type OfferFilters, type StoreOffer, type StoreCosts } from './deals';
 import { STAGE_LABEL, ageText, ageBandText, fewSalesText, type Signal, type RowLifecycle, type AgeBand } from './trends';
 
 export interface Candidate {
@@ -49,6 +49,17 @@ export interface BestDealsResponse {
   /** Stores whose shipping and tax are confirmed: their candidates carry `delivered`. */
   confirmed?: Record<string, StoreCosts>;
   asOf: string;
+  /** When each store's listings were last read. */
+  readAt?: Record<string, string>;
+}
+
+/** Listings this old are left out (mirrors the API's maxOfferAge). */
+const STALE_LISTINGS_MS = 48 * 3_600_000;
+
+/** Which stores' listings are too old to show, in words; '' when none are. */
+export function staleStoresText(readAt: Record<string, string> | undefined, now = new Date()): string {
+  const old = Object.entries(readAt ?? {}).filter(([, at]) => now.getTime() - new Date(at).getTime() > STALE_LISTINGS_MS);
+  return old.map(([store, at]) => `${store}'s prices were last read ${catalogAge(at, now)}`).join('; ');
 }
 
 export interface ShippingSettings {

@@ -68,20 +68,26 @@ func TestWatches(t *testing.T) {
 	pool := testhelper.Pool(t)
 	testhelper.Truncate(t, pool, "price_watches")
 	ctx := context.Background()
-	drop := 0.3
+	at := 99.5
 
 	if err := db.SetWatch(ctx, pool, db.Watch{MTGStocksID: 1}); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.SetWatch(ctx, pool, db.Watch{MTGStocksID: 2, DropAlert: &drop}); err != nil {
+	if err := db.SetWatch(ctx, pool, db.Watch{MTGStocksID: 2, PriceAlert: &at}); err != nil {
 		t.Fatal(err)
 	}
-	// Updating replaces the threshold.
-	if err := db.SetWatch(ctx, pool, db.Watch{MTGStocksID: 1, DropAlert: &drop}); err != nil {
+	// Updating replaces the price, and an alert set the old way (a drop from release).
+	if _, err := pool.Exec(ctx, `UPDATE price_watches SET drop_alert = 0.3 WHERE mtgstocks_id = 1`); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.SetWatch(ctx, pool, db.Watch{MTGStocksID: 3, DropAlert: ptr(1.5)}); err == nil {
-		t.Error("a drop of 150% should be rejected")
+	if w, _ := db.ListWatches(ctx, pool); w[1].DropAlert == nil || *w[1].DropAlert != 0.3 || w[1].PriceAlert != nil {
+		t.Errorf("old alert: %+v", w[1])
+	}
+	if err := db.SetWatch(ctx, pool, db.Watch{MTGStocksID: 1, PriceAlert: &at}); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.SetWatch(ctx, pool, db.Watch{MTGStocksID: 3, PriceAlert: ptr(0)}); err == nil {
+		t.Error("an alert at $0 should be rejected")
 	}
 	if err := db.DeleteWatch(ctx, pool, 2); err != nil {
 		t.Fatal(err)
@@ -91,24 +97,24 @@ func TestWatches(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(w) != 1 || w[1].DropAlert == nil || *w[1].DropAlert != 0.3 {
+	if len(w) != 1 || w[1].PriceAlert == nil || *w[1].PriceAlert != 99.5 || w[1].DropAlert != nil {
 		t.Errorf("watches: %+v", w)
 	}
 }
 
 func ptr(f float64) *float64 { return &f }
 
-func TestWatchManyKeepsDropAlerts(t *testing.T) {
+func TestWatchManyKeepsPriceAlerts(t *testing.T) {
 	pool := testhelper.Pool(t)
 	testhelper.Truncate(t, pool, "price_watches")
 	ctx := context.Background()
-	_ = db.SetWatch(ctx, pool, db.Watch{MTGStocksID: 1, DropAlert: ptr(0.4)})
+	_ = db.SetWatch(ctx, pool, db.Watch{MTGStocksID: 1, PriceAlert: ptr(40)})
 
 	if err := db.WatchMany(ctx, pool, []int{1, 2, 3}); err != nil {
 		t.Fatal(err)
 	}
 	w, _ := db.ListWatches(ctx, pool)
-	if len(w) != 3 || w[1].DropAlert == nil || *w[1].DropAlert != 0.4 || w[2].DropAlert != nil {
+	if len(w) != 3 || w[1].PriceAlert == nil || *w[1].PriceAlert != 40 || w[2].PriceAlert != nil {
 		t.Errorf("after watching: %+v", w)
 	}
 	if err := db.UnwatchMany(ctx, pool, []int{1, 3}); err != nil {

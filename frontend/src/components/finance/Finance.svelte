@@ -218,7 +218,7 @@
         <table class="holdings">
           <colgroup>
             <col />
-            {#each { length: 7 } as _, i (i)}<col class="holdings__col" />{/each}
+            <col class="holdings__col" span="7" />
           </colgroup>
           <thead>
             <tr>

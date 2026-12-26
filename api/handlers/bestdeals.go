@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -164,6 +165,15 @@ func (h *TrendsHandler) BestDeals(w http.ResponseWriter, r *http.Request) {
 	}
 	packOf := boxPacks(c, packs)
 
+	// When each store was last read: listings too old to show are left out
+	// (maxOfferAge), and the page says so instead of just "no deals".
+	readAt := map[string]time.Time{}
+	for _, o := range offers {
+		if slices.Contains(activeStores(), o.Store) && o.SeenAt.After(readAt[o.Store]) {
+			readAt[o.Store] = o.SeenAt
+		}
+	}
+
 	out := []Candidate{}
 	for _, row := range rows {
 		p := row.SearchResult
@@ -208,7 +218,8 @@ func (h *TrendsHandler) BestDeals(w http.ResponseWriter, r *http.Request) {
 		Shipping   map[string]float64    `json:"shipping"`
 		Confirmed  map[string]StoreCosts `json:"confirmed"`
 		AsOf       string                `json:"asOf"`
-	}{out, shippingDefaults, storeCosts, today.Format(time.DateOnly)}
+		ReadAt     map[string]time.Time  `json:"readAt"`
+	}{out, shippingDefaults, storeCosts, today.Format(time.DateOnly), readAt}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(resp)
 }

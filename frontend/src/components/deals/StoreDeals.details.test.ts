@@ -139,7 +139,7 @@ describe('StoreDeals, details', () => {
     await act(() => fireEvent.click(box));
     await waitFor(() => expect(show).toHaveBeenCalledWith("Watching Set 1 Booster Pack: you'll get an alert when a store lists it −20% or more under market", 'success'));
     await act(() => fireEvent.click(box));
-    await waitFor(() => expect(bodies).toEqual([{ watch: true, dropAlert: null }, { watch: false, dropAlert: null }]));
+    await waitFor(() => expect(bodies).toEqual([{ watch: true, priceAlert: null }, { watch: false, priceAlert: null }]));
     expect(show).toHaveBeenCalledTimes(1);
     expect(m.fetchMock.mock.calls[1][0]).toBe('/api/trends/1/watch');
   });

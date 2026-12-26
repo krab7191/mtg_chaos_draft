@@ -77,7 +77,7 @@ describe('Trends page', () => {
   it('filters to possible floors and to watched products', async () => {
     const { container } = await mount([
       row(1, { trend: trend({ signal: 'floor' }) }),
-      row(2, { watch: { mtgstocksId: 2, dropAlert: null } }),
+      row(2, { watch: { mtgstocksId: 2, priceAlert: null } }),
       row(3),
     ]);
     await act(() => fireEvent.click(button(container, 'Possible floors')));
@@ -117,24 +117,24 @@ describe('Trends page', () => {
     expect(fetchMock.mock.calls.filter(c => String(c[0]).includes('/history'))).toHaveLength(1);
   });
 
-  it('watches a product, sets a drop alert, and raises the alert', async () => {
+  it('watches a product, sets a price alert, and raises the alert', async () => {
     const puts: unknown[] = [];
-    const { container } = await mount([row(1, { trend: trend({ dropFromRelease: 0.35 }) })], { canEdit: true }, {
+    const { container } = await mount([row(1, { trend: trend({ current: 90 }) })], { canEdit: true }, {
       '/api/trends/1/watch': (_u: string, init?: RequestInit) => { puts.push(JSON.parse(String(init?.body))); return ok(null, 204); },
     });
     const box = container.querySelector<HTMLInputElement>('.watch input[type=checkbox]')!;
     await act(() => fireEvent.change(box, { target: { checked: true } }));
     await waitFor(() => expect(container.querySelector('.watch__drop')).not.toBeNull());
-    expect(puts[0]).toEqual({ watch: true, dropAlert: null });
+    expect(puts[0]).toEqual({ watch: true, priceAlert: null });
 
     const drop = container.querySelector<HTMLInputElement>('.watch__drop input')!;
-    await act(() => fireEvent.change(drop, { target: { value: '30' } }));
+    await act(() => fireEvent.change(drop, { target: { value: '95.5' } }));
     await waitFor(() => expect(container.querySelector('.alerts')).not.toBeNull());
-    expect(puts[1]).toEqual({ watch: true, dropAlert: 0.3 });
-    expect(container.querySelector('.alerts')?.textContent).toContain('past your −30% alert');
+    expect(puts[1]).toEqual({ watch: true, priceAlert: 95.5 });
+    expect(container.querySelector('.alerts')?.textContent).toContain('$90.00, at or under your $95.50 alert');
 
-    // Out-of-range input is ignored; clearing removes the threshold.
-    await act(() => fireEvent.change(drop, { target: { value: '150' } }));
+    // Out-of-range input is ignored; clearing removes the alert.
+    await act(() => fireEvent.change(drop, { target: { value: '0' } }));
     expect(puts).toHaveLength(2);
     await act(() => fireEvent.change(drop, { target: { value: '' } }));
     await waitFor(() => expect(puts).toHaveLength(3));
@@ -145,7 +145,7 @@ describe('Trends page', () => {
   });
 
   it('the alert box folds away, and stays as left', async () => {
-    const watched = row(1, { trend: trend({ signal: 'floor' }), watch: { mtgstocksId: 1, dropAlert: null }, alerts: ['floor'] });
+    const watched = row(1, { trend: trend({ signal: 'floor' }), watch: { mtgstocksId: 1, priceAlert: null }, alerts: ['floor'] });
     const first = await mount([watched]);
     const box = first.container.querySelector('details.alerts') as HTMLDetailsElement;
     expect(box.open).toBe(true);
@@ -159,7 +159,7 @@ describe('Trends page', () => {
   });
 
   it('widens the release window to cover an older watched pack', async () => {
-    const old = row(9, { releasedAt: '2007-02-02', watch: { mtgstocksId: 9, dropAlert: null } });
+    const old = row(9, { releasedAt: '2007-02-02', watch: { mtgstocksId: 9, priceAlert: null } });
     const { container, fetchMock } = await mount([row(1), old]);
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/trends?years=30', undefined));
     expect((container.querySelector('.years select') as HTMLSelectElement).value).toBe('30');
@@ -178,7 +178,7 @@ describe('Trends page', () => {
     const scroll = vi.fn();
     Element.prototype.scrollIntoView = scroll;
     const floorPack = row(2, { packsPerBox: undefined, productType: 'Play Booster', trend: trend({ signal: 'floor', current: 4 }),
-      watch: { mtgstocksId: 2, dropAlert: null }, alerts: ['floor'] });
+      watch: { mtgstocksId: 2, priceAlert: null }, alerts: ['floor'] });
     const { container } = await mount([row(1), floorPack], { canEdit: true }, { '/api/trends/2/history': [] });
     expect(container.querySelector('.alerts')?.textContent?.replace(/\s+/g, ' ')).toContain('1 watched product needs a look');
     expect(container.querySelector('.alerts')?.textContent).toContain('possible floor at $4.00');
@@ -194,7 +194,7 @@ describe('Trends page', () => {
   });
 
   it('"Needs a look" lists every alerting product, boxes and packs; muted ones say why', async () => {
-    const w = (id: number) => ({ mtgstocksId: id, dropAlert: null });
+    const w = (id: number) => ({ mtgstocksId: id, priceAlert: null });
     const { container } = await mount([
       row(1, { trend: trend({ signal: 'floor' }), watch: w(1), alerts: ['floor'] }),
       row(2, { packsPerBox: undefined, productType: 'Collector Booster', trend: trend({ newLow: true, prevLow: 130, signal: 'climbing', change365: 0.62 }), watch: w(2), alerts: ['new_low'] }),
@@ -227,7 +227,7 @@ describe('Trends page', () => {
 
   it('leaves "Needs a look" once nothing alerts', async () => {
     const { container } = await mount([
-      row(1, { trend: trend({ signal: 'floor' }), watch: { mtgstocksId: 1, dropAlert: null }, alerts: ['floor'] }),
+      row(1, { trend: trend({ signal: 'floor' }), watch: { mtgstocksId: 1, priceAlert: null }, alerts: ['floor'] }),
     ], { canEdit: true }, { '/api/trends/1/watch': {} });
     await act(() => fireEvent.click(button(container, 'Needs a look (1)')));
     expect(names(container)).toEqual(['Set 1']);
@@ -310,19 +310,19 @@ describe('Trends page', () => {
     await waitFor(() => expect(show).toHaveBeenCalledWith('Watching Set 2 Play Booster Box. No alert right now (falling).', 'info'));
   });
 
-  it('a drop alert that starts firing says so', async () => {
+  it('a price alert that starts firing says so', async () => {
     const show = vi.spyOn(toast, 'show');
-    const watched = row(1, { trend: trend({ dropFromRelease: 0.35 }), watch: { mtgstocksId: 1, dropAlert: null } });
+    const watched = row(1, { trend: trend({ current: 90 }), watch: { mtgstocksId: 1, priceAlert: null } });
     const { container } = await mount([watched], { canEdit: true }, { '/api/trends/1/watch': ok(null, 204) });
-    await act(() => fireEvent.change(container.querySelector('.watch__drop input')!, { target: { value: '30' } }));
-    await waitFor(() => expect(show).toHaveBeenCalledWith(expect.stringContaining('alert now, −35% since release, past your −30% alert'), 'success'));
+    await act(() => fireEvent.change(container.querySelector('.watch__drop input')!, { target: { value: '95.5' } }));
+    await waitFor(() => expect(show).toHaveBeenCalledWith(expect.stringContaining('alert now, $90.00, at or under your $95.50 alert'), 'success'));
   });
 
   it('watches and unwatches every row shown at once, with a summary', async () => {
     const show = vi.spyOn(toast, 'show');
     const bodies: unknown[] = [];
     const { container } = await mount(
-      [row(1, { trend: trend({ signal: 'floor' }) }), row(2, { watch: { mtgstocksId: 2, dropAlert: 0.5 } }), row(3),
+      [row(1, { trend: trend({ signal: 'floor' }) }), row(2, { watch: { mtgstocksId: 2, priceAlert: 50 } }), row(3),
        row(4, { packsPerBox: undefined, productType: 'Play Booster' })],
       { canEdit: true },
       { '/api/trends/watch': (_u: string, init?: RequestInit) => { bodies.push(JSON.parse(String(init?.body))); return ok(null, 204); } },
@@ -337,7 +337,7 @@ describe('Trends page', () => {
     expect(show).toHaveBeenCalledWith('Watching 2 · 1 already alerting (see the top of the page)', 'success');
     expect(all.checked).toBe(true);
     expect(all.indeterminate).toBe(false);
-    // The existing drop alert survives.
+    // The existing price alert survives.
     expect(container.querySelectorAll<HTMLInputElement>('.watch__drop input')[1].value).toBe('50');
 
     await act(() => fireEvent.change(all, { target: { checked: false } }));
@@ -393,7 +393,7 @@ describe('Trends page', () => {
 
   it('notes low or no stock on alerts, and nothing when well stocked', async () => {
     const alerting = (id: number, stock: number) => row(id, {
-      setName: `Set ${id}`, stock, trend: trend({ signal: 'floor' }), watch: { mtgstocksId: id, dropAlert: null }, alerts: ['floor'],
+      setName: `Set ${id}`, stock, trend: trend({ signal: 'floor' }), watch: { mtgstocksId: id, priceAlert: null }, alerts: ['floor'],
     });
     const { container } = await mount([alerting(1, 0), alerting(2, 6), alerting(3, 24)]);
     const items = Array.from(container.querySelectorAll('.alerts li')).map(li => li.querySelector('.stock-note')?.textContent ?? null);
@@ -412,7 +412,7 @@ describe('Trends page', () => {
   it('groups alerts by set, boxes before packs and regular before Collector', async () => {
     const alerting = (id: number, setName: string, productType: string, packsPerBox?: number) => row(id, {
       setName, productType, packsPerBox, trend: trend({ signal: 'floor' }),
-      watch: { mtgstocksId: id, dropAlert: null }, alerts: ['floor'],
+      watch: { mtgstocksId: id, priceAlert: null }, alerts: ['floor'],
     });
     const { container } = await mount([
       alerting(1, 'Marvel', 'Collector Booster'),

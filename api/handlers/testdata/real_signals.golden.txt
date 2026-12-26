@@ -18,24 +18,24 @@ Modern Horizons 3 | Collector Booster | pndrd!srrssssssccccdccccccccccc
 Modern Horizons 3 | Play Booster | pnsdsrsrdsssssssrsssdrssssrccc
 Universes Beyond: Fallout | Collector Booster | ppppnrsdssrrrrcdcccccccccrscccccccc
 Ravnica: Clue Edition | Booster Pack | ssd!rsrsssddsssssrsss
-Murders at Karlov Manor | Collector Booster | pnndFFFFFrrsdrrsssccccccccccccccc
-Murders at Karlov Manor | Play Booster | pnnssFsrssrdssdrssssrrsssdssrsccs
+Murders at Karlov Manor | Collector Booster | pnndFFFrsrrsdrrsssccccccccccccccc
+Murders at Karlov Manor | Play Booster | pnnssssrssrdssdrssssrrsssdssrsccs
 Universes Beyond: Doctor Who | Collector Booster | ppppndsssrsssrcccccccccccccccccccccccccc
 Duskmourn: House of Horror | Collector Booster | pnnrssrrsrssrrcccccdccccccc
 Duskmourn: House of Horror | Play Booster | pnnrsdrddrssrssssdrsrsscccc
 Universes Beyond: Assassin's Creed | Collector Booster | ppnds!rrssrsdrsrcccccccccccccccc
 Universes Beyond: Assassin's Creed | Beyond Booster Pack | nnss!d!rrdsrssrsccccscdcssssrrc
-Outlaws of Thunder Junction | Collector Booster | pddd!FFrrssdssssccccccccccccccc
+Outlaws of Thunder Junction | Collector Booster | pddd!rsrrssdssssccccccccccccccc
 Outlaws of Thunder Junction | Play Booster | pdsd!rrrrdsdsssdcssrssssssrcccc
 Ravnica Remastered | Collector Booster | pnssrssssrrcccccccccccccccccccccc
 Ravnica Remastered | Draft Booster | nndrsrsdrssssrsssrrcsccccdscccccc
-Commander Masters | Collector Booster | ppppnnssssssrsccd!Frsrccccssccccdcscccccccc
+Commander Masters | Collector Booster | ppppnnssssssrsccd!srsrccccssccccdcscccccccc
 Commander Masters | Draft Booster | pnddrrdssrsssccssssssssdssrcccccccccccc
 Commander Masters | Set Booster | ppppnssrrdrsrssdrsssssrssrrccccccccccccccc
 The Lord of the Rings: Tales of Middle-earth | Collector Booster | pppnnsssssrsrrscccccccccccccccccccccccccccc
 The Lord of the Rings: Tales of Middle-earth | Draft Booster | pnnrrddrssssscsssscdcdsdsssrccccccccccddc
 The Lord of the Rings: Tales of Middle-earth | Set Booster | ppnnsdrd!rssrdsrccdrdrrcddrssrcccccdcccdcdd
-Dominaria Remastered | Collector Booster | pndd!rsssFFFF!FFFFsdFFssrssrrsccccccdccccccccccc
+Dominaria Remastered | Collector Booster | pndd!rsssFFFF!FFFrsdFsssrssrrsccccccdccccccccccc
 Dominaria Remastered | Draft Booster | pnsddd!rssssdF!srrdssssrdssssrssssscccdccccccccc
 The Lost Caverns of Ixalan | Collector Booster | pnnsrsrrssdrsccdscrssrcccccccccccccc
 The Lost Caverns of Ixalan | Draft Booster | nnd!d!ssssrrssdsdssdsssdsrrsrsrcccccc
@@ -43,51 +43,51 @@ The Lost Caverns of Ixalan | Set Booster | pndrrrdrsssscdssssssdsrrrcccccccccc
 Wilds of Eldraine | Collector Booster | ppndrsrssrrrcdccccccccccccccdccccccccss
 Wilds of Eldraine | Draft Booster | pndssdrssssrccccdsrccccssrcccccccccccc
 Wilds of Eldraine | Set Booster | pnssssssrdscssssssrdsrrccdccccccccdccc
-March of the Machine: The Aftermath | Collector Booster | pnsd!d!d!FFsssssssssssrrcccccccccccccsccccccc
-March of the Machine: The Aftermath | Epilogue Booster Pack | pnssssd!FFssrsssssscccdsscccssssssssssssccc
-March of the Machine | Collector Booster | pnnddd!FsFFrrrsccssdcccsrssccccccccccccccccc
-March of the Machine | Draft Booster | pnnd!srsssssFFrsssrrsssssssssccsccccccccccsc
+March of the Machine: The Aftermath | Collector Booster | pnsd!d!d!rrsssssssssssrrcccccccccccccsccccccc
+March of the Machine: The Aftermath | Epilogue Booster Pack | pnssssd!ssssrsssssscccdsscccssssssssssssccc
+March of the Machine | Collector Booster | pnnddd!rsFrrrrsccssdcccsrssccccccccccccccccc
+March of the Machine | Draft Booster | pnnd!srsssssFsrsssrrsssssssssccsccccccccccsc
 March of the Machine | Set Booster | pppnnd!rssd!rsssssssscdsssrssssrssrcccccccccccc
-Phyrexia: All Will Be One | Collector Booster | pnnssd!d!FFsrsFrrrccdcccccccccccccccccccccccccc
+Phyrexia: All Will Be One | Collector Booster | pnnssd!d!sssrssrrrccdcccccccccccccccccccccccccc
 Phyrexia: All Will Be One | Draft Booster | ppndd!srrrsddssrdcsssssssssdsssssrssssrcccccccc
 Phyrexia: All Will Be One | Set Booster | ppnndsssrrdrrssscdrsccssssdsssssssrsrscccccccc
-The Brothers' War | Collector Booster | pnndsssssssd!FFsF!Frssscscccdccccccccccccccccccccc
-The Brothers' War | Draft Booster | pndd!d!s!sFssssssssssssssrrssscsssssrsssrscdcccccc
+The Brothers' War | Collector Booster | pnndsssssssd!rssF!srssscscccdccccccccccccccccccccc
+The Brothers' War | Draft Booster | pndd!d!s!ssssssssssssssssrrssscsssssrsssrscdcccccc
 The Brothers' War | Set Booster | nnd!d!rdrrsssrssccsssssssssssscdsrsscccdccccccccc
-Dominaria United | Collector Booster | pndsss!FFsFFF!F!F!FFsssrrsdccccccdrcsssccccccccccccccc
-Dominaria United | Draft Booster | pndsd!ssrsssFFFrsssssssrssssssssrccssrdrssscccccccc
+Dominaria United | Collector Booster | pndsss!FFsFFF!F!F!rssssrrsdccccccdrcsssccccccccccccccc
+Dominaria United | Draft Booster | pndsd!ssrsssFFsrsssssssrssssssssrccssrdrssscccccccc
 Dominaria United | Set Booster | pndrsssssssdFrsrssrssscsssrsdsssssscccsscccccccccc
-Double Masters 2022 | Collector Booster | pnsdsdFFF!FFrsdssssF!Frsssrrssccccccccssssssssrscccccc
+Double Masters 2022 | Collector Booster | pnsdsdFFF!FrrsdssssF!rrsssrrssccccccccssssssssrscccccc
 Double Masters 2022 | Draft Booster | pndd!drrdFrrsssssssssssdsssssdsssssrrsssscccccccccccc
-Commander Legends: Battle for Baldur's Gate | Collector Booster | nnsss!F!FF!F!FFsssssddrrsssrrscccccccccccccccccccccccccc
-Commander Legends: Battle for Baldur's Gate | Draft Booster | ppndsd!ssF!FFssFFFrrrssssscccccdccccssscssrccccccccccccc
+Commander Legends: Battle for Baldur's Gate | Collector Booster | nnsss!F!FF!F!rssssssddrrsssrrscccccccccccccccccccccccccc
+Commander Legends: Battle for Baldur's Gate | Draft Booster | ppndsd!ssF!FsssFFFrrrssssscccccdccccssscssrccccccccccccc
 Commander Legends: Battle for Baldur's Gate | Set Booster | nnsd!rrsssssssrsssrssscrssccsccccdscrscsccccccccccccc
-Streets Of New Capenna | Collector Booster | pnssssFF!FFsssssssssF!rrssssdsssrrsssccdccccsccssssccccc
-Streets Of New Capenna | Draft Booster | pndd!ssFFsF!FrrssssdssF!rrrsssssrccrdrsssssrdrdrrrdscsccc
-Streets Of New Capenna | Set Booster | pnssssssdssssFFFssssrsssrccsssssdssssdssrrcccccccccccc
-Unfinity | Collector Booster | FFd!FFssssdFFFFFFFFssssssssccccccccccccdsssrccccccc
-Unfinity | Draft Booster | sFsdssF!FF!FFFsrF!FFsrcccdrcdccdssssssrscsrccccdcccc
-Kamigawa: Neon Dynasty | Collector Booster | pnnrsdF!FFFsFFsrrrssdsssrsssssdrscccdrcccccccccccccccccccc
+Streets Of New Capenna | Collector Booster | pnssssFF!rssssssssssF!rrssssdsssrrsssccdccccsccssssccccc
+Streets Of New Capenna | Draft Booster | pndd!sssssF!FrrssssdssF!rrrsssssrccrdrsssssrdrdrrrdscsccc
+Streets Of New Capenna | Set Booster | pnssssssdssssFFsssssrsssrccsssssdssssdssrrcccccccccccc
+Unfinity | Collector Booster | FFd!ssssssdFsFFFFFsssssssssccccccccccccdsssrccccccc
+Unfinity | Draft Booster | sFsdssF!FF!FFssrF!Fssrcccdrcdccdssssssrscsrccccdcccc
+Kamigawa: Neon Dynasty | Collector Booster | pnnrsdF!FFrsdssrrrssdsssrsssssdrscccdrcccccccccccccccccccc
 Kamigawa: Neon Dynasty | Draft Booster | pndssd!ssssssF!srrsssssssdsssrrsssrccccdcsdrrsccccsccccccc
 Kamigawa: Neon Dynasty | Set Booster | pnnsssrssssrssrccdsdsssrssssdrrcccddrrsscsdsrcccccccccccc
 Innistrad: Double Feature | Draft Booster | nsss!dsd!Fssrssssssssssssssssssssssrsssssssrssssrccccccccd
-Innistrad: Crimson Vow | Collector Booster | pnnssd!FF!F!FFsdssF!F!FFsssssdFFsssrsssscccccccccccccsssscssrcccc
-Innistrad: Crimson Vow | Draft Booster | nnsssd!FFFF!rF!FsssssFsrrrcddssssssssssrssrdssssrsssssssccdccc
-Innistrad: Crimson Vow | Set Booster | pndd!s!dsssFFF!F!sF!Frrrrrcccccccccsssssssrssddsssrssrccccccccccc
-Innistrad: Midnight Hunt | Collector Booster | pnndsssF!FFFFFsd!F!FFFFFssrsssdssssdFFFFdssrsdscccdscccsssssrcccc
-Innistrad: Midnight Hunt | Draft Booster | pnsrsssssssssssdFFF!Frrrrssssdssrssssdssrssssssssccccscccsssccc
+Innistrad: Crimson Vow | Collector Booster | pnnssd!FF!F!FssdssF!F!Frsssssddrsssrsssscccccccccccccsssscssrcccc
+Innistrad: Crimson Vow | Draft Booster | nnsssd!FFFF!rF!ssssssssrrrcddssssssssssrssrdssssrsssssssccdccc
+Innistrad: Crimson Vow | Set Booster | pndd!s!dsssFFF!F!sF!srrrrrcccccccccsssssssrssddsssrssrccccccccccc
+Innistrad: Midnight Hunt | Collector Booster | pnndsssF!FFFFssd!F!FFFssssrsssdssssdFFrsdssrsdscccdscccsssssrcccc
+Innistrad: Midnight Hunt | Draft Booster | pnsrsssssssssssdssF!srrrrssssdssrssssdssrssssssssccccscccsssccc
 Innistrad: Midnight Hunt | Set Booster | nnssssdsrrrrsddrssssssrddsssssssdssssrsssddsrsssccssscccccccc
-Adventures in the Forgotten Realms | Collector Booster | pnds!sFFssssFFssssFF!FFsrrrrsdsdFFsrsssdsrccccccdcccccccccccccccc
-Adventures in the Forgotten Realms | Draft Booster | pndd!dssdssssssrsdsFssssssssrssccsssssrrsdrsdrcccdcssccccdcccccc
+Adventures in the Forgotten Realms | Collector Booster | pnds!sdrssssFrssssFF!FFsrrrrsdsdsssrsssdsrccccccdcccccccccccccccc
+Adventures in the Forgotten Realms | Draft Booster | pndd!dssdssssssrsdssssssssssrssccsssssrrsdrsdrcccdcssccccdcccccc
 Adventures in the Forgotten Realms | Set Booster | pndsdrsrrsddssssssdsrrrsssssssccsssrsscsssssssccccccccccccccccc
-Modern Horizons 2 | Collector Booster | nrrssrsssrssdsssdsssssssssssd!FF!Frssrssccccsddsrssssrrssccccccccc
-Modern Horizons 2 | Draft Booster | nrdsrssrsssssdssssssssssssssssFrrssssssscsssssssssrrrscccccccccc
+Modern Horizons 2 | Collector Booster | nrrssrsssrssdsssdsssssssssssd!rF!rrssrssccccsddsrssssrrssccccccccc
+Modern Horizons 2 | Draft Booster | nrdsrssrsssssdssssssssssssssssdrrssssssscsssssssssrrrscccccccccc
 Modern Horizons 2 | Set Booster | nrdsdrrssssscdssdssssssssssssrsssrssrccsdsssssssssdrrccccccccccc
 Strixhaven: School of Mages | Collector Booster | srssFFFrsssssdssssdsssrsssdssssssssrrrcsdrrscccccccccccccccccccc
 Strixhaven: School of Mages | Draft Booster | ssrssdrsssssssssssssssssrrssssssdrssssssssssssssrcsccccccccccccc
 Strixhaven: School of Mages | Set Booster | sdssF!rsssssdsssssssssrsssssdsrsssssssrssssccssccccccccccccdccccd
 Time Spiral: Remastered | Draft Booster | sdssrrsssssssdrsssssssdrsssdssrrssssdsssssssrrssssrcdrccccccccss
-Kaldheim | Collector Booster | srsssssssssssssssssFFsrrssdF!FFsssrssscccdcccddcscrrcdcccdscccccc
+Kaldheim | Collector Booster | srsssssssssssssssssFFsrrssdF!srsssrssscccdcccddcscrrcdcccdscccccc
 Kaldheim | Draft Booster | srsssdsrrsssssssssdsssrsssssssssssrsssssssssssssssrccccccccccccc
 Kaldheim | Set Booster | sssrssssssssssssdrssrccccccccccccsdssssssdssssrsssrcsccccccccccc
 Commander Legends | Collector Booster | ssrssrrssssscccccdsssssrssssddssssddssssrssssssscccccccccccccccs
@@ -98,27 +98,27 @@ Zendikar Rising | Set Booster | sssssd!ssrrrddssssssssrrsssssssrssssssrsssssssss
 Double Masters | Booster Pack | srsrrssdrsrscccdssssssssssdsssssssrssssscsssssssssrscccccccccccc
 Core 2021 | Collector Booster | srssssFrrrssssssssccdsssssssssssssssssssssssssssssrrcccccccccccc
 Core 2021 | Booster Pack | sssssd!ssssssrsssssdsrssssssssssssssssssssssssssrssssrssssscsrccc
-Ikoria: Lair of Behemoths | Collector Booster | FssssF!sssssrssdssssssrsssssdFF!Frrrssssscccssssrssscccccccccccccc
+Ikoria: Lair of Behemoths | Collector Booster | FssssF!sssssrssdssssssrsssssdFF!srrrssssscccssssrssscccccccccccccc
 Ikoria: Lair of Behemoths | Booster Pack | srrsssssrssssrdrssccsssrsssssssssssssrccsscccsccssrsrssssssccccc
-Theros: Beyond Death | Collector Booster | srssssssssssssssssFFFFrssssF!F!FFssssssssssrsrsrcccccccccccccccccc
+Theros: Beyond Death | Collector Booster | srssssssssssssssssFFFrrssssF!F!srssssssssssrsrsrcccccccccccccccccc
 Theros: Beyond Death | Booster Pack | ssssssd!srsrrssssssccsssssssssssdsrssssrsscccccccsssrcsssrssccccc
-Mystery Booster: Playtest Cards | Mystery Booster Pack [Convention Edition] | srF!FF!rFFrdssddsdF!FFsssF!F!FFF!FFF!FFFFrsssssssssscccccccccccccccdsss
-Mystery Booster: Playtest Cards | Mystery Booster Pack [Convention Edition] (2021) | ssddsssssssdssssssss!sssssssF!F!F!F!FFFrsrrssccccccssssssssssscccc
+Mystery Booster: Playtest Cards | Mystery Booster Pack [Convention Edition] | srF!FF!rsdrdssddsdF!FFsssF!F!FFF!FFF!FFFFrsssssssssscccccccccccccccdsss
+Mystery Booster: Playtest Cards | Mystery Booster Pack [Convention Edition] (2021) | ssddsssssssdssssssss!sssssssF!F!F!F!FFsrsrrssccccccssssssssssscccc
 Mystery Booster: Retail Exclusives | Mystery Booster Pack [Retail Exclusive] | ssssssdsrsssssssssrssssssssssssssdssrssssssssssssssssrrrcccccccc
-Throne of Eldraine | Collector Booster | ssdssssssssssF!FFFFrsdrrsssssdF!FFF!FFFF!Fssssrrsccccccccccccdcccssr
+Throne of Eldraine | Collector Booster | ssdssssssssssF!FFFsrsdrrsssssdF!FFF!FFFF!Fssssrrsccccccccccccdcccssr
 Throne of Eldraine | Draft Booster | srrsddssrrssdrssscsssssssssdsrrsssssdrssssssrrccccdcccccsssrsrss
 Core Set 2020 | Booster Pack | ssssd!drrrrssssssccccsssssssdssssssdsssssssssssssdrsrcccccccccccc
 Modern Horizons | Booster Pack | srsssssssssrcssssrssssdssssdsssrssssssssssssd!sssssssssssscccsccc
 War of the Spark | Booster Pack | sdrrsdsrsssrccssddrsrssdsssssrssssssssssssssssssssssssssrsssscsc
 Ravnica Allegiance | Collector Booster | rssssrrsscc
 Ravnica Allegiance | Booster Pack | srsssd!rrssssssssscsrssssssssddssssdssssssssssssssssrrssrrccccccc
-Universes Beyond: Final Fantasy | Collector Booster Box | ppppnrdssd!Fsssssccccc
+Universes Beyond: Final Fantasy | Collector Booster Box | ppppnrdssd!rsssssccccc
 Universes Beyond: Final Fantasy | Play Booster Box | ppppnsrsd!d!rsrsrrrrsrc
-Tarkir: Dragonstorm | Collector Booster Box | pnnsssrFssssrsscccccc
+Tarkir: Dragonstorm | Collector Booster Box | pnnsssrsssssrsscccccc
 Tarkir: Dragonstorm | Play Booster Box | pnnd!ssrsd!srsrsssscrcc
-Aetherdrift | Collector Booster Box | ppndsssFssdssrssccccccc
+Aetherdrift | Collector Booster Box | ppndsssrssdssrssccccccc
 Aetherdrift | Play Booster Box | ppndssssssdrssrssssssrd
-Innistrad Remastered | Collector Booster Box | pnnd!ssFrrsssssrcccccccc
+Innistrad Remastered | Collector Booster Box | pnnd!sssrrsssssrcccccccc
 Innistrad Remastered | Play Booster Box | pnnsd!ssssrrsrrccdcccccc
 Foundations | Collector Booster Box | pppnrsrrsdssrrsdccccccccccc
 Foundations | Play Booster Box | pppnssrsdssssrsrccsdrsrsccs
@@ -127,24 +127,24 @@ Bloomburrow | Play Booster Box | pppnss!rsrdsssdssrrsccdssssccccc
 Modern Horizons 3 | Collector Booster Box | pnnsssssssssssrcccdcccccccccccc
 Modern Horizons 3 | Play Booster Box | pnnsssrssrsdrssssssdrssdrrsrccc
 Universes Beyond: Fallout | Collector Booster Box | ppppnrsdrrsrrrcccccccccddcccccccccc
-Murders at Karlov Manor | Collector Booster Box | ppnsdFrFrrssdrssccccccccccccccccc
+Murders at Karlov Manor | Collector Booster Box | ppnsdrrsrrssdrssccccccccccccccccc
 Murders at Karlov Manor | Play Booster Box | ppnsd!rsrssssssssccssssssrrdsrsssr
 Universes Beyond: Doctor Who | Collector Booster Box | ppppndsrsrrssdscccccccccccccdccccccccccc
 Duskmourn: House of Horror | Collector Booster Box | ppnnssrrssssrrcdcccccccccccc
 Duskmourn: House of Horror | Play Booster Box | ppnnsssd!ssssssdsrssssssscccc
-Universes Beyond: Assassin's Creed | Collector Booster Box | ppndssssFrsrdrscccdcccccccccccc
+Universes Beyond: Assassin's Creed | Collector Booster Box | ppndssssrrsrdrscccdcccccccccccc
 Universes Beyond: Assassin's Creed | Booster Box | ppndssssrrsdrdsssssrssrdssrrccc
-Outlaws of Thunder Junction | Collector Booster Box | pssd!FFrsrssrsrrcccdcccccccccccc
+Outlaws of Thunder Junction | Collector Booster Box | pssd!Fsrsrssrsrrcccdcccccccccccc
 Outlaws of Thunder Junction | Play Booster Box | psssdssssrssdsssssssrsrssrccccd
 Ravnica Remastered | Collector Booster Box | pnsrssssrrscccccccdcccccccccccccc
 Ravnica Remastered | Draft Booster Box | pndrssssrrrsccsdsssrcssssssrccccc
 Commander Masters | Set Booster Box | pppppnsssrsrrssscscsssrsssrrsrccccccccccccc
 Commander Masters | Collector Booster Box | pppppnssrrsrsrsccccdccccccccdcccccccccccccc
 Commander Masters | Draft Booster Box | pppppnrd!rrsrsssdscccssssssssssrcccccccccccc
-The Lord of the Rings: Tales of Middle-earth | Collector Booster Box | sdFFrrrrrrccccdccccccccccccccccccccc
+The Lord of the Rings: Tales of Middle-earth | Collector Booster Box | sdssrrrrrrccccdccccccccccccccccccccc
 The Lord of the Rings: Tales of Middle-earth | Draft Booster Box | pppnndsssrrssrsssscssdssrsrcccccccccccccccc
 The Lord of the Rings: Tales of Middle-earth | Set Booster Box | pppnnssdsrsssdrsrdssrrsrdssrrccccccdcccccds
-Dominaria Remastered | Collector Booster Box | ppndssdd!FFd!d!ssrrssssssccccscccccccccccccccccccc
+Dominaria Remastered | Collector Booster Box | ppndssdd!rsd!d!ssrrssssssccccscccccccccccccccccccc
 Dominaria Remastered | Draft Booster Box | ppnnrsd!dFsF!FFrssssrsdsssssscccccccccccccccccccc
 The Lost Caverns of Ixalan | Collector Booster Box | pnnsrrrssrsscccsrcsccccccccccccccccc
 The Lost Caverns of Ixalan | Set Booster Box | pnnsssrdssssssrsssss!srssrscccccccccc
@@ -152,70 +152,70 @@ The Lost Caverns of Ixalan | Draft Booster Box | pnnsssssssssrssssdsrsssssrscccc
 Wilds of Eldraine | Collector Booster Box | pppnnd!sssrrsscccccccccccccccdcccccccccds
 Wilds of Eldraine | Set Booster Box | pppnnsssrsrssssssssrcddrsrccccccccccccdc
 Wilds of Eldraine | Draft Booster Box | pppnnd!sssssssssssscscccccccccccccccccccc
-March of the Machine: The Aftermath | Collector Booster Box | pnsd!d!d!FFF!FFrdrsssscccdsccccccccccccccccccc
-March of the Machine: The Aftermath | Booster Box | pnsd!d!sd!FFrsrddrsrccccsssrcccccsscccccccccc
-March of the Machine | Collector Booster Box | ppndssd!Fd!sFrrssssscccccsccccccccccccccccccc
+March of the Machine: The Aftermath | Collector Booster Box | pnsd!d!d!FFF!Frrdrsssscccdsccccccccccccccccccc
+March of the Machine: The Aftermath | Booster Box | pnsd!d!sd!Fsrsrddrsrccccsssrcccccsscccccccccc
+March of the Machine | Collector Booster Box | ppndssd!dd!srrrssssscccccsccccccccccccccccccc
 March of the Machine | Set Booster Box | ppnnssd!d!F!rssrsdrrccdccssssccrscccccccccccccd
 March of the Machine | Draft Booster Box | ppnsssdssFFrrsrsssssccdssrsrssssccccccccccc
-Phyrexia: All Will Be One | Collector Booster Box | pppnssd!sFFFFd!rrssssssccccccccdccccccccccccccccc
+Phyrexia: All Will Be One | Collector Booster Box | pppnssd!ssFsFd!rrssssssccccccccdccccccccccccccccc
 Phyrexia: All Will Be One | Set Booster Box | pppnsd!ssrddssssssrdsssssrdsssrsdssssrcccccccccc
 Phyrexia: All Will Be One | Draft Booster Box | pppnsd!rsss!rsssssrsssssssrcsddrrsssccssccccccccc
 The Brothers' War | Collector Booster Box | pnnss!srssFFFFFF!rrsssssssdccscccccccccccccccccccc
-The Brothers' War | Set Booster Box | ppnrssssssd!sssF!rdrsrsssscccccscsscdcccccccccccccc
+The Brothers' War | Set Booster Box | ppnrssssssd!sssd!rdrsrsssscccccscsscdcccccccccccccc
 The Brothers' War | Draft Booster Box | ppnrdssdssssrsF!Frrsrsssscscccscscccccdcccccccccc
-Dominaria United | Collector Booster Box | pnsd!s!s!F!FsdFFFFFsdrrsssscsccccscccccccccssccccccccc
+Dominaria United | Collector Booster Box | pnsd!s!s!F!rsdFFFFrsdrrsssscsccccscccccccccssccccccccc
 Dominaria United | Set Booster Box | pnsd!sssssF!sFssssssrsdrrsscsccdssccssssccccccccdccc
-Dominaria United | Draft Booster Box | pnsd!ssssrssFsF!rssssrdrrcssdccssscsssrdcrsscccccccc
+Dominaria United | Draft Booster Box | pnsd!ssssrssdsF!rssssrdrrcssdccssscsssrdcrsscccccccc
 Double Masters 2022 | Draft Booster Box | pnnssd!ssFFssFFFFFFF!rsssrsssccccccccssssscccccccccccc
-Double Masters 2022 | Collector Booster Box | pnnssd!F!FFFFsdsFFF!F!FFrrsrsscccccddsrssssscssscccccccc
-Commander Legends: Battle for Baldur's Gate | Collector Booster Box | ppndd!d!rFFFFssssssssdrssrccccccccccccccccccccdccccccccc
-Commander Legends: Battle for Baldur's Gate | Set Booster Box | ppnsd!sssFrssssssrssdrsrscccsccsccccccccccccccccccccccd
+Double Masters 2022 | Collector Booster Box | pnnssd!F!FFsssdsFFF!F!Frrrsrsscccccddsrssssscssscccccccc
+Commander Legends: Battle for Baldur's Gate | Collector Booster Box | ppndd!d!rdFrsssssssssdrssrccccccccccccccccccccdccccccccc
+Commander Legends: Battle for Baldur's Gate | Set Booster Box | ppnsd!ssssrssssssrssdrsrscccsccsccccccccccccccccccccccd
 Commander Legends: Battle for Baldur's Gate | Draft Booster Box | ppnsd!sdsrssrssdrdsrsssrsssrsssscsrsccccccccccccccccccc
-Streets Of New Capenna | Collector Booster Box | pnsd!sd!FFF!FFrssssssF!FFsrsssssccccccssscccccccsscccccccc
-Streets Of New Capenna | Set Booster Box | pnssdsss!sssrsdssssFFFrrssrsssrccscsscssccccccccccccccc
-Streets Of New Capenna | Draft Booster Box | pnssdsFFFFFrrssssFFFFFrrdsdsscccssssssssrsdrsscscccccc
-Unfinity | Collector Booster Box | sdFd!FFFF!FFF!F!FF!F!FFrsrdsrcdccccccccccdccccccccccrccc
-Unfinity | Draft Booster Box | ssd!dFF!FFssF!FFFFsFFFrrsssssccdcssscccccccccccccccccs
-Kamigawa: Neon Dynasty | Collector Booster Box | pnnrrdFFsFFFFFFrssrrsdFFFFrssrsdccccccscsccccdccccccccccc
+Streets Of New Capenna | Collector Booster Box | pnsd!sd!FFF!ssrssssssF!Frsrsssssccccccssscccccccsscccccccc
+Streets Of New Capenna | Set Booster Box | pnssdsss!sssrsdssssFFsrrssrsssrccscsscssccccccccccccccc
+Streets Of New Capenna | Draft Booster Box | pnssdsFFFFFrrssssFsFFsrrdsdsscccssssssssrsdrsscscccccc
+Unfinity | Collector Booster Box | sdFd!FFFF!FrF!F!FF!F!Fsrsrdsrcdccccccccccdccccccccccrccc
+Unfinity | Draft Booster Box | ssd!dFF!FFssF!FsFdsFFFrrsssssccdcssscccccccccccccccccs
+Kamigawa: Neon Dynasty | Collector Booster Box | pnnrrdsssFFFFssrssrrsdFFFrrssrsdccccccscsccccdccccccccccc
 Kamigawa: Neon Dynasty | Set Booster Box | ppnrssdrsdsrsssssssrddssssssrsrcdssssssssrrrccccccccccccc
 Kamigawa: Neon Dynasty | Draft Booster Box | ppnssssrssssssssdssrdssssrsrsssssssssdsssrscccccccccccccc
 Innistrad: Double Feature | Draft Booster Box | pnssdsdssssss!ssrsssssssssssrssssssssssssssssssssssscccccc
-Innistrad: Crimson Vow | Collector Booster Box | pppnd!ss!FFssFFd!FFFsssssdssF!FFFrsrdsrcccdsssssccccccccccccccccc
-Innistrad: Crimson Vow | Set Booster Box | pppnd!sssssdd!FrssdssrssssF!Fsssrrrssscccccssssscccccccccccccccc
-Innistrad: Crimson Vow | Draft Booster Box | pppnrd!ssrdsssFFF!FsrsssssF!sFsrrrsssssscsssssdrsccscccscccccccc
-Innistrad: Midnight Hunt | Collector Booster Box | pnnssdFFsssF!FFFd!FFFFrsdsssdF!F!FFrdrssssccccssccccccdcsscccccccc
+Innistrad: Crimson Vow | Collector Booster Box | pppnd!ss!FsssFFd!FFrsssssdssF!Fssrsrdsrcccdsssssccccccccccccccccc
+Innistrad: Crimson Vow | Set Booster Box | pppnd!sssssdd!srssdssrssssF!ssssrrrssscccccssssscccccccccccccccc
+Innistrad: Crimson Vow | Draft Booster Box | pppnrd!ssrdsssFsF!FsrsssssF!sssrrrsssssscsssssdrsccscccscccccccc
+Innistrad: Midnight Hunt | Collector Booster Box | pnnssdFssssF!FdFd!FFrrrsdsssdF!F!rsrdrssssccccssccccccdcsscccccccc
 Innistrad: Midnight Hunt | Set Booster Box | pnnsdrdssrssssdrsssssssssF!rssdrsssssssrcsssssssscccccccccccccc
-Innistrad: Midnight Hunt | Draft Booster Box | pnndsrd!sssssrssF!FsssrsdsFF!rFsrssdsrsrssrssssscdssssssccccccccc
-Adventures in the Forgotten Realms | Collector Booster Box | pnsdsFFFssFF!FFssFF!FFFrrdsssFFFFFrrsrscccccccccccccccccccccccccc
-Adventures in the Forgotten Realms | Set Booster Box | pnrdssssssssssssssFrsssssssFFF!rrrssrscccccccccccccccccdcccccccc
-Adventures in the Forgotten Realms | Draft Booster Box | pnssdsFsFrssdsrsFF!FssssssssssF!ssrsssssscccccccccccccccccccccccc
-Modern Horizons 2 | Collector Booster Box | nssssssrssssddrssdssssssdsssFFFFsrsssssssssssssssrsssssccccccccc
+Innistrad: Midnight Hunt | Draft Booster Box | pnndsrd!sssssrssF!ssssrsdsFF!rdsrssdsrsrssrssssscdssssssccccccccc
+Adventures in the Forgotten Realms | Collector Booster Box | pnsdsFssssFF!ssssFF!FssrrdsssFFFFFrrsrscccccccccccccccccccccccccc
+Adventures in the Forgotten Realms | Set Booster Box | pnrdssssssssssssssFrsssssssFsF!rrrssrscccccccccccccccccdcccccccc
+Adventures in the Forgotten Realms | Draft Booster Box | pnssdsFsFrssdsrsFF!sssssssssssF!ssrsssssscccccccccccccccccccccccc
+Modern Horizons 2 | Collector Booster Box | nssssssrssssddrssdssssssdsssFFFssrsssssssssssssssrsssssccccccccc
 Modern Horizons 2 | Set Booster Box | nsssssssssrssdssssssssrsssFF!FF!rsrsdssssssssssssrscsscccccccccccc
-Modern Horizons 2 | Draft Booster Box | ndsssssssFFFsssF!F!FFsFFssFF!FF!rFF!rssrsdsrssssssdsrssrsrccccccccccc
-Strixhaven: School of Mages | Collector Booster Box | sssssF!rrsdssssdsssFssrrsssssdsssrrrrsrcccccccccccccccccccccccccc
+Modern Horizons 2 | Draft Booster Box | ndsssssssFsssssF!F!sssFFssFF!sF!rFF!rssrsdsrssssssdsrssrsrccccccccccc
+Strixhaven: School of Mages | Collector Booster Box | sssssF!rrsdssssdsssdssrrsssssdsssrrrrsrcccccccccccccccccccccccccc
 Strixhaven: School of Mages | Set Booster Box | sssssrsssssrssssssssssdssssssssrssrssrccccscccscccccccccdcccssss
-Strixhaven: School of Mages | Draft Booster Box | sssrsssd!ssssrssrdsrsssdsssssd!F!Frrssssssccsrcsssssccccccccccccccc
+Strixhaven: School of Mages | Draft Booster Box | sssrsssd!ssssrssrdsrsssdsssssd!F!srrssssssccsrcsssssccccccccccccccc
 Time Spiral: Remastered | Draft Booster Box | ssrsssrssrsssssdsssssssssss!d!ssssssFssssssrrssrcccccccsssrccccccc
-Kaldheim | Collector Booster Box | FFFFFFFFFFFFsFFF!FFdFrsssdssdFFFFssrsssscccccccscccccsccccccccccc
+Kaldheim | Collector Booster Box | FFFFsFFFFFsFsFFF!rsdFrsssdssdFFFrssrsssscccccccscccccsccccccccccc
 Kaldheim | Set Booster Box | sssssssrsssssssssssssrsssssssdssssssssdsssssrrsscccccccccccccccc
 Kaldheim | Draft Booster Box | sssrdsssssd!rsdrsssssssssdssssd!srrrdssssssssssssrcccccccccccccccc
 Commander Legends | Collector Booster Box | FFrrsrsssrrrcccccsdssssssssssddsssssssssrssssssscccccdccccccccss
 Commander Legends | Draft Booster Box | sssrsdrdssssssssssssrsssdsrsddrrsrscdsscssdssssssssssrcccccccccc
-Zendikar Rising | Collector Booster Box | ssrssrsrssssdsssssdsssrsssssdF!FFrrsssssssssssrssssscccsccccccccc
+Zendikar Rising | Collector Booster Box | ssrssrsrssssdsssssdsssrsssssdF!Fsrrsssssssssssrssssscccsccccccccc
 Zendikar Rising | Set Booster Box | sssssssssssssssssssrssssdsrsdsdssssdsssssrsssssscccscsdccccccccc
 Zendikar Rising | Draft Booster Box | srsssssssssssssssdd!rsssssssssssrrrsssssssssrrsssccccdccccccccccc
 Double Masters | Booster Box | srrsssssrrrdccsssssssssssssssssssrssscccccccsssssrccccsssccsssss
-Core 2021 | Collector Booster Box | sFFFssssrssrsssssssdssssssssFFFFFFrssssssssssrsrcccddccccccccccc
+Core 2021 | Collector Booster Box | sFFFssssrssrsssssssdssssssssFFFFFsrssssssssssrsrcccddccccccccccc
 Core 2021 | Booster Box | ssrssssssssrcccssdsssssdssssssdsrsssdssssssssdsrsssssrsccccccccc
-Ikoria: Lair of Behemoths | Collector Booster Box | FFFFd!sFsssssssssssdsssrsssssF!FFrrsssscccccsssccssccccccccccccccc
+Ikoria: Lair of Behemoths | Collector Booster Box | FFFsd!sssssssssssssdsssrsssssF!Frrrsssscccccsssccssccccccccccccccc
 Ikoria: Lair of Behemoths | Booster Box | ssrrdssrssrsssssssdsrsssdrssdsssrssssssscssssssssscscccccccdcccc
 Theros: Beyond Death | Booster Box | sssrddrssssssssrssdrsrsdsssssssrssssssssssssssssssrscccccccccccc
-Mystery Booster: Playtest Cards | Booster Box | sdF!FssssrsssssccdccdsdddssFF!F!F!FFssrsrsrcccccdcccssssssrssssscccc
+Mystery Booster: Playtest Cards | Booster Box | sdF!FssssrsssssccdccdsdddssFF!F!F!Fsssrsrsrcccccdcccssssssrssssscccc
 Mystery Booster: Retail Exclusives | Booster Box | sssssssssrssssssdsssssssssssdsd!dssssrrsssssssssssssssssssssssccc
 Throne of Eldraine | Booster Box | sssssssrrssssrsccdcdsssssdrsdsdssrssdrssdrsssssssrrscrsccccccccc
 Core Set 2020 | Booster Box | ssd!ssssssssrssssssdsssssssssF!F!FFFFssssssdsrssdsssssssssrcccccccc
-Modern Horizons | Booster Box | ssssssrssssssdssss!ssd!sssF!rFFF!FFsssssssssrsssssssssrsssrccccccccc
-War of the Spark | Booster Box | ssssdrssssssdsssssdsss!sd!ssssF!FFFrddsFrssrssssssssrccssccccccccsc
+Modern Horizons | Booster Box | ssssssrssssssdssss!ssd!sssF!rFFF!Fssssssssssrsssssssssrsssrccccccccc
+War of the Spark | Booster Box | ssssdrssssssdsssssdsss!sd!ssssF!FFsrddssrssrssssssssrccssccccccccsc
 Ravnica Allegiance | Booster Box | sssssssssssrssssssdssssssss!sss!ssssssF!ssssssssssssssrsssccccccccc
 Marvel Super Heroes | Collector Booster | pppnnd!sss
 Marvel Super Heroes | Play Booster | ppnndsss
@@ -223,11 +223,11 @@ Secrets of Strixhaven | Collector Booster | ppnsssrss
 Secrets of Strixhaven | Play Booster | ppnsssssd
 Lorwyn Eclipsed | Collector Booster | pppnnsssssssr
 Lorwyn Eclipsed | Play Booster | pnnssssssss
-Marvel's Spider-Man | Collector Booster | ppppppnnd!srdFFsrsrss
+Marvel's Spider-Man | Collector Booster | ppppppnnd!srdFssrsrss
 Marvel's Spider-Man | Play Booster | pppppnnssd!rsssssrss
 Edge of Eternities | Collector Booster | pppnsdsrsssrrsscccc
 Edge of Eternities | Play Booster | ppppnnrrrsddrrsssccc
-Avatar: The Last Airbender | Collector Booster | pppnsssdFsrrsss
+Avatar: The Last Airbender | Collector Booster | pppnsssdssrrsss
 Avatar: The Last Airbender | Play Booster | pppnddrsdrdssss
 Teenage Mutant Ninja Turtles | Collector Booster | pppnsrssF!rs
 Teenage Mutant Ninja Turtles | Play Booster | ppppnnssd!rdds
@@ -241,11 +241,11 @@ Marvel's Spider-Man | Collector Booster Box | ppppppnnddsFFssrrrds
 Marvel's Spider-Man | Play Booster Box | ppppppnnd!ssssssrsrds
 Edge of Eternities | Collector Booster Box | pppppnssssrrrrsrrcccc
 Edge of Eternities | Play Booster Box | pppppnsrrdsdssdsrcccs
-Avatar: The Last Airbender | Collector Booster Box | pppndsssFFrrsss
+Avatar: The Last Airbender | Collector Booster Box | pppndssssrrrsss
 Avatar: The Last Airbender | Play Booster Box | pppndssdsssdsrd
 Teenage Mutant Ninja Turtles | Collector Booster Box | ppppnndrsssss
 Teenage Mutant Ninja Turtles | Play Booster Box | ppppnnd!ssrsds
 
 # Backtest of the default rules over these histories.
-regular: judged 100, fires 43%, within 5% 51%, within 10% 63%, median 4.5% above the low, false floors 33%
-collector: judged 73, fires 58%, within 5% 24%, within 10% 43%, median 13.7% above the low, false floors 55%
+regular: judged 100, fires 41%, within 5% 56%, within 10% 61%, median 3.9% above the low, false floors 34%
+collector: judged 73, fires 48%, within 5% 31%, within 10% 40%, median 14.4% above the low, false floors 57%

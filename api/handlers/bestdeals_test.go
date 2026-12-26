@@ -16,8 +16,9 @@ import (
 )
 
 type bestResp struct {
-	Candidates []Candidate        `json:"candidates"`
-	Shipping   map[string]float64 `json:"shipping"`
+	Candidates []Candidate          `json:"candidates"`
+	Shipping   map[string]float64   `json:"shipping"`
+	ReadAt     map[string]time.Time `json:"readAt"`
 }
 
 func getBest(t *testing.T, h *TrendsHandler) (int, bestResp) {
@@ -64,6 +65,34 @@ func TestBestDeals(t *testing.T) {
 	}
 	if b.Shipping["CardTrader"] != 5 {
 		t.Errorf("defaults: %+v", b.Shipping)
+	}
+}
+
+// Listings over 2 days old aren't candidates, and readAt says when each store
+// still read was last read: its latest listing, in stock or not.
+func TestBestDeals_OldListings(t *testing.T) {
+	ctx := trendsDB(t)
+	pool := testhelper.Pool(t)
+	resetContents(t)
+	_ = db.ReplaceStoreOffers(ctx, pool, "CardTrader", []db.Offer{
+		{URL: "a", MTGStocksID: 1, Title: "Test Set Draft Booster", Price: 3, Available: true},
+		{URL: "b", MTGStocksID: 4, Title: "Another Set Draft Booster", Price: 2, Available: false},
+	})
+	_ = db.ReplaceStoreOffers(ctx, pool, "Closed Store", []db.Offer{{URL: "c", MTGStocksID: 1, Title: "x", Price: 1, Available: true}})
+	last := time.Now().UTC().Add(-96 * time.Hour).Truncate(time.Second)
+	for url, at := range map[string]time.Time{"a": last.Add(-time.Hour), "b": last} {
+		if _, err := pool.Exec(ctx, `UPDATE store_offers SET seen_at = $2 WHERE url = $1`, url, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, b := getBest(t, newTestTrendsHandler(t))
+	for _, c := range b.Candidates {
+		if c.Store != "TCGplayer" {
+			t.Errorf("a 4-day-old listing is a candidate: %+v", c)
+		}
+	}
+	if len(b.ReadAt) != 1 || !b.ReadAt["CardTrader"].Equal(last) {
+		t.Errorf("readAt: %v, want CardTrader at %v", b.ReadAt, last)
 	}
 }
 

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { SIGNALS, vsUsualText, dropAlertFrom, ruleKindName, backtestRows, watchAllMessage, perPack, money, pct, age, evText, contentsTone, valueTone, filterRows, windowFor, yearsLabel, mutedStock, alertText, alertsFor, watchFeedback, stockNote, describeRule, isBox, backtestFindings, pricesAsOf, staleNote, BUY_SIGNALS, lifecycleText, lateStart, fewSalesText, type RowLifecycle, priceTone, priceToneText, provenFor, unprovenSignal, signalTable, type FloorRule, type SignalRecord, type TrendRow, type Trend } from './trends';
+import { SIGNALS, vsUsualText, priceAlertFrom, ruleKindName, backtestRows, watchAllMessage, perPack, money, pct, age, evText, contentsTone, valueTone, filterRows, windowFor, yearsLabel, mutedStock, alertText, alertsFor, watchFeedback, stockNote, describeRule, isBox, backtestFindings, pricesAsOf, staleNote, BUY_SIGNALS, lifecycleText, lateStart, fewSalesText, type RowLifecycle, priceTone, priceToneText, provenFor, unprovenSignal, signalTable, type FloorRule, type SignalRecord, type TrendRow, type Trend } from './trends';
 
 const trend = (over: Partial<Trend> = {}): Trend => ({
   current: 120, low: 100, lowDay: '2026-03-01', aboveLow: 0.2, change30: -0.02, releasePrice: 150,
@@ -45,7 +45,7 @@ describe('trends helpers', () => {
     const rows = [
       row({ mtgstocksId: 1 }),
       row({ mtgstocksId: 2, packsPerBox: undefined, productType: 'Play Booster' }),
-      row({ mtgstocksId: 3, watch: { mtgstocksId: 3, dropAlert: null } }),
+      row({ mtgstocksId: 3, watch: { mtgstocksId: 3, priceAlert: null } }),
       row({ mtgstocksId: 4, trend: trend({ signal: 'floor' }) }),
       row({ mtgstocksId: 5, trend: null }),
     ];
@@ -62,7 +62,7 @@ describe('trends helpers', () => {
   });
 
   it('says when plenty of stock is what mutes an alert', () => {
-    const watch = { mtgstocksId: 1, dropAlert: null };
+    const watch = { mtgstocksId: 1, priceAlert: null };
     const floor = trend({ signal: 'floor' });
     expect(mutedStock(row({ trend: floor, watch, stock: 36 }), BUY_SIGNALS)).toBe(36);
     expect(mutedStock(row({ trend: floor, watch, stock: 19 }), BUY_SIGNALS)).toBeNull(); // alerts normally
@@ -71,16 +71,16 @@ describe('trends helpers', () => {
   });
 
   it('explains alerts in words', () => {
-    const r = row({ trend: trend({ current: 90, dropFromRelease: 0.4 }), watch: { mtgstocksId: 1, dropAlert: 0.3 } });
+    const r = row({ trend: trend({ current: 90, dropFromRelease: 0.4 }), watch: { mtgstocksId: 1, priceAlert: 95.5 } });
     expect(alertText(r, 'floor')).toBe('possible floor at $90.00, −40% since release');
-    expect(alertText(r, 'drop')).toBe('−40% since release, past your −30% alert');
-    expect(alertText(row({ watch: null }), 'drop')).toContain('past your 0% alert');
+    expect(alertText(r, 'drop')).toBe('$90.00, at or under your $95.50 alert');
+    expect(alertText(row({ trend: trend({ current: 90, dropFromRelease: 0.4 }), watch: null }), 'drop')).toBe('$90.00, −40% since release');
   });
 
   it('works out alerts like the API does', () => {
-    const w = { mtgstocksId: 1, dropAlert: 0.3 };
-    expect(alertsFor(trend({ signal: 'floor', dropFromRelease: 0.35 }), w, 0, null, BUY_SIGNALS)).toEqual(['floor', 'drop']);
-    expect(alertsFor(trend({ dropFromRelease: 0.1 }), w)).toEqual([]);
+    const w = { mtgstocksId: 1, priceAlert: 80 };
+    expect(alertsFor(trend({ signal: 'floor', current: 75 }), w, 0, null, BUY_SIGNALS)).toEqual(['floor', 'drop']);
+    expect(alertsFor(trend({ current: 90 }), w)).toEqual([]);
     expect(alertsFor(trend({ signal: 'floor' }), null)).toEqual([]);
     expect(alertsFor(null, w)).toEqual([]);
     // 20+ packs in the collection mute alerts; 19 don't.
@@ -94,7 +94,7 @@ describe('trends helpers', () => {
     expect(alertText(row({ deal: { ...deal, language: 'ja' } }), 'deal')).toBe('$40.00 + shipping & tax at Collector Store (Japanese), 29% under market');
     // An older pack well under its usual price.
     const dip = trend({ current: 4, usual: 5, vsUsual: -0.2, dip: true });
-    expect(alertsFor(dip, w, 0, null, BUY_SIGNALS)).toEqual(['dip']);
+    expect(alertsFor(dip, { mtgstocksId: 1, priceAlert: null }, 0, null, BUY_SIGNALS)).toEqual(['dip']);
     expect(alertText(row({ trend: dip }), 'dip')).toBe('$4.00, 20% under its usual $5.00');
   });
 
@@ -129,7 +129,7 @@ describe('trends helpers', () => {
 
   it('opens the trends window wide enough for the oldest watched pack', () => {
     const today = new Date('2026-11-19');
-    const watch = { mtgstocksId: 1, dropAlert: null };
+    const watch = { mtgstocksId: 1, priceAlert: null };
     expect(windowFor([row({ releasedAt: '2026-01-01', watch })], today)).toBe(1);
     expect(windowFor([row({ releasedAt: '2023-06-01', watch })], today)).toBe(5);
     expect(windowFor([row({ releasedAt: '2007-02-02', watch }), row({ releasedAt: '2026-01-01', watch })], today)).toBe(30);
@@ -157,7 +157,7 @@ describe('trends helpers', () => {
 
   it('raises and explains a new-low alert', () => {
     const t = trend({ newLow: true, prevLow: 112.5, current: 108 });
-    expect(alertsFor(t, { mtgstocksId: 1, dropAlert: null }, 0, null, BUY_SIGNALS)).toEqual(['new_low']);
+    expect(alertsFor(t, { mtgstocksId: 1, priceAlert: null }, 0, null, BUY_SIGNALS)).toEqual(['new_low']);
     expect(alertText(row({ trend: t }), 'new_low')).toBe('new low at $108.00, below its previous low of $112.50');
   });
 
@@ -185,15 +185,16 @@ describe('trends helpers', () => {
 
   it('sizes the window exactly: a pack one year old fits the 1-year window', () => {
     const released = new Date('2025-01-01T00:00:00Z');
-    const watch = { mtgstocksId: 1, dropAlert: null };
+    const watch = { mtgstocksId: 1, priceAlert: null };
     const oneYear = new Date(released.getTime() + 365.25 * 86_400_000);
     expect(windowFor([row({ releasedAt: released.toISOString(), watch })], oneYear)).toBe(1);
     // Older than the widest window still gets the widest.
     expect(windowFor([row({ releasedAt: '1960-01-01', watch })], oneYear)).toBe(30);
   });
 
-  it('alerts on a drop exactly at the watch\'s threshold', () => {
-    expect(alertsFor(trend({ dropFromRelease: 0.3 }), { mtgstocksId: 1, dropAlert: 0.3 })).toEqual(['drop']);
+  it('alerts at exactly the watch\'s price, not a cent over', () => {
+    const w = { mtgstocksId: 1, priceAlert: 99.5 };
+    expect([99.49, 99.5, 99.51].map(current => alertsFor(trend({ current }), w))).toEqual([['drop'], ['drop'], []]);
   });
 
   it('words a deal only for a deal alert with a deal', () => {
@@ -204,7 +205,7 @@ describe('trends helpers', () => {
   });
 
   it('mutes from exactly 20 packs, deals included', () => {
-    const watch = { mtgstocksId: 1, dropAlert: null };
+    const watch = { mtgstocksId: 1, priceAlert: null };
     const deal = { store: 'S', url: 'u', price: 40, delivered: 40, marketPrice: 56, discount: 0.29 };
     expect(mutedStock(row({ trend: trend({ signal: 'floor' }), watch, stock: 20 }), BUY_SIGNALS)).toBe(20);
     expect(mutedStock(row({ trend: trend(), watch, stock: 30, deal }))).toBe(30); // only a deal to mute
@@ -219,9 +220,9 @@ describe('trends helpers', () => {
 });
 
 describe('trends page helpers', () => {
-  it('reads a drop alert typed as a percent', () => {
-    expect(['', '  ', '30', ' 30 ', '1', '99', '0', '100', '-5', 'x'].map(dropAlertFrom))
-      .toEqual([null, null, 0.3, 0.3, 0.01, 0.99, undefined, undefined, undefined, undefined]);
+  it('reads a price alert typed in dollars, to the cent', () => {
+    expect(['', '  ', '340', ' 99.50 ', '99.999', '0.01', '1000000', '0', '0.004', '1000000.01', '-5', 'x'].map(priceAlertFrom))
+      .toEqual([null, null, 340, 99.5, 100, 0.01, 1_000_000, undefined, undefined, undefined, undefined, undefined]);
   });
 
   it('names rule kinds and lays out backtest results', () => {
@@ -290,7 +291,7 @@ describe('trends page helpers', () => {
   });
 
   it('alerts only on proven buy signals, per kind, and fades the rest', () => {
-    const w = { mtgstocksId: 1, dropAlert: null };
+    const w = { mtgstocksId: 1, priceAlert: null };
     const proven = { regular: ['climbing'], collector: ['climbing', 'rising'] };
     const collector = row({ productType: 'Collector Booster', trend: trend({ signal: 'rising' }) });
     const regular = row({ productType: 'Play Booster', trend: trend({ signal: 'rising' }) });

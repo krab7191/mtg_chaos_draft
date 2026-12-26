@@ -8,7 +8,7 @@
   import { toast } from '../../lib/toast.svelte';
   import { withinMax } from '../../lib/filters.svelte';
   import {
-    SIGNALS, dropAlertFrom, ruleKindName, backtestRows, backtestFindings, type BacktestSummary, pricesAsOf, staleNote, fewSalesText, provenFor, unprovenSignal, signalTable, priceTone, priceToneText, lifecycleText, lateStart, watchAllMessage, evText, contentsTone, filterRows, YEAR_OPTIONS, yearsLabel, windowFor, isBox, perPack, money, pct, age, alertText, alertsFor, watchFeedback, stockNote, describeRule, groupBySet, MUTE_AT_STOCK, mutedStock,
+    SIGNALS, priceAlertFrom, ruleKindName, backtestRows, backtestFindings, type BacktestSummary, pricesAsOf, staleNote, fewSalesText, provenFor, unprovenSignal, signalTable, priceTone, priceToneText, lifecycleText, lateStart, watchAllMessage, evText, contentsTone, filterRows, YEAR_OPTIONS, yearsLabel, windowFor, isBox, perPack, money, pct, age, alertText, alertsFor, watchFeedback, stockNote, describeRule, groupBySet, MUTE_AT_STOCK, mutedStock,
     type TrendRow, type TrendsResponse, type PricePoint, type KindFilter, type ShowFilter, type RuleProposal,
   } from '../../lib/trends';
 
@@ -83,12 +83,12 @@
     await loading;
   }
 
-  async function setWatch(r: TrendRow, watch: boolean, dropAlert: number | null = r.watch?.dropAlert ?? null) {
-    const ok = await send(`/api/trends/${r.mtgstocksId}/watch`, 'PUT', { watch, dropAlert }, "Couldn't update the watch");
+  async function setWatch(r: TrendRow, watch: boolean, priceAlert: number | null = r.watch?.priceAlert ?? null) {
+    const ok = await send(`/api/trends/${r.mtgstocksId}/watch`, 'PUT', { watch, priceAlert }, "Couldn't update the watch");
     if (!ok) return;
     const wasWatched = r.watch != null;
     const hadAlert = r.alerts.length > 0;
-    r.watch = watch ? { mtgstocksId: r.mtgstocksId, dropAlert } : null;
+    r.watch = watch ? { mtgstocksId: r.mtgstocksId, priceAlert } : null;
     // Recompute this row's alerts locally; the next load confirms them.
     r.alerts = alertsFor(r.trend, r.watch, r.stock, r.deal, provenFor(r, data?.proven));
     // Say right away whether it would alert: on a new watch, or when a
@@ -110,7 +110,7 @@
     const ok = await send('/api/trends/watch', 'PUT', { ids: targets.map(r => r.mtgstocksId), watch }, "Couldn't update the watches");
     if (!ok) return;
     for (const r of targets) {
-      r.watch = watch ? { mtgstocksId: r.mtgstocksId, dropAlert: null } : null;
+      r.watch = watch ? { mtgstocksId: r.mtgstocksId, priceAlert: null } : null;
       r.alerts = alertsFor(r.trend, r.watch, r.stock, r.deal, provenFor(r, data?.proven));
     }
     const m = watchAllMessage(watch, targets.length, targets.filter(r => r.alerts.length > 0).length);
@@ -158,10 +158,10 @@
     return { update(v: boolean) { node.indeterminate = v; } };
   }
 
-  function onDropInput(r: TrendRow, value: string) {
-    const dropAlert = dropAlertFrom(value);
-    if (dropAlert === undefined) return; // ignore out-of-range input
-    void setWatch(r, true, dropAlert);
+  function onPriceInput(r: TrendRow, value: string) {
+    const priceAlert = priceAlertFrom(value);
+    if (priceAlert === undefined) return; // ignore out-of-range input
+    void setWatch(r, true, priceAlert);
   }
 
   const kindLabel = (r: TrendRow) => r.productType;
@@ -363,13 +363,13 @@
                   <span class="sr-only">Watch {r.setName} {kindLabel(r)}</span>
                 </label>
                 {#if r.watch}
-                  <label class="watch__drop" title="Also alert when the price is this far below its release price">
+                  <label class="watch__drop" title="Also alert when the price is this or less{isBox(r) ? ' (for the whole box)' : ''}">
                     <input
-                      type="number" min="1" max="99" step="1" inputmode="numeric" placeholder="−%"
-                      value={r.watch.dropAlert != null ? Math.round(r.watch.dropAlert * 100) : ''}
-                      onchange={e => onDropInput(r, (e.target as HTMLInputElement).value)}
+                      type="number" min="0.01" max="1000000" step="0.01" inputmode="decimal" placeholder="$ alert"
+                      value={r.watch.priceAlert ?? ''}
+                      onchange={e => onPriceInput(r, (e.target as HTMLInputElement).value)}
                     />
-                    <span class="sr-only">Drop alert, percent below release</span>
+                    <span class="sr-only">Price alert, in dollars</span>
                   </label>
                 {/if}
               </td>
@@ -581,7 +581,7 @@
 
   .watch { display: flex; gap: 0.4rem; align-items: center; }
   .watch__all { display: inline-flex; gap: 0.35rem; align-items: center; cursor: pointer; }
-  .watch__drop input { width: 3.6rem; font: inherit; font-size: 0.8rem; }
+  .watch__drop input { width: 5.6rem; font: inherit; font-size: 0.8rem; }
   .detail td { background: var(--color-bg); padding: 0.75rem 1rem 1rem; white-space: normal; }
   /* On a phone the table is wider than the screen: keep the chart screen-wide
      and in view while the table scrolls sideways. */

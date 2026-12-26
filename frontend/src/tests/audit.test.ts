@@ -43,7 +43,11 @@ function words(entries: Entry[]): string {
   return out.join('\n');
 }
 
-describe('audit: what the pages say about real products', () => {
+// Stryker runs the tests in a copy of frontend/ alone, without the API's
+// sample; like the Go audit, this one isn't run per mutant.
+const inStryker = import.meta.url.includes('/.stryker-tmp/');
+
+describe.skipIf(inStryker)('audit: what the pages say about real products', () => {
   it('matches the recorded sentences', () => {
     const got = words(JSON.parse(readFileSync(sampleFile, 'utf8')) as Entry[]);
     if (process.env.UPDATE_GOLDEN) writeFileSync(goldenFile, got);

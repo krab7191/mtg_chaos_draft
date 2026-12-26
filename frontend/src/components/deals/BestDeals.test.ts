@@ -52,6 +52,23 @@ describe('BestDeals', () => {
     expect(container.querySelector('.runners')?.textContent).toContain('Set 4');
   });
 
+  it('says when store prices are too old to show, instead of just no deals', async () => {
+    const ago = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
+    const none = { ...resp, candidates: [cand(1, { store: 'TCGplayer', price: 13, market: 13 })] };
+    const { container } = mount({ ...none, readAt: { 'Card Kingdom': ago(96), CardTrader: ago(72) } });
+    await waitFor(() => expect(container.querySelector('.stale-stores')?.textContent).toBe(
+      "No deals to show: store prices are out of date. Card Kingdom's prices were last read 4 days ago; CardTrader's prices were last read 3 days ago. " +
+      'Listings over 2 days old are left out; deals come back once the server can reach the stores again.'));
+    // Read recently: there really are no deals.
+    const fresh = mount({ ...none, readAt: { 'Card Kingdom': ago(47) } });
+    await waitFor(() => expect(fresh.container.textContent).toContain('Nothing is listed under'));
+    expect(fresh.container.querySelector('.stale-stores')).toBeNull();
+    // One store out of date: the other's deals show, with a note.
+    const one = mount({ ...resp, readAt: { 'Card Kingdom': ago(1), CardTrader: ago(96) } });
+    await waitFor(() => expect(names(one.container)).toHaveLength(3));
+    expect(one.container.querySelector('.stale-stores')?.textContent).toBe("CardTrader's prices were last read 4 days ago, so those listings are left out.");
+  });
+
   it('follows the shared filters: no French means the next pack moves up, live', async () => {
     const { container } = mount(resp);
     await waitFor(() => expect(names(container)).toHaveLength(3));

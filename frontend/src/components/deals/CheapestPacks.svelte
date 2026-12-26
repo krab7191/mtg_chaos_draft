@@ -60,9 +60,9 @@
   }
 
   async function setWatch(r: TrendRow, watch: boolean) {
-    const ok = await send(`/api/trends/${r.mtgstocksId}/watch`, 'PUT', { watch, dropAlert: null }, "Couldn't update the watch");
+    const ok = await send(`/api/trends/${r.mtgstocksId}/watch`, 'PUT', { watch, priceAlert: null }, "Couldn't update the watch");
     if (!ok) return;
-    r.watch = watch ? { mtgstocksId: r.mtgstocksId, dropAlert: null } : null;
+    r.watch = watch ? { mtgstocksId: r.mtgstocksId, priceAlert: null } : null;
     markWatched(r.mtgstocksId, watch);
     if (watch) {
       const pctUnder = Math.round((data?.dipBelowUsual ?? 0.15) * 100);

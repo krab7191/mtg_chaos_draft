@@ -43,7 +43,7 @@ const button = (c: HTMLElement, label: string) =>
 describe('CheapestPacks', () => {
   it('lists packs with how they compare to their usual price, and opens a chart', async () => {
     const { container, fetchMock } = mount([
-      row(1, { watch: { mtgstocksId: 1, dropAlert: null }, alerts: ['dip'], ev: { value: 4.4, change: 0.08, day: '2026-11-19' } }),
+      row(1, { watch: { mtgstocksId: 1, priceAlert: null }, alerts: ['dip'], ev: { value: 4.4, change: 0.08, day: '2026-11-19' } }),
       row(2, { trend: trend({ vsUsual: 0.05, dip: false }) }),
       row(3, { trend: trend({ vsUsual: 0.001, dip: false }) }),
       row(4, { trend: null, marketPrice: 6, priceDoubt: 'one of the two is likely wrong' }),
@@ -121,7 +121,7 @@ describe('CheapestPacks, details', () => {
   const loads = (f: ReturnType<typeof mount>['fetchMock']) => f.mock.calls.map(c => String(c[0])).filter(u => u.startsWith('/api/cheapest/trends'));
 
   it('shows a spinner, then the packs numbered, with the watched ones ticked', async () => {
-    const { container } = mount([row(1, { watch: { mtgstocksId: 1, dropAlert: null } }), row(2)]);
+    const { container } = mount([row(1, { watch: { mtgstocksId: 1, priceAlert: null } }), row(2)]);
     expect(text(container)).toContain('Loading the cheapest packs…');
     await waitFor(() => expect(names(container)).toHaveLength(2));
     expect(Array.from(container.querySelectorAll('tbody > tr > td:first-child')).map(text)).toEqual(['1', '2']);
@@ -138,7 +138,7 @@ describe('CheapestPacks, details', () => {
   });
 
   it('fills a row: release year and age, alerts, dashes without history', async () => {
-    const alerting = row(1, { watch: { mtgstocksId: 1, dropAlert: null }, alerts: ['dip', 'new_low'], trend: trend({ newLow: true, prevLow: 4.5 }) });
+    const alerting = row(1, { watch: { mtgstocksId: 1, priceAlert: null }, alerts: ['dip', 'new_low'], trend: trend({ newLow: true, prevLow: 4.5 }) });
     const { container } = mount([alerting, row(2, { trend: null })]);
     await waitFor(() => expect(names(container)).toHaveLength(2));
     const sub = text(container.querySelector('#cheap-1 .sub'));
@@ -185,7 +185,7 @@ describe('CheapestPacks, details', () => {
     await act(() => fireEvent.click(box));
     await waitFor(() => expect(show).toHaveBeenCalledWith("Watching Set 1 Booster Pack: you'll get an alert when it's 15%+ under its usual price or a store lists it well under market", 'success'));
     const put = fetchMock.mock.calls.find(c => String(c[0]) === '/api/trends/1/watch')! as unknown as [string, RequestInit];
-    expect([put[1].method, JSON.parse(put[1].body as string)]).toEqual(['PUT', { watch: true, dropAlert: null }]);
+    expect([put[1].method, JSON.parse(put[1].body as string)]).toEqual(['PUT', { watch: true, priceAlert: null }]);
     await act(() => fireEvent.click(box));
     await waitFor(() => expect(box.checked).toBe(false));
     expect(show).toHaveBeenCalledTimes(1);

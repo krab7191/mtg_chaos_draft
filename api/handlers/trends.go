@@ -167,7 +167,7 @@ type FloorRule struct {
 	Drop   float64 `json:"drop"`   // at least this far below the release price
 	Window int     `json:"window"` // days the band is measured over
 	Band   float64 `json:"band"`   // highest/lowest in the window within this
-	Near   float64 `json:"near"`   // and within this of the low since release
+	Near   float64 `json:"near"`   // and within this of the low since release (at most floorMaxNear)
 	// Recent, if > 0: the low must have happened within this many days, so
 	// a low that came and went months ago doesn't read as a floor now.
 	Recent int `json:"recent"`
@@ -533,7 +533,7 @@ func (idx stockIndex) of(p SearchResult) int {
 // Alert reasons for watched products.
 const (
 	AlertFloor  = "floor"   // signal is a possible floor
-	AlertDrop   = "drop"    // at or past the watch's drop threshold
+	AlertDrop   = "drop"    // at or under the watch's price alert
 	AlertNewLow = "new_low" // broke below its previous low
 	AlertDeal   = "deal"    // listed at a store well under market
 	AlertDip    = "dip"     // an older pack well under its usual price
@@ -588,6 +588,16 @@ func newLow(since []db.PricePoint) (bool, float64) {
 // its alerts are muted (the signal still shows): no need to buy more.
 const muteAtStock = 20
 
+// alertPrice is the price a watch alerts at (nil: none). An alert set the old
+// way, as a drop from the release price, is that much below it in dollars.
+func alertPrice(w *db.Watch, t *Trend) *float64 {
+	if w.PriceAlert != nil || w.DropAlert == nil || t == nil {
+		return w.PriceAlert
+	}
+	p := math.Round(t.ReleasePrice*(1-*w.DropAlert)*100) / 100
+	return &p
+}
+
 // alertsFor lists why a watched product needs attention, given how many
 // packs of it the collection holds.
 // Buy signals (a floor, climbing, rising, a dip, a new low) alert only once
@@ -604,7 +614,7 @@ func alertsFor(t *Trend, w *db.Watch, stock int, productType string) []string {
 			alerts = append(alerts, string(t.Signal))
 		}
 	}
-	if w.DropAlert != nil && t.DropFromRelease >= *w.DropAlert {
+	if p := alertPrice(w, t); p != nil && t.Current <= *p {
 		alerts = append(alerts, AlertDrop)
 	}
 	if t.NewLow && isProven(productType, AlertNewLow) {
@@ -765,6 +775,7 @@ func (h *TrendsHandler) rows(ctx context.Context, c *catalog, products []SearchR
 		row := trendRow{SearchResult: p, Trend: summarize(history[p.MTGStocksID], released, today, ruleFor(p.ProductType)), Stock: stock.of(p),
 			Lifecycle: lifecycleFor(history[p.MTGStocksID], released, today, p.ProductType)}
 		if wt, ok := watches[p.MTGStocksID]; ok {
+			wt.PriceAlert = alertPrice(&wt, row.Trend)
 			row.Watch = &wt
 		}
 		row.Alerts = alertsFor(row.Trend, row.Watch, row.Stock, p.ProductType)
@@ -860,7 +871,10 @@ func (h *TrendsHandler) Cheapest(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(resp)
 }
 
-// SetWatch starts, updates (body {"watch":true,"dropAlert":0.3}) or stops
+// maxPriceAlert: no box costs more, and the column holds it.
+const maxPriceAlert = 1_000_000
+
+// SetWatch starts, updates (body {"watch":true,"priceAlert":99.5}) or stops
 // ({"watch":false}) watching a product.
 func (h *TrendsHandler) SetWatch(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.Atoi(r.PathValue("mtgstocksId"))
@@ -869,19 +883,19 @@ func (h *TrendsHandler) SetWatch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Watch     bool     `json:"watch"`
-		DropAlert *float64 `json:"dropAlert"`
+		Watch      bool     `json:"watch"`
+		PriceAlert *float64 `json:"priceAlert"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		http.Error(w, "invalid body", http.StatusBadRequest)
 		return
 	}
-	if body.DropAlert != nil && (*body.DropAlert <= 0 || *body.DropAlert >= 1) {
-		http.Error(w, "drop alert must be between 1% and 99%", http.StatusBadRequest)
+	if body.PriceAlert != nil && (*body.PriceAlert < 0.01 || *body.PriceAlert > maxPriceAlert) {
+		http.Error(w, "price alert must be between $0.01 and $1,000,000", http.StatusBadRequest)
 		return
 	}
 	if body.Watch {
-		err = db.SetWatch(r.Context(), h.pool, db.Watch{MTGStocksID: id, DropAlert: body.DropAlert})
+		err = db.SetWatch(r.Context(), h.pool, db.Watch{MTGStocksID: id, PriceAlert: body.PriceAlert})
 	} else {
 		err = db.DeleteWatch(r.Context(), h.pool, id)
 	}
@@ -896,7 +910,7 @@ func (h *TrendsHandler) SetWatch(w http.ResponseWriter, r *http.Request) {
 }
 
 // SetWatchMany starts or stops watching many products at once
-// (body {"ids":[1,2],"watch":true}); drop alerts of watched ones are kept.
+// (body {"ids":[1,2],"watch":true}); price alerts of watched ones are kept.
 func (h *TrendsHandler) SetWatchMany(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		IDs   []int `json:"ids"`

@@ -391,7 +391,7 @@ func TestLoadFloorRules(t *testing.T) {
 		t.Fatalf("seeded: %+v", a)
 	}
 	// A stored active rule wins over the default.
-	custom := FloorRule{MinAge: 120, Drop: 0.2, Window: 28, Band: 0.06, Near: 0.05}
+	custom := FloorRule{MinAge: 120, Drop: 0.2, Window: 28, Band: 0.06, Near: 0.03}
 	raw, _ := json.Marshal(custom)
 	_ = db.SetActiveRule(ctx, pool, "regular", raw, json.RawMessage(`{"proposed":{}}`))
 	setRule("regular", defaultFloorRules["regular"])
