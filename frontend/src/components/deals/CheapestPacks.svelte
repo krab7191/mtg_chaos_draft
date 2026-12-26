@@ -1,12 +1,12 @@
 <script lang="ts">
   import Spinner from '../Spinner.svelte';
-  import { onMount, tick } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { getJSON } from '../../lib/api';
   import { send } from '../../lib/send';
   import { toast } from '../../lib/toast.svelte';
   import { money, pct, age, alertText, evText, contentsTone, vsUsualText, type TrendRow, type PricePoint } from '../../lib/trends';
-  import { searchLinks } from '../../lib/deals';
-  import { withinMax } from '../../lib/filters.svelte';
+  import { searchLinks, kindShown, HIDE_AT_STOCK } from '../../lib/deals';
+  import { filters, withinMax } from '../../lib/filters.svelte';
   import { watched, seedWatched, markWatched } from '../../lib/watches.svelte';
   import Sparkline from '../trends/Sparkline.svelte';
   import PriceChart from '../trends/PriceChart.svelte';
@@ -27,17 +27,27 @@
   let open = $state<number | null>(null);
   let history = $state<Record<number, PricePoint[]>>({});
 
+  let latest = 0;
   async function load() {
     loading = true;
-    const q = before ? `?before=${encodeURIComponent(before)}` : '';
-    const res = await getJSON<CheapestResponse>(`/api/cheapest/trends${q}`, "Couldn't load the cheapest packs");
+    const mine = ++latest;
+    const q = new URLSearchParams();
+    if (before) q.set('before', before);
+    if (filters.hideOwned) q.set('hideStock', String(HIDE_AT_STOCK));
+    const res = await getJSON<CheapestResponse>(`/api/cheapest/trends${q.size ? `?${q}` : ''}`, "Couldn't load the cheapest packs");
+    if (mine !== latest) return; // a newer choice is loading
     if (res) {
       data = res;
       seedWatched(res.products.filter(r => r.watch).map(r => r.mtgstocksId));
     }
     loading = false;
   }
-  onMount(load);
+  // Loads at first, and again when owned packs are hidden or shown: the server
+  // fills the list up with the next cheapest.
+  $effect(() => {
+    void filters.hideOwned;
+    untrack(load);
+  });
 
   async function applyFilter(e: SubmitEvent) {
     e.preventDefault();
@@ -110,7 +120,7 @@
           </tr>
         </thead>
         <tbody>
-          {#each data.products.filter(r => withinMax(r.trend?.current ?? r.marketPrice)) as r, i (r.mtgstocksId)}
+          {#each data.products.filter(r => kindShown(r, filters) && withinMax(r.trend?.current ?? r.marketPrice)) as r, i (r.mtgstocksId)}
             {@const t = r.trend}
             <tr id="cheap-{r.mtgstocksId}" class:open={open === r.mtgstocksId} class:alerting={r.alerts.length > 0}>
               <td class="num muted">{i + 1}</td>

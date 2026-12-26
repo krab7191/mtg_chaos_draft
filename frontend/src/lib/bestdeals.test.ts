@@ -26,6 +26,14 @@ describe('best deals ranking', () => {
     expect(verdict(rank([cand({ delivered: 9 })], NO_FILTERS, ship)[0])).toBe("25% under TCGplayer's market price ($12.00)");
   });
 
+  it('leaves out what the hide filters hide, live listings too', () => {
+    const f = { ...NO_FILTERS, hideOwned: true };
+    const all = [cand({ stock: 5 }), cand({ mtgstocksId: 2, stock: 4 })];
+    expect(rank(all, f, ship).map(r => r.mtgstocksId)).toEqual([2]);
+    const live = withLive(all, [1], [{ mtgstocksId: 1, store: 'CardTrader', url: 'n', title: 't', language: 'en', price: 1 }]);
+    expect(rank(live, f, ship).map(r => r.mtgstocksId)).toEqual([2]);
+  });
+
   it('a deal is a store listing under market; TCGplayer at market is the yardstick', () => {
     const [deal, atMarket, tcgCheap, over] = [cand({ price: 8 }), cand({ price: 10 }), cand({ store: 'TCGplayer', price: 8 }), cand({ price: 13 })]
       .map(c => rank([c], NO_FILTERS, ship)[0]);

@@ -40,6 +40,8 @@ export interface Candidate {
   /** Price changes over the last 90 days (few: few sales). */
   priceChanges?: number;
   evChange?: number;
+  /** Packs of its set and pack type in the collection. */
+  stock?: number;
 }
 
 export interface BestDealsResponse {

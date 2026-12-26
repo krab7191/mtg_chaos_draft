@@ -29,6 +29,8 @@ export interface StoreOffer {
   suspicious?: boolean;
   /** Value of the cards inside that sell as singles (absent if unknown). */
   contents?: number;
+  /** Packs of its set and pack type in the collection. */
+  stock?: number;
 }
 
 /** A pack's value broken down by slot and by card (GET /api/packs/{id}/contents). */
@@ -113,12 +115,27 @@ export interface OfferFilters {
   maxPrice: number | null;
   /** Also show listings priced above market (hidden by default). */
   showOver: boolean;
+  /** Leave out set and pack types with HIDE_AT_STOCK or more packs in the collection. */
+  hideOwned: boolean;
+  /** Leave out Jumpstart packs and boxes. */
+  hideJumpstart: boolean;
 }
 
-export const NO_FILTERS: OfferFilters = { languages: null, maxPrice: null, showOver: false };
+export const NO_FILTERS: OfferFilters = { languages: null, maxPrice: null, showOver: false, hideOwned: false, hideJumpstart: false };
+
+/** This many packs in the collection count as having plenty of that set and pack type. */
+export const HIDE_AT_STOCK = 5;
+
+/** Jumpstart: named so in most sets; the Jumpstart sets themselves list plain boosters. */
+const isJumpstart = (p: { setName: string; productType: string }) => p.productType.includes('Jumpstart') || p.setName.startsWith('Jumpstart');
+
+/** Whether the "hide" filters let a pack or box through. */
+export const kindShown = (p: { setName: string; productType: string; stock?: number }, f: OfferFilters) =>
+  !(f.hideOwned && (p.stock ?? 0) >= HIDE_AT_STOCK) && !(f.hideJumpstart && isJumpstart(p));
 
 export function applyFilters(offers: StoreOffer[], f: OfferFilters): StoreOffer[] {
   return offers.filter(o =>
+    kindShown(o, f) &&
     (f.showOver || o.discount >= 0) &&
     // A box counts per pack, as on the Trends page.
     (f.maxPrice == null || o.delivered / (o.packsPerBox || 1) <= f.maxPrice) &&

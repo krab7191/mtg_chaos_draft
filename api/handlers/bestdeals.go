@@ -110,6 +110,8 @@ type Candidate struct {
 	// PriceChanges: see Trend.PriceChanges; nil without history.
 	PriceChanges *int     `json:"priceChanges,omitempty"`
 	EVChange     *float64 `json:"evChange,omitempty"`
+	// Stock is how many packs of its set and pack type are in the collection.
+	Stock int `json:"stock,omitempty"`
 }
 
 // AgeBandInfo: the age record behind an expected change, for the page.
@@ -178,7 +180,7 @@ func (h *TrendsHandler) BestDeals(w http.ResponseWriter, r *http.Request) {
 	for _, row := range rows {
 		p := row.SearchResult
 		base := Candidate{MTGStocksID: p.MTGStocksID, SetName: p.SetName, ProductType: p.ProductType, ReleasedAt: p.ReleasedAt,
-			PacksPerBox: p.PacksPerBox, Market: *p.MarketPrice, Contents: packValue(p.MTGStocksID), Lifecycle: row.Lifecycle}
+			PacksPerBox: p.PacksPerBox, Market: *p.MarketPrice, Contents: packValue(p.MTGStocksID), Lifecycle: row.Lifecycle, Stock: row.Stock}
 		if p.Box {
 			base.Contents = packValue(packOf[p.MTGStocksID]) * float64(p.PacksPerBox)
 		}

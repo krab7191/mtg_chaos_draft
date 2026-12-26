@@ -606,6 +606,8 @@ type Deal struct {
 	// Suspicious: an English listing so far under market that it's more
 	// likely a mistake than a deal; worth checking by hand.
 	Suspicious bool `json:"suspicious,omitempty"`
+	// Stock is how many packs of its set and pack type are in the collection.
+	Stock int `json:"stock,omitempty"`
 }
 
 // offersWithMarket joins listings with market prices, best discount first.
@@ -700,13 +702,26 @@ func (h *TrendsHandler) StoreOffers(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "db error", http.StatusInternalServerError)
 		return
 	}
+	collection, err := db.ListCollection(r.Context(), h.pool)
+	if err != nil {
+		http.Error(w, "db error", http.StatusInternalServerError)
+		return
+	}
+	listed := offersWithMarket(offers, c.sealed())
+	stock, products := newStockIndex(collection), map[int]SearchResult{}
+	for _, p := range c.sealed() {
+		products[p.MTGStocksID] = p
+	}
+	for i := range listed {
+		listed[i].Stock = stock.of(products[listed[i].MTGStocksID])
+	}
 	resp := struct {
 		Offers       []Deal                `json:"offers"`
 		Stores       []string              `json:"stores"`
 		Watched      []int                 `json:"watched"`
 		DealDiscount float64               `json:"dealDiscount"`
 		Confirmed    map[string]StoreCosts `json:"confirmed"`
-	}{Offers: offersWithMarket(offers, c.sealed()), Stores: []string{}, Watched: []int{}, DealDiscount: dealDiscount, Confirmed: storeCosts}
+	}{Offers: listed, Stores: []string{}, Watched: []int{}, DealDiscount: dealDiscount, Confirmed: storeCosts}
 	for id := range watches {
 		resp.Watched = append(resp.Watched, id)
 	}

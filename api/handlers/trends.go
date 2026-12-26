@@ -819,6 +819,8 @@ const cheapestLimit = 10
 // Cheapest lists the cheapest single packs (draftable: no sleeved or
 // Jumpstart) released before ?before=YYYY-MM-DD (any date if empty), with
 // trends, watches and alerts like the trends page.
+// ?hideStock=N leaves out packs with N or more in the collection, so the list
+// fills up with the next cheapest.
 func (h *TrendsHandler) Cheapest(w http.ResponseWriter, r *http.Request) {
 	var before time.Time
 	if b := strings.TrimSpace(r.URL.Query().Get("before")); b != "" {
@@ -829,14 +831,29 @@ func (h *TrendsHandler) Cheapest(w http.ResponseWriter, r *http.Request) {
 		}
 		before = t
 	}
+	maxStock := 0 // no limit
+	if v := r.URL.Query().Get("hideStock"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 {
+			http.Error(w, "invalid hideStock, expected a whole number of 1 or more", http.StatusBadRequest)
+			return
+		}
+		maxStock = n
+	}
 	c, err := getCatalog()
 	if err != nil {
 		http.Error(w, "couldn't reach MTGStocks — try again shortly", http.StatusBadGateway)
 		return
 	}
+	collection, err := db.ListCollection(r.Context(), h.pool)
+	if err != nil {
+		http.Error(w, "db error", http.StatusInternalServerError)
+		return
+	}
+	stock := newStockIndex(collection)
 	var packs []SearchResult
 	for _, p := range trackedProducts(c) {
-		if p.Box || p.MarketPrice == nil || *p.MarketPrice <= 0 {
+		if p.Box || p.MarketPrice == nil || *p.MarketPrice <= 0 || (maxStock > 0 && stock.of(p) >= maxStock) {
 			continue
 		}
 		if !before.IsZero() {

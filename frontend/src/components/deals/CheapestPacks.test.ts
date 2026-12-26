@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, fireEvent, act, waitFor } from '../../tests/svelte';
 import CheapestPacks from './CheapestPacks.svelte';
-import { clearFilters, setMaxPrice } from '../../lib/filters.svelte';
+import { clearFilters, setMaxPrice, setHideOwned, setHideJumpstart } from '../../lib/filters.svelte';
 import { watched } from '../../lib/watches.svelte';
 import { toast } from '../../lib/toast.svelte';
 import type { Trend, TrendRow } from '../../lib/trends';
@@ -65,6 +65,24 @@ describe('CheapestPacks', () => {
     expect(container.querySelector('.detail')?.textContent).toContain('usual $5.00');
     await act(() => fireEvent.click(button(container, 'Set 1'))); // closes
     expect(container.querySelector('.detail')).toBeNull();
+  });
+
+  it('asks for the next cheapest when owned packs are hidden, and keeps the newest answer', async () => {
+    const answers: { url: string; give: (rows: TrendRow[]) => void }[] = [];
+    vi.stubGlobal('fetch', vi.fn((url: string) => new Promise(resolve => {
+      answers.push({ url, give: products => resolve({ ok: true, status: 200, json: async () => ({ products, dipBelowUsual: 0.15, muteAtStock: 20, notifications: true }) }) });
+    })));
+    const { container } = render(CheapestPacks, { props: {} });
+    await act(() => setHideOwned(true));
+    expect(answers.map(a => a.url)).toEqual(['/api/cheapest/trends?before=2020-01-01', '/api/cheapest/trends?before=2020-01-01&hideStock=5']);
+    await act(() => answers[1].give([row(2), row(3, { setName: 'Jumpstart 2020' })]));
+    await waitFor(() => expect(names(container)).toEqual(['Set 2', 'Jumpstart 2020']));
+    await act(() => answers[0].give([row(1, { stock: 9 })])); // the older request answers last
+    expect(names(container)).toEqual(['Set 2', 'Jumpstart 2020']);
+    await act(() => setHideJumpstart(true));
+    expect(names(container)).toEqual(['Set 2']);
+    expect(answers).toHaveLength(2); // Jumpstart needs no reload
+    clearFilters();
   });
 
   it('follows the shared max price', async () => {

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { LANGUAGES, costsNote, confirmedNote, catalogAge, discountText, listingName, filterOffers, applyFilters, checkedAgo, languagesIn, groupByPack, NO_FILTERS, searchQuery, searchLinks, daveAndAdamsSet, cardmarketSlug, languageLabel, chanceText, ratioText, type StoreOffer } from './deals';
+import { LANGUAGES, costsNote, confirmedNote, catalogAge, discountText, listingName, filterOffers, applyFilters, kindShown, checkedAgo, languagesIn, groupByPack, NO_FILTERS, searchQuery, searchLinks, daveAndAdamsSet, cardmarketSlug, languageLabel, chanceText, ratioText, type StoreOffer } from './deals';
 
 const offer = (over: Partial<StoreOffer> = {}): StoreOffer => ({
   store: 'Collector Store', url: 'https://x/p', mtgstocksId: 1, title: 'Prophecy Booster Pack', price: 40, available: true,
@@ -204,5 +204,25 @@ describe('deals', () => {
     const box = offer({ price: 300, delivered: 332.25, packsPerBox: 12 }); // $27.69 a pack
     expect(applyFilters([box], { ...NO_FILTERS, maxPrice: 27 })).toHaveLength(0);
     expect(applyFilters([box], { ...NO_FILTERS, maxPrice: 28 })).toHaveLength(1);
+  });
+});
+
+describe('hiding packs', () => {
+  const p = (over = {}) => ({ setName: 'Set A', productType: 'Play Booster', ...over });
+  it('leaves out set and pack types with 5 or more in the collection, only when asked', () => {
+    const f = { ...NO_FILTERS, hideOwned: true };
+    expect([undefined, 0, 4, 5, 20].map(stock => kindShown(p({ stock }), f))).toEqual([true, true, true, false, false]);
+    expect(kindShown(p({ stock: 20 }), NO_FILTERS)).toBe(true);
+  });
+  it('leaves out Jumpstart, also the Jumpstart sets with plain boosters, only when asked', () => {
+    const js = [p({ productType: 'Jumpstart Booster' }), p({ productType: 'Jumpstart Booster Box' }), p({ setName: 'Jumpstart 2022', productType: 'Booster Pack' })];
+    const f = { ...NO_FILTERS, hideJumpstart: true };
+    expect(js.map(x => kindShown(x, f))).toEqual([false, false, false]);
+    expect(js.map(x => kindShown(x, NO_FILTERS))).toEqual([true, true, true]);
+    expect(kindShown(p({ stock: 20 }), f)).toBe(true);
+  });
+  it('applies to store listings', () => {
+    const all = [offer({ url: 'a', stock: 5 }), offer({ url: 'b', stock: 4 }), offer({ url: 'c', productType: 'Jumpstart Booster' })];
+    expect(applyFilters(all, { ...NO_FILTERS, hideOwned: true, hideJumpstart: true }).map(o => o.url)).toEqual(['b']);
   });
 });

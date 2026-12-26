@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, fireEvent, act, waitFor } from '../../tests/svelte';
 import Trends from './Trends.svelte';
-import { clearFilters } from '../../lib/filters.svelte';
+import { clearFilters, setHideOwned } from '../../lib/filters.svelte';
 import { toast } from '../../lib/toast.svelte';
 import type { TrendRow, TrendsResponse, Trend, RuleProposal } from '../../lib/trends';
 
@@ -80,6 +80,16 @@ describe('Trends loading', () => {
 });
 
 describe('Trends filters', () => {
+  it('hides what the collection has 5 of, in the table and the alerts', async () => {
+    const { container } = await mount([row(1, { stock: 5, alerts: ['drop'], watch: { mtgstocksId: 1, priceAlert: 130 } }), row(2, { stock: 4 })]);
+    const ids = () => Array.from(container.querySelectorAll('tr[id^="trend-"]')).map(r => r.id).sort();
+    expect(ids()).toEqual(['trend-1', 'trend-2']);
+    expect(text(container)).toContain('1 watched product needs a look');
+    await act(() => setHideOwned(true));
+    expect(ids()).toEqual(['trend-2']);
+    expect(text(container)).not.toContain('needs a look');
+  });
+
   it('marks the kind and view pressed, and "Needs a look" spans both kinds', async () => {
     const alertingPack = pack(2, { trend: trend({ signal: 'floor' }), watch: { mtgstocksId: 2, priceAlert: null }, alerts: ['floor'] });
     const { container } = await mount([row(1), alertingPack]);

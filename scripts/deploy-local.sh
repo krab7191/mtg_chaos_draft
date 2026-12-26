@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Deploys from this machine: the build-and-deploy job of
-# .github/workflows/deploy.yml, for when GitHub Actions has no minutes left.
+# .github/workflows/deploy.yml, for when GitHub Actions has no minutes left
+# (it stops if GitHub is deploying the same commit, or already did).
 # Run `make ci-local` first, then commit and push main (the server pulls it).
 #
 #   scripts/deploy-local.sh               build, test, back up, ship, check, tag
@@ -40,8 +41,18 @@ else
 	step "Checking main and the server"
 	[ "$(git branch --show-current)" = main ] || die "not on main"
 	[ -z "$(git status --porcelain)" ] || die "there are uncommitted changes"
-	git fetch --quiet --tags origin main
+	git fetch --quiet --tags --force origin main # GitHub's tags win over local ones
 	[ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || die "main isn't the same as origin/main: push (or pull) first"
+
+	# GitHub deploys every push to main while it has minutes: don't race it.
+	run=$(gh run list --workflow deploy.yml --branch main --commit "$(git rev-parse HEAD)" --limit 1 \
+		--json status,conclusion --jq '.[0] | .status + " " + (.conclusion // "")' 2>/dev/null || true)
+	case "$run" in
+		"completed success") [ -n "${FORCE:-}" ] || die "GitHub already deployed this commit (FORCE=1 deploys it again)" ;;
+		"completed "* | " " | "") ;; # failed, cancelled, none found, or no answer
+		*) die "GitHub is deploying this commit right now: see gh run list" ;;
+	esac
+
 	server 'test -d ~/app/.git && test -f ~/app/.env' || die "no ~/app checkout with a .env on $SERVER (set SERVER=user@host)"
 
 	# Same version rule as CI: any feat commit since the last tag is a minor bump.
@@ -151,6 +162,12 @@ trap - ERR
 
 if [ -z "$tagged" ]; then
 	step "Tagging $VERSION"
+	git fetch --quiet --tags --force origin
+	if git tag --points-at HEAD | grep -qxF "$VERSION"; then
+		echo "GitHub tagged it already."
+		echo "Deployed $VERSION"
+		exit 0
+	fi
 	git tag -a "$VERSION" -m "$VERSION"
 	git push --no-verify origin "$VERSION" # the pre-push hook is for commits
 fi

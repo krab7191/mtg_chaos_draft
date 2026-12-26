@@ -3,14 +3,14 @@
   // For the admin, the languages are also saved on the server so phone deal
   // alerts follow them (the server's choice is loaded on each page).
   import { onMount } from 'svelte';
-  import { LANGUAGES } from '../lib/deals';
+  import { LANGUAGES, HIDE_AT_STOCK } from '../lib/deals';
   import {
-    filters, ALL_LANGUAGES, setLanguage, setLanguages, setMaxPrice, clearFilters, languageShown, onLanguagesChange,
+    filters, ALL_LANGUAGES, setLanguage, setLanguages, setMaxPrice, setHideOwned, setHideJumpstart, clearFilters, languageShown, onLanguagesChange,
   } from '../lib/filters.svelte';
 
   let { canEdit = false }: { canEdit?: boolean } = $props();
 
-  const active = $derived(filters.languages != null || filters.maxPrice != null);
+  const active = $derived(filters.languages != null || filters.maxPrice != null || filters.hideOwned || filters.hideJumpstart);
 
   onMount(() => {
     if (!canEdit) return;
@@ -42,9 +42,17 @@
     <input type="number" min="0" step="1" inputmode="decimal" placeholder="any" value={filters.maxPrice ?? ''}
       onchange={e => { setMaxPrice(parseFloat(e.currentTarget.value)); e.currentTarget.value = filters.maxPrice == null ? '' : String(filters.maxPrice); }} />
   </label>
+  <label title="Counted per set and pack type; its booster box is hidden too">
+    <input type="checkbox" checked={filters.hideOwned} onchange={e => setHideOwned(e.currentTarget.checked)} />
+    Hide packs with {HIDE_AT_STOCK}+ in the collection
+  </label>
+  <label>
+    <input type="checkbox" checked={filters.hideJumpstart} onchange={e => setHideJumpstart(e.currentTarget.checked)} />
+    Hide Jumpstart
+  </label>
   {#if active}<button type="button" class="clear" onclick={clearFilters}>Clear</button>{/if}
   <span class="hint">
-    Languages: store listings and Best Deals{canEdit ? ', and phone deal alerts' : ''}. Max price: every list.
+    Languages: store listings and Best Deals{canEdit ? ', and phone deal alerts' : ''}. Max price and hiding: every list.
   </span>
 </div>
 

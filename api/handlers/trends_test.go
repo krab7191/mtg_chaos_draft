@@ -1052,6 +1052,38 @@ func TestCheapest(t *testing.T) {
 	}
 }
 
+// ?hideStock=N leaves out packs with N or more in the collection.
+func TestCheapest_HideStock(t *testing.T) {
+	ctx := trendsDB(t)
+	pool := testhelper.Pool(t)
+	testhelper.Truncate(t, pool, "collection_packs")
+	if _, err := db.AddPack(ctx, pool, 1, "x", "Test Set", "TST", "Draft Booster", 5, 1, nil, 15); err != nil {
+		t.Fatal(err)
+	}
+	for q, want := range map[string][]int{"": {4, 1, 2}, "?hideStock=6": {4, 1, 2}, "?hideStock=5": {4, 2}} {
+		rr := httptest.NewRecorder()
+		withMockClient(200, fakeSetsJSON, func() {
+			newTestTrendsHandler(t).Cheapest(rr, httptest.NewRequest(http.MethodGet, "/api/cheapest/trends"+q, nil))
+		})
+		var resp struct{ Products []trendRow }
+		_ = json.NewDecoder(rr.Body).Decode(&resp)
+		got := []int{}
+		for _, p := range resp.Products {
+			got = append(got, p.MTGStocksID)
+		}
+		if rr.Code != 200 || !slices.Equal(got, want) {
+			t.Errorf("%q: %d %v, want %v", q, rr.Code, got, want)
+		}
+	}
+	for _, bad := range []string{"x", "0", "-1", "1.5"} {
+		rr := httptest.NewRecorder()
+		newTestTrendsHandler(t).Cheapest(rr, httptest.NewRequest(http.MethodGet, "/api/cheapest/trends?hideStock="+bad, nil))
+		if rr.Code != http.StatusBadRequest {
+			t.Errorf("hideStock=%s: %d", bad, rr.Code)
+		}
+	}
+}
+
 // A product whose price looks wrong raises no alerts, even when watched.
 // Cheapest lists single packs with a price: no boxes, no unpriced packs.
 func TestCheapest_OnlyPricedPacks(t *testing.T) {

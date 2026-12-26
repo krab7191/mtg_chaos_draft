@@ -24,6 +24,19 @@ describe('FilterBar, details', () => {
     expect(container.querySelector('.clear')).not.toBeNull();
   });
 
+  it('hides owned packs and Jumpstart, each with its own box, until cleared', async () => {
+    const { container } = render(FilterBar, {});
+    await act(() => fireEvent.click(box(container, 'Hide packs with 5+ in the collection')));
+    expect([filters.hideOwned, filters.hideJumpstart]).toEqual([true, false]);
+    await act(() => fireEvent.click(container.querySelector('.clear')!));
+    expect(box(container, 'Hide packs').checked).toBe(false);
+    await act(() => fireEvent.click(box(container, 'Hide Jumpstart')));
+    expect([filters.hideOwned, filters.hideJumpstart]).toEqual([false, true]);
+    await act(() => fireEvent.click(container.querySelector('.clear')!));
+    expect(box(container, 'Hide Jumpstart').checked).toBe(false);
+    expect(container.querySelector('.clear')).toBeNull();
+  });
+
   it("takes the admin's saved alert languages without saving them back", async () => {
     const fetchMock = serverLanguages(['en', 'ja']);
     render(FilterBar, { props: { canEdit: true } });
@@ -68,8 +81,8 @@ describe('FilterBar, details', () => {
 
   it('says what the filters cover, phone alerts for the admin', () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 500 })));
-    expect(text(render(FilterBar, {}).container.querySelector('.hint'))).toBe('Languages: store listings and Best Deals. Max price: every list.');
+    expect(text(render(FilterBar, {}).container.querySelector('.hint'))).toBe('Languages: store listings and Best Deals. Max price and hiding: every list.');
     expect(text(render(FilterBar, { props: { canEdit: true } }).container.querySelector('.hint')))
-      .toBe('Languages: store listings and Best Deals, and phone deal alerts. Max price: every list.');
+      .toBe('Languages: store listings and Best Deals, and phone deal alerts. Max price and hiding: every list.');
   });
 });

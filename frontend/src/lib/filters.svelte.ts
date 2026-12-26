@@ -54,6 +54,16 @@ export function setShowOver(on: boolean) {
   save();
 }
 
+export function setHideOwned(on: boolean) {
+  filters.hideOwned = on;
+  save();
+}
+
+export function setHideJumpstart(on: boolean) {
+  filters.hideJumpstart = on;
+  save();
+}
+
 export function clearFilters() {
   const hadLanguages = filters.languages != null;
   Object.assign(filters, NO_FILTERS);

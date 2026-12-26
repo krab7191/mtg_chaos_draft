@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import {
-  filters, FILTERS_KEY, setLanguages, setMaxPrice, setShowOver, clearFilters, onLanguagesChange, withinMax,
+  filters, FILTERS_KEY, setLanguages, setMaxPrice, setShowOver, setHideOwned, setHideJumpstart, clearFilters, onLanguagesChange, withinMax,
 } from './filters.svelte';
 import { NO_FILTERS } from './deals';
 
@@ -23,6 +23,10 @@ describe('shared filters', () => {
     expect(saved().maxPrice).toBe(12);
     setShowOver(true);
     expect(saved().showOver).toBe(true);
+    setHideOwned(true);
+    expect([saved().hideOwned, saved().hideJumpstart]).toEqual([true, false]);
+    setHideJumpstart(true);
+    expect(saved().hideJumpstart).toBe(true);
     setLanguages(['ja']);
     expect(saved().languages).toEqual(['ja']);
     clearFilters();

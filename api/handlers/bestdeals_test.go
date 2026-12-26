@@ -442,3 +442,42 @@ func TestLiveCardKingdom(t *testing.T) {
 		t.Error("unreachable: want an error")
 	}
 }
+
+// Listings and candidates say how many packs of their set and pack type are in
+// the collection, for the filter that hides them.
+func TestStockOnListings(t *testing.T) {
+	ctx := trendsDB(t)
+	pool := testhelper.Pool(t)
+	testhelper.Truncate(t, pool, "collection_packs")
+	resetContents(t)
+	if _, err := db.AddPack(ctx, pool, 999, "x", "Test Set", "TST", "Draft Booster", 5, 1, nil, 15); err != nil {
+		t.Fatal(err)
+	}
+	_ = db.ReplaceStoreOffers(ctx, pool, "CardTrader", []db.Offer{
+		{URL: "a", MTGStocksID: 1, Title: "Test Set Draft Booster", Price: 3, Available: true},
+		{URL: "b", MTGStocksID: 4, Title: "Another Set Draft Booster", Price: 2, Available: true},
+	})
+	want := map[int]int{1: 5, 2: 0, 4: 0}
+	_, b := getBest(t, newTestTrendsHandler(t))
+	if len(b.Candidates) != 5 {
+		t.Fatalf("candidates: %+v", b.Candidates)
+	}
+	for _, c := range b.Candidates {
+		if c.Stock != want[c.MTGStocksID] {
+			t.Errorf("candidate %d at %s: stock %d, want %d", c.MTGStocksID, c.Store, c.Stock, want[c.MTGStocksID])
+		}
+	}
+	rr := httptest.NewRecorder()
+	withMockClient(200, fakeSetsJSON, func() {
+		newTestTrendsHandler(t).StoreOffers(rr, httptest.NewRequest(http.MethodGet, "/api/store-offers", nil))
+	})
+	var resp struct{ Offers []Deal }
+	if err := json.NewDecoder(rr.Body).Decode(&resp); err != nil || len(resp.Offers) != 2 {
+		t.Fatalf("offers: %v %+v", err, resp.Offers)
+	}
+	for _, o := range resp.Offers {
+		if o.Stock != want[o.MTGStocksID] {
+			t.Errorf("offer %d: stock %d, want %d", o.MTGStocksID, o.Stock, want[o.MTGStocksID])
+		}
+	}
+}
