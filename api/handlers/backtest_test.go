@@ -201,8 +201,18 @@ func backtestFixtureFrom(t *testing.T, n int, productType, start string) context
 	return ctx
 }
 
+// allowProposals: as if floors had proven themselves (each run works that out
+// again from its own data).
+func allowProposals(t *testing.T) {
+	t.Helper()
+	orig := floorsProven
+	floorsProven = func(string) bool { return true }
+	t.Cleanup(func() { floorsProven = orig })
+}
+
 func TestRunBacktest_ProposesAClearlyBetterRule(t *testing.T) {
 	restoreRules(t)
+	allowProposals(t)
 	ctx := backtestFixture(t, 32, "Play Booster")
 	pool := testhelper.Pool(t)
 	ntfy := newFakeNtfy(t)
@@ -287,8 +297,29 @@ func TestRunBacktest_ProposesAClearlyBetterRule(t *testing.T) {
 	}
 }
 
+// The 2026-12-26 Collector proposal: 38% of alerts near the low against 32%,
+// for floors that hadn't beaten an ordinary day.
+func TestWorthProposing(t *testing.T) {
+	better := BTMetrics{Coverage: 0.41, Hit5: 0.38, Mean: 0.19}
+	current := BTMetrics{Coverage: 0.49, Hit5: 0.32, Mean: 0.19}
+	if isProven("collector", string(SignalFloor)) {
+		t.Fatal("floors aren't proven by default")
+	}
+	if worthProposing("collector", better, current) {
+		t.Error("floors haven't proven themselves: nothing to propose")
+	}
+	proveAll(t)
+	if !worthProposing("collector", better, current) {
+		t.Error("floors proven and a clearly better rule: propose it")
+	}
+	if worthProposing("collector", BTMetrics{Coverage: 0.41, Hit5: 0.34, Mean: 0.19}, current) {
+		t.Error("within the margin: not better")
+	}
+}
+
 func TestDismissRule(t *testing.T) {
 	restoreRules(t)
+	allowProposals(t)
 	ctx := backtestFixture(t, 32, "Play Booster")
 	pool := testhelper.Pool(t)
 	setRule("regular", FloorRule{MinAge: 500, Drop: 0.9, Window: 14, Band: 0.01, Near: 0.01})

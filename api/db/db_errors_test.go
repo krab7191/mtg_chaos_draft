@@ -72,6 +72,7 @@ func TestDB_DatabaseDown(t *testing.T) {
 		"DeleteExpiredSessions": func() error { return db.DeleteExpiredSessions(ctx, pool) },
 		"ReplaceStoreOffers":    func() error { return db.ReplaceStoreOffers(ctx, pool, "S", nil) },
 		"ListStoreOffers":       func() error { return errOnly(db.ListStoreOffers(ctx, pool)) },
+		"StoresLastRead":        func() error { return errOnly(db.StoresLastRead(ctx, pool)) },
 		"ProductLinks":          func() error { return errOnly(db.ProductLinks(ctx, pool)) },
 		"CardTraderScanned":     func() error { return errOnly(db.CardTraderScanned(ctx, pool)) },
 		"SaveCardTraderExpansion": func() error {

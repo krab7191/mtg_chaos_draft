@@ -540,7 +540,7 @@ func RunBacktest(ctx context.Context, pool *pgxpool.Pool) (*BacktestSummary, err
 		res.BaselineMetrics, res.BaselineDay = baselineMetrics(products), btBaselineDay
 		best := bestRule(products, current)
 		res.Best = &best
-		if best != current && res.TunedMetrics.score()+btMargin < res.CurrentMetrics.score() {
+		if best != current && worthProposing(kind, res.TunedMetrics, res.CurrentMetrics) {
 			rule, _ := json.Marshal(best)
 			metrics, _ := json.Marshal(map[string]any{
 				"current": res.CurrentMetrics, "proposed": res.TunedMetrics, "products": len(products),
@@ -567,6 +567,16 @@ func RunBacktest(ctx context.Context, pool *pgxpool.Pool) (*BacktestSummary, err
 	}
 	log.Printf("backtest: done (%d proposals)", len(proposals))
 	return summary, nil
+}
+
+// floorsProven: a variable so tests can propose rules without proving floors.
+var floorsProven = func(kind string) bool { return isProven(kind, string(SignalFloor)) }
+
+// worthProposing: whether a tuned floor rule should be put to the admin. Only
+// once floors beat an ordinary day (isProven): until then a floor is just a
+// label, and with ~40 alerts to go on a rule can look better by chance.
+func worthProposing(kind string, tuned, current BTMetrics) bool {
+	return floorsProven(kind) && tuned.score()+btMargin < current.score()
 }
 
 // MaybeRunBacktest runs the backtest when the last run is a quarter old (or

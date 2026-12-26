@@ -23,6 +23,7 @@ type Offer struct {
 }
 
 // ReplaceStoreOffers swaps a store's listings for a fresh complete set.
+// and adds them to the daily record (store_offer_history).
 func ReplaceStoreOffers(ctx context.Context, pool *pgxpool.Pool, store string, offers []Offer) error {
 	tx, err := pool.Begin(ctx)
 	if err != nil {
@@ -39,6 +40,20 @@ func ReplaceStoreOffers(ctx context.Context, pool *pgxpool.Pool, store string, o
 			VALUES ($1, $2, $3, $4, $5, $6, $7, NOW())
 			ON CONFLICT (store, url) DO NOTHING`, store, o.URL, o.MTGStocksID, o.Title, o.Price, o.Available, cmp.Or(o.Language, "en"))
 	}
+	// Several reads a day: keep the day's lowest price, an in-stock price
+	// before one that couldn't be bought.
+	batch.Queue(`
+		INSERT INTO store_offer_history AS h (store, url, day, mtgstocks_id, language, price, available)
+		SELECT store, url, (seen_at AT TIME ZONE 'UTC')::date, mtgstocks_id, language, price, available
+		FROM store_offers WHERE store = $1
+		ON CONFLICT (store, url, day) DO UPDATE SET
+			mtgstocks_id = EXCLUDED.mtgstocks_id,
+			language = EXCLUDED.language,
+			price = CASE
+				WHEN EXCLUDED.available = h.available THEN LEAST(h.price, EXCLUDED.price)
+				WHEN EXCLUDED.available THEN EXCLUDED.price
+				ELSE h.price END,
+			available = h.available OR EXCLUDED.available`, store)
 	if err := tx.SendBatch(ctx, batch).Close(); err != nil {
 		return err
 	}
@@ -61,6 +76,32 @@ func ListStoreOffers(ctx context.Context, pool *pgxpool.Pool) ([]Offer, error) {
 			return nil, err
 		}
 		out = append(out, o)
+	}
+	return out, rows.Err()
+}
+
+// StoresLastRead returns when each store's listings were last read. A store
+// whose latest read matched nothing has no listings left, so its last recorded
+// day counts too.
+func StoresLastRead(ctx context.Context, pool *pgxpool.Pool) (map[string]time.Time, error) {
+	rows, err := pool.Query(ctx, `
+		SELECT store, MAX(at) FROM (
+			SELECT store, seen_at AS at FROM store_offers
+			UNION ALL
+			SELECT store, day::timestamp AT TIME ZONE 'UTC' FROM store_offer_history
+		) reads GROUP BY store`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]time.Time{}
+	for rows.Next() {
+		var store string
+		var at time.Time
+		if err := rows.Scan(&store, &at); err != nil {
+			return nil, err
+		}
+		out[store] = at
 	}
 	return out, rows.Err()
 }

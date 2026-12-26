@@ -451,7 +451,7 @@ func (f fakeMTGStocks) RoundTrip(r *http.Request) (*http.Response, error) {
 func trendsDB(t *testing.T) context.Context {
 	t.Helper()
 	pool := testhelper.Pool(t)
-	testhelper.Truncate(t, pool, "price_history", "price_history_backfill", "price_watches", "store_offers", "product_links")
+	testhelper.Truncate(t, pool, "price_history", "price_history_backfill", "price_watches", "store_offers", "store_offer_history", "product_links")
 	resetTCGLinks(t)
 	resetProductsCache()
 	t.Cleanup(resetProductsCache)

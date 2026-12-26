@@ -519,9 +519,13 @@ func RefreshStoreOffers(ctx context.Context, pool *pgxpool.Pool) {
 }
 
 // RefreshMarketplaces re-reads Card Kingdom and CardTrader, whose prices
-// move within hours, then checks alerts so new deals reach the phone soon.
+// move within hours, then checks alerts so new deals reach the phone soon,
+// and that prices are still coming in.
 func RefreshMarketplaces(ctx context.Context, pool *pgxpool.Pool) {
 	refreshStores(ctx, pool, false, true)
+	if err := NotifyStale(ctx, pool); err != nil {
+		log.Printf("price alerts: checking for old prices: %v", err)
+	}
 	if _, err := NotifyAlerts(ctx, pool); err != nil {
 		log.Printf("price alerts: %v", err)
 	}
