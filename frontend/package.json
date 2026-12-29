@@ -19,7 +19,7 @@
     "@astrojs/node": "^11.2.2",
     "@astrojs/svelte": "^9.1.7",
     "astro": "^7.5.3",
-    "sass": "^1.108.2",
+    "sass": "^2.3.0",
     "svelte": "^5.63.0",
     "svelte-sonner": "^1.2.3"
   },
